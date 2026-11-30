@@ -203,7 +203,7 @@ function PanelBody({
         <div className="flex items-center gap-2.5 rounded-[10px] border border-line bg-table-head px-3 py-2">
           <span className="shrink-0 rounded-md bg-chip-on-bg px-2 py-0.5 text-[11px] font-bold text-chip-on-fg">{t("nextGoal")}</span>
           <p className="break-keep text-xs leading-snug text-fg">
-            {t.rich("goalText", { current: goal.current, target: goal.target, left: goal.left, b: (chunks) => <b className="font-num">{chunks}</b> })}
+            {t.rich("goalText", { current: goal.current, target: goal.target, left: goal.left, b: (chunks) => <b className="whitespace-nowrap font-num">{chunks}</b> })}
           </p>
         </div>
       ) : null}
@@ -212,8 +212,8 @@ function PanelBody({
       {weak && average !== null ? (
         <div className="flex items-center justify-between gap-3 rounded-[10px] border border-weak bg-weak-tint px-3 py-2.5">
           <p className="break-keep text-[13px] leading-snug text-fg">
-            {t.rich("nearText", { average: average.toFixed(1), label: weak.group.label, b: (chunks) => <b className="font-num">{chunks}</b> })}
-            {threshold !== null ? <> {t.rich("nearThreshold", { rate: threshold, b: (chunks) => <b className="font-num">{chunks}</b> })}</> : null}
+            {t.rich("nearText", { average: average.toFixed(1), label: weak.group.label, b: (chunks) => <b className="whitespace-nowrap font-num">{chunks}</b> })}
+            {threshold !== null ? <> {t.rich("nearThreshold", { rate: threshold, b: (chunks) => <b className="whitespace-nowrap font-num">{chunks}</b> })}</> : null}
             <AverageLevelHelp />
           </p>
           <Link

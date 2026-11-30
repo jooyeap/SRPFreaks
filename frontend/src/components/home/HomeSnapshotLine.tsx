@@ -7,7 +7,7 @@ import { createSnapshot, fetchCompareCurrent, fetchSnapshotStatus, formatChange,
 import { useTranslations } from "next-intl";
 
 /**
- * 홈 레이팅 요약 카드 아래의 한 줄: `마지막 기록(10-25) 이후 ▲ +33.92 · 지금 기록하기` (2026-10-27, D32).
+ * 홈 레이팅 요약 카드 아래의 한 줄: `마지막 저장(10-25) 이후 ▲ +33.92 · 저장` (2026-10-27, D32).
  * 레이팅 기록(스냅샷)을 남기는 사람이 적어서, 점수가 바뀌었을 때 홈에서 바로 누를 수 있게 한다.
  *  - 기록할 수 있을 때(마지막 기록과 점수가 다를 때)만 보인다. 점수가 같거나 기록이 없으면 그리지 않는다.
  *  - 오늘 이미 기록했으면 `오늘 기록 이후 … · 오늘 기록 갱신`(같은 날은 덮어쓴다).
@@ -44,7 +44,7 @@ export function HomeSnapshotLine({ userId }: { userId: number }) {
   const result = compare.data?.available === true ? compare.data : null;
   const change = result ? formatChange(result.totalChange) : null;
   const b = (chunks: React.ReactNode) => (
-    <span className={`font-num font-semibold ${change?.direction === "up" ? "text-done-text" : "text-fg"}`}>{chunks}</span>
+    <span className={`whitespace-nowrap font-num font-semibold ${change?.direction === "up" ? "text-done-text" : "text-fg"}`}>{chunks}</span>
   );
   const text = !result
     ? t("Rating.noSnapshots")
@@ -64,7 +64,7 @@ export function HomeSnapshotLine({ userId }: { userId: number }) {
             status.data.replacesToday ? "border border-ctl text-fg hover:bg-table-head" : "bg-chip-on-bg text-chip-on-fg hover:opacity-90"
           }`}
         >
-          {record.isPending ? t("Rating.snapshotSaving") : buttonText.label}
+          {record.isPending ? t("Rating.snapshotSaving") : status.data.replacesToday ? buttonText.label : t("Home.snapshotSaveShort")}
         </button>
         {record.isError ? (
           <p role="alert" className="text-xs text-fg">

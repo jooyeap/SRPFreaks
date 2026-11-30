@@ -43,9 +43,9 @@ describe("HomeSnapshotLine", () => {
   it("점수가 바뀌었으면 마지막 기록 이후 변화량과 기록 버튼을 보여 주고, 누를 때만 기록한다", async () => {
     renderLine();
     const line = await screen.findByRole("region", { name: "레이팅 기록 제안" });
-    await waitFor(() => expect(line.textContent).toContain("마지막 기록(2026-10-25) 이후 ▲ +33.92"));
+    await waitFor(() => expect(line.textContent).toContain("마지막 저장(2026-10-25) 이후 ▲ +33.92"));
     expect(fetchMock.mock.calls.some((c) => c[1]?.method === "POST")).toBe(false); // 자동 저장 없음
-    fireEvent.click(screen.getByRole("button", { name: "지금 레이팅 기록하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() => expect(fetchMock.mock.calls.some((c) => c[1]?.method === "POST")).toBe(true));
   });
 
@@ -69,6 +69,6 @@ describe("HomeSnapshotLine", () => {
     compare = { ...compareOk, available: false, reason: "NO_SNAPSHOT", fromDate: null };
     renderLine();
     expect(await screen.findByText("아직 기록한 레이팅이 없습니다.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "지금 레이팅 기록하기" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeInTheDocument();
   });
 });

@@ -86,7 +86,7 @@ export function HomePeerPicks({ userId }: { userId: number }) {
         })}
       </ul>
       <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-fg-sub">
-        <span className="font-num">{t("Progress.setlistCount", { count: items.length, limit: SETLIST_LIMIT })}</span>
+        <span className="whitespace-nowrap font-num">{t("Progress.setlistCount", { count: items.length, limit: SETLIST_LIMIT })}</span>
         <Link href="/me?tab=list" className="flex min-h-11 items-center text-fg hover:underline">
           {t("Progress.morePicks")}
         </Link>

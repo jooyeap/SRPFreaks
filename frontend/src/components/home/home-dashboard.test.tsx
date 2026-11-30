@@ -249,10 +249,11 @@ describe("HomeDashboard", () => {
     renderView();
 
     expect(screen.getByRole("heading", { name: /홍길동님의 홈/ })).toBeInTheDocument();
-    // 공지사항: 제목 줄과 전체 보기 링크, 최근 공지 제목
-    const notices = await screen.findByRole("region", { name: "공지사항" });
-    expect(within(notices).getByRole("link", { name: "전체 보기" })).toHaveAttribute("href", "/notices");
-    expect(await within(notices).findByText("점검 안내")).toBeInTheDocument();
+    // 새소식: 접힌 한 줄(새 공지 1건), 펼치면 공지 탭에 최근 공지 제목과 전체 보기 링크
+    const news = await screen.findByRole("region", { name: "새소식" });
+    fireEvent.click(within(news).getByRole("button", { name: /새소식/ }));
+    expect(within(news).getByRole("link", { name: "전체 보기 ›" })).toHaveAttribute("href", "/notices");
+    expect(await within(news).findByText("점검 안내")).toBeInTheDocument();
     // 바로가기 3개에는 아이콘(장식)이 붙는다: 이름은 글자 그대로이고 아이콘은 화면 읽기 프로그램에 숨겨진다
     for (const name of ["곡 목록", "서열표", "마이페이지"]) {
       const link = screen.getAllByRole("link").find((el) => el.textContent?.includes(name) && el.querySelector("svg[aria-hidden='true']"));
@@ -303,10 +304,11 @@ describe("HomeDashboard", () => {
     expect(within(preview).getByRole("link", { name: "전체 보기" })).toHaveAttribute("href", "/players");
   });
 
-  it("레이팅 요약이 맨 위, 새 공지는 진행도 아래, 유저 목록은 그 아래 순서다 (2026-11-02)", async () => {
+  it("레이팅 요약이 맨 위, 폴더 히어로·새소식, 진행도, 유저 목록 순서다 (시안 개선 B)", async () => {
     fetchMock.mockImplementation((input) => {
       const url = String(input);
       if (url.includes("/songs/chart-folders")) return Promise.resolve(json(foldersBody));
+      if (url.includes("/skills/me/play-level")) return Promise.resolve(json({ status: "READY", tier: 5.8 }));
       if (url.includes("/skills/me")) return Promise.resolve(json(skill));
       if (url.includes("/notices")) return Promise.resolve(json(noticesPage));
       if (url.includes("/players")) return Promise.resolve(json(playersPage));
@@ -319,12 +321,17 @@ describe("HomeDashboard", () => {
     renderView();
     const rating = await screen.findByRole("link", { name: "마이페이지로" });
     const progress = await screen.findByRole("region", { name: "서열표 진행도" });
-    const notices = await screen.findByRole("region", { name: "공지사항" });
+    const hero = await screen.findByRole("region", { name: "내 평균 난이도 폴더" });
+    const news = await screen.findByRole("region", { name: "새소식" });
     const players = await screen.findByRole("region", { name: "유저 목록 미리보기" });
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(before(rating, progress)).toBe(true);
-    expect(before(progress, notices)).toBe(true);
-    expect(before(notices, players)).toBe(true);
+    expect(before(rating, hero)).toBe(true);
+    expect(before(hero, news)).toBe(true);
+    expect(before(news, progress)).toBe(true);
+    expect(before(progress, players)).toBe(true);
+    // 별도의 홈 하단 공지 구역은 없다
+    expect(screen.queryByRole("region", { name: "공지사항" })).toBeNull();
+    expect(within(hero).getByRole("link", { name: "5.8 폴더 열기" })).toHaveAttribute("href", "/table/folder/5.8");
   });
 
   it("바로가기는 모바일에서 숨기고(hidden) md 이상에서만 보인다 (하단 탭바와 겹침)", async () => {
