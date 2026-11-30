@@ -1,6 +1,7 @@
 package com.srpfreaks.backend.controller;
 
 import com.srpfreaks.backend.dto.PlayLevelResponse;
+import com.srpfreaks.backend.dto.RatingCandidatesResponse;
 import com.srpfreaks.backend.dto.SkillResponse;
 import com.srpfreaks.backend.security.AuthenticatedUser;
 import com.srpfreaks.backend.service.PlayLevelEstimator;
@@ -32,5 +33,14 @@ public class SkillController {
     @GetMapping("/me/play-level")
     public PlayLevelResponse myPlayLevel(@AuthenticationPrincipal AuthenticatedUser user) {
         return PlayLevelResponse.from(playLevelEstimator.estimate(user.id()));
+    }
+
+    /**
+     * 레이팅 목록에 들어가지 못한 후보곡(단일 16~25위, 그 외 26~35위). 읽기 전용, 요청 값 없음, 사용자 id는 토큰에서만.
+     * 그룹당 최대 10곡 고정이라 페이지네이션이 필요 없다(내 레이팅 목록 /me와 같은 고정 크기 응답). 공개 읽기 경로에 넣지 않았다.
+     */
+    @GetMapping("/me/candidates")
+    public RatingCandidatesResponse myCandidates(@AuthenticationPrincipal AuthenticatedUser user) {
+        return skillService.ratingCandidates(user.id());
     }
 }

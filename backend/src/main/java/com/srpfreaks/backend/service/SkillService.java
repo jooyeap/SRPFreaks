@@ -1,6 +1,7 @@
 package com.srpfreaks.backend.service;
 
 import com.srpfreaks.backend.dto.NotRatedReason;
+import com.srpfreaks.backend.dto.RatingCandidatesResponse;
 import com.srpfreaks.backend.dto.SkillEntryResponse;
 import com.srpfreaks.backend.dto.SkillResponse;
 import com.srpfreaks.backend.dto.SkillResponse.PlayerTierResponse;
@@ -73,6 +74,42 @@ public class SkillService {
      */
     public RatedSkill rated(Long userId) {
         return ratedAll(List.of(userId)).get(userId);
+    }
+
+    /** 후보곡 탭이 그룹마다 보여 주는 곡 수. 새 설정 키를 만들면 마이그레이션이 필요해져 코드 상수 한 곳에 둔다. */
+    public static final int CANDIDATE_SIZE = 10;
+
+    /**
+     * 레이팅 목록에 들어가지 못한 후보곡. 레이팅 목록과 같은 점수 계산(score)·같은 정렬(ranked)을 쓰고, 목록(상위 N) 다음 구간만 잘라 낸다.
+     * 단일 그룹은 N+1 ~ N+10위(기본 16~25), 그 외 그룹은 M+1 ~ M+10위(기본 26~35). 진입선 = 그 그룹 N(또는 M)위 곡 점수.
+     * 그룹의 대상 채보가 N(M)곡에 못 미치면 목록이 아직 차지 않은 것이라 진입선 없음 + 빈 목록이다.
+     * 사용자 id는 토큰에서만 온다(다른 사용자의 후보곡을 읽을 방법이 없다).
+     */
+    public RatingCandidatesResponse ratingCandidates(Long userId) {
+        RatingConfig config = RatingConfig.from(ratingSettings());
+        RatingCalculator calculator = new RatingCalculator(config);
+        List<Scored> scored = difficultyTableRepository
+                .findFirstByNoteOptionAndStatusOrderByIdAsc(config.noteOption(), TableStatus.ACTIVE)
+                .map(t -> score(userId, config, calculator, t))
+                .orElseGet(List::of);
+        return new RatingCandidatesResponse(
+                candidateGroup(ranked(scored, true), config.listSingle()),
+                candidateGroup(ranked(scored, false), config.listOther()));
+    }
+
+    private static RatingCandidatesResponse.Group candidateGroup(List<Scored> ranked, int listSize) {
+        if (ranked.size() < listSize || listSize <= 0) {
+            return new RatingCandidatesResponse.Group(null, List.of());
+        }
+        BigDecimal entryLine = ranked.get(listSize - 1).score();
+        List<RatingCandidatesResponse.Candidate> items = new ArrayList<>();
+        int end = Math.min(ranked.size(), listSize + CANDIDATE_SIZE);
+        for (int i = listSize; i < end; i++) {
+            Scored s = ranked.get(i);
+            items.add(new RatingCandidatesResponse.Candidate(toResponse(i + 1, s),
+                    RatingCalculator.display(entryLine.subtract(s.score()))));
+        }
+        return new RatingCandidatesResponse.Group(RatingCalculator.display(entryLine), items);
     }
 
     /**
@@ -316,11 +353,15 @@ public class SkillService {
      * V가 같으면 채보 id가 작은 쪽이 먼저다(순서가 요청마다 바뀌지 않게 하는 고정 기준, DESIGN.md 7장).
      */
     private static List<Scored> top(List<Scored> all, boolean singleGroup, int limit) {
+        return ranked(all, singleGroup).stream().limit(limit).toList();
+    }
+
+    /** 한 그룹 전체를 목록 순서(V 높은 순, 같으면 채보 id 작은 쪽)로 정렬한다. 레이팅 목록(top)과 후보곡이 같은 순서를 쓰도록 한 곳에 둔다. */
+    private static List<Scored> ranked(List<Scored> all, boolean singleGroup) {
         return all.stream()
                 .filter(s -> (s.pattern().ratingGroup() == PatternType.RatingGroup.SINGLE) == singleGroup)
                 .sorted(Comparator.comparing(Scored::value).reversed()
                         .thenComparing(s -> s.candidate().songDifficultyId()))
-                .limit(limit)
                 .toList();
     }
 

@@ -1,6 +1,7 @@
 package com.srpfreaks.backend.service;
 
 import com.srpfreaks.backend.dto.NotRatedReason;
+import com.srpfreaks.backend.dto.RatingCandidatesResponse;
 import com.srpfreaks.backend.dto.SkillEntryResponse;
 import com.srpfreaks.backend.dto.SkillResponse;
 import com.srpfreaks.backend.entity.AchievementStage;
@@ -554,5 +555,199 @@ class SkillServiceTest {
 
         assertThat(sums.get(PatternType.TRIPLE)).isEqualByComparingTo("230.00");
         assertThat(sums).doesNotContainKey(PatternType.DOUBLE);
+    }
+
+    // ---- 후보곡 (레이팅 목록 다음 순위 10곡씩)
+
+    /**
+     * 기준 난이도 6.0(R=15), 달성률 80 이하면 V = 15 x A/100, 점수 = V x 20 = 3 x A. 그래서 달성률 하나가 점수 3배라 손으로 계산하기 쉽다.
+     * count개의 채보를 달성률 80, 79, 78, ... 순으로 만든다(id는 idStart부터 1씩 늘고 곡도 하나씩 다르다).
+     */
+    private List<RatingCandidate> descending(long idStart, PatternType pattern, int count) {
+        List<RatingCandidate> rows = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            rows.add(cand(idStart + i, 100 + idStart + i, pattern, "6.0", String.valueOf(80 - i) + ".00"));
+        }
+        return rows;
+    }
+
+    @Test
+    void 단일_30곡이면_16위부터_25위까지만_돌려주고_진입선은_15위_점수다() {
+        settings(15, 25);
+        tableExists();
+        when(skillMapper.findRatingCandidates(any(), any(), any(), any())).thenReturn(descending(1, PatternType.SINGLE, 30));
+
+        RatingCandidatesResponse response = service.ratingCandidates(USER);
+
+        // i번째(1부터) 채보 달성률 = 81 - i, 점수 = 3 x (81 - i). 15위 = 달성률 66 -> 198.00, 16위 = 65 -> 195.00, 25위 = 56 -> 168.00
+        assertThat(response.single().entryLine()).isEqualByComparingTo("198.00");
+        assertThat(response.single().items()).hasSize(10);
+        assertThat(response.single().items()).extracting(c -> c.entry().rank())
+                .containsExactly(16, 17, 18, 19, 20, 21, 22, 23, 24, 25);
+        assertThat(response.single().items()).extracting(c -> c.entry().songDifficultyId())
+                .containsExactly(16L, 17L, 18L, 19L, 20L, 21L, 22L, 23L, 24L, 25L);
+        assertThat(response.single().items().get(0).entry().score()).isEqualByComparingTo("195.00");
+        assertThat(response.single().items().get(0).gapToEntry()).isEqualByComparingTo("3.00");   // 198 - 195
+        assertThat(response.single().items().get(9).entry().score()).isEqualByComparingTo("168.00");
+        assertThat(response.single().items().get(9).gapToEntry()).isEqualByComparingTo("30.00");  // 198 - 168
+        // 그 외 그룹은 대상이 없으니 진입선 없음 + 빈 목록
+        assertThat(response.other().entryLine()).isNull();
+        assertThat(response.other().items()).isEmpty();
+    }
+
+    @Test
+    void 그_외_그룹은_복합_이중_삼중_복합단일을_합쳐_26위부터_35위까지이고_단일과_섞이지_않는다() {
+        settings(15, 25);
+        tableExists();
+        List<RatingCandidate> rows = new ArrayList<>();
+        // 그 외 40곡: 복합 / 이중 / 삼중 / 복합(단일)을 번갈아 넣는다. 달성률 80, 79, ... 41 -> 점수 240, 237, ...
+        PatternType[] kinds = {PatternType.COMPOUND, PatternType.DOUBLE, PatternType.TRIPLE, PatternType.COMPOSITE_SINGLE};
+        for (int i = 0; i < 40; i++) {
+            rows.add(cand(100 + i, 200 + i, kinds[i % 4], "6.0", (80 - i) + ".00"));
+        }
+        // 단일 16곡(15곡 + 1곡). 단일 점수가 그 외보다 높아도 그룹이 달라 순위에 영향이 없다.
+        for (int i = 0; i < 16; i++) {
+            rows.add(cand(300 + i, 400 + i, PatternType.SINGLE, "7.0", "95.00"));   // T=7.0: R=5x7-15=20, V=20x0.8+3.2=19.2 -> 384.00
+        }
+        when(skillMapper.findRatingCandidates(any(), any(), any(), any())).thenReturn(rows);
+
+        RatingCandidatesResponse response = service.ratingCandidates(USER);
+
+        // 그 외: 25위 = 달성률 56 -> 168.00(진입선), 26위 = 55 -> 165.00, 35위 = 46 -> 138.00
+        assertThat(response.other().entryLine()).isEqualByComparingTo("168.00");
+        assertThat(response.other().items()).extracting(c -> c.entry().rank())
+                .containsExactly(26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
+        assertThat(response.other().items().get(0).entry().songDifficultyId()).isEqualTo(125L);
+        assertThat(response.other().items().get(0).gapToEntry()).isEqualByComparingTo("3.00");
+        assertThat(response.other().items().get(9).entry().score()).isEqualByComparingTo("138.00");
+        assertThat(response.other().items().get(9).gapToEntry()).isEqualByComparingTo("30.00");
+        // 단일: 16곡이 모두 같은 384.00 -> 16위 한 곡만 후보곡이고 같은 점수라 gap 0.00
+        assertThat(response.single().entryLine()).isEqualByComparingTo("384.00");
+        assertThat(response.single().items()).hasSize(1);
+        assertThat(response.single().items().get(0).entry().rank()).isEqualTo(16);
+        assertThat(response.single().items().get(0).entry().songDifficultyId()).isEqualTo(315L);   // 동점이라 id 큰 쪽이 뒤
+        assertThat(response.single().items().get(0).gapToEntry()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void 경계_달성률_0_80_95_100과_기준_난이도_6점0_전후의_진입선까지_점수() {
+        settings(1, 1);
+        tableExists();
+        candidates(
+                cand(1, 10, PatternType.SINGLE, "7.0", "100.00"),   // R=20, V=16+3.2=19.2 -> 384.00 (1위 = 진입선)
+                cand(2, 11, PatternType.SINGLE, "6.0", "100.00"),   // R=15, V=12+3.2=15.2 -> 304.00 (95 이상은 같다) gap 80.00
+                cand(3, 12, PatternType.SINGLE, "6.0", "95.00"),    // 304.00 (동점, id가 큰 쪽이 뒤) gap 80.00
+                cand(4, 13, PatternType.SINGLE, "6.0", "80.00"),    // V=12.0 -> 240.00 gap 144.00
+                cand(5, 14, PatternType.SINGLE, "5.9", "80.00"),    // T<=6.0: R=10x5.9-45=14, V=11.2 -> 224.00 gap 160.00
+                cand(6, 15, PatternType.SINGLE, "6.1", "0.00"),     // T>6.0: R=5x6.1-15=15.5, A=0 -> 0.00 gap 384.00
+                cand(7, 16, PatternType.COMPOUND, "6.0", "95.00"),  // 그 외 1위 = 진입선 304.00
+                cand(8, 17, PatternType.COMPOUND, "6.0", "80.00"));  // 240.00 gap 64.00
+
+        RatingCandidatesResponse response = service.ratingCandidates(USER);
+
+        assertThat(response.single().entryLine()).isEqualByComparingTo("384.00");
+        assertThat(response.single().items()).extracting(c -> c.entry().songDifficultyId()).containsExactly(2L, 3L, 4L, 5L, 6L);
+        assertThat(response.single().items()).extracting(c -> c.entry().rank()).containsExactly(2, 3, 4, 5, 6);
+        assertThat(response.single().items()).extracting(c -> c.gapToEntry().toPlainString())   // 표시값은 항상 소수 둘째 자리
+                .containsExactly("80.00", "80.00", "144.00", "160.00", "384.00");
+        assertThat(response.single().items().get(4).entry().score()).isEqualByComparingTo("0.00");
+        assertThat(response.other().entryLine()).isEqualByComparingTo("304.00");
+        assertThat(response.other().items()).hasSize(1);
+        assertThat(response.other().items().get(0).gapToEntry()).isEqualByComparingTo("64.00");
+    }
+
+    @Test
+    void 경계에서_점수가_같으면_채보_id가_작은_쪽이_목록에_들어가고_큰_쪽이_후보곡이다() {
+        settings(2, 2);
+        tableExists();
+        candidates(
+                cand(1, 10, PatternType.SINGLE, "6.0", "90.00"),    // 더 높음 (V=12+3.2x10/15=14.1333)
+                cand(2, 11, PatternType.SINGLE, "6.0", "80.00"),    // 동점 3개: id 2가 2위(진입선), 3·4가 후보곡
+                cand(3, 12, PatternType.SINGLE, "6.0", "80.00"),
+                cand(4, 13, PatternType.SINGLE, "6.0", "80.00"),
+                cand(5, 14, PatternType.SINGLE, "6.0", "70.00"));   // V=10.5 -> 210.00
+
+        RatingCandidatesResponse response = service.ratingCandidates(USER);
+        SkillResponse list = service.mySkill(USER);
+
+        assertThat(list.single()).extracting(SkillEntryResponse::songDifficultyId).containsExactly(1L, 2L);
+        assertThat(response.single().entryLine()).isEqualByComparingTo("240.00");
+        assertThat(response.single().items()).extracting(c -> c.entry().songDifficultyId()).containsExactly(3L, 4L, 5L);
+        assertThat(response.single().items()).extracting(c -> c.entry().rank()).containsExactly(3, 4, 5);
+        assertThat(response.single().items().get(0).gapToEntry()).isEqualByComparingTo("0.00");
+        assertThat(response.single().items().get(1).gapToEntry()).isEqualByComparingTo("0.00");
+        assertThat(response.single().items().get(2).gapToEntry()).isEqualByComparingTo("30.00");
+        // 레이팅 목록과 후보곡은 겹치지 않는다
+        assertThat(response.single().items()).extracting(c -> c.entry().songDifficultyId())
+                .doesNotContainAnyElementsOf(list.single().stream().map(SkillEntryResponse::songDifficultyId).toList());
+    }
+
+    @Test
+    void 그룹이_목록_크기에_못_미치면_진입선도_후보곡도_없고_딱_맞아도_후보곡은_비어_있다() {
+        settings(15, 25);
+        tableExists();
+        List<RatingCandidate> rows = new ArrayList<>(descending(1, PatternType.SINGLE, 14));   // 단일 14곡 (<15)
+        rows.addAll(descending(100, PatternType.TRIPLE, 25));                                  // 그 외 25곡 (= 25)
+        when(skillMapper.findRatingCandidates(any(), any(), any(), any())).thenReturn(rows);
+
+        RatingCandidatesResponse response = service.ratingCandidates(USER);
+
+        assertThat(response.single().entryLine()).isNull();
+        assertThat(response.single().items()).isEmpty();
+        // 25곡이 정확히 찼으면 진입선(25위 점수)은 있지만 아직 밀려난 곡이 없다. 25위 = 달성률 56 -> 168.00
+        assertThat(response.other().entryLine()).isEqualByComparingTo("168.00");
+        assertThat(response.other().items()).isEmpty();
+    }
+
+    @Test
+    void 후보곡이_10곡_미만이면_있는_만큼만_돌려준다() {
+        settings(2, 2);
+        tableExists();
+        when(skillMapper.findRatingCandidates(any(), any(), any(), any())).thenReturn(descending(1, PatternType.SINGLE, 5));
+
+        RatingCandidatesResponse response = service.ratingCandidates(USER);
+
+        assertThat(response.single().items()).extracting(c -> c.entry().rank()).containsExactly(3, 4, 5);
+    }
+
+    @Test
+    void 기준_난이도나_속성이_없는_채보와_레이팅_제외는_후보곡에도_들어가지_않는다() {
+        settings(1, 1);
+        tableExists();
+        candidates(
+                cand(1, 10, PatternType.SINGLE, "6.0", "95.00"),             // 304.00 (1위 = 진입선)
+                cand(2, 11, "레이팅 제외", "7.0", "100.00", false),
+                cand(3, 12, (String) null, "7.0", "100.00", false),
+                cand(4, 13, "단일", null, "100.00", false),
+                cand(5, 14, PatternType.SINGLE, "6.0", "80.00"));            // 240.00 -> 유일한 후보곡
+
+        RatingCandidatesResponse response = service.ratingCandidates(USER);
+
+        assertThat(response.single().items()).extracting(c -> c.entry().songDifficultyId()).containsExactly(5L);
+        assertThat(response.other().entryLine()).isNull();
+    }
+
+    @Test
+    void 레이팅_서열표가_없으면_빈_응답이고_후보_조회도_하지_않는다() {
+        settings(15, 25);
+        when(tableRepository.findFirstByNoteOptionAndStatusOrderByIdAsc(any(), any())).thenReturn(Optional.empty());
+
+        RatingCandidatesResponse response = service.ratingCandidates(USER);
+
+        assertThat(response.single().entryLine()).isNull();
+        assertThat(response.single().items()).isEmpty();
+        assertThat(response.other().items()).isEmpty();
+        verify(skillMapper, never()).findRatingCandidates(any(), any(), any(), any());
+    }
+
+    @Test
+    void 후보곡_쿼리에는_토큰의_사용자와_SRN_옵션과_표_id를_넘긴다() {
+        settings(15, 25);
+        tableExists();
+        candidates();
+
+        service.ratingCandidates(USER);
+
+        verify(skillMapper).findRatingCandidates(USER, "SUPER_RANDOM_PLUS", TABLE_ID, "레이팅 제외");
     }
 }
