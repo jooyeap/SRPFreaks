@@ -471,6 +471,8 @@ export function TierFolderView({
               sort={sort}
               showRecord={isLoggedInViewer(userId)}
               onRecord={isLoggedInViewer(userId) ? (entry, tier) => setRecordTarget({ entry, tier }) : undefined}
+              patternGroups
+              patternFilter={filters.pattern}
             />
           </div>
           {neighborPreview && !reduced ? (

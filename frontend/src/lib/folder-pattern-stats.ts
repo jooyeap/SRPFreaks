@@ -1,5 +1,6 @@
 import type { TierGroupResponse } from "@/lib/api-types";
 import { regroupEntries } from "@/lib/difficulty-table";
+import { sortEntries, type TableSort } from "@/lib/table-sort";
 
 /**
  * 서열표 폴더 화면의 속성별 현황(현황 탭, D113)과 속성 그룹 목록(D114)이 같이 쓰는 나눔.
@@ -31,4 +32,23 @@ export function splitByPattern(group: TierGroupResponse): PatternPart[] {
     parts.push({ key: "other", group: regroupEntries(group, others) });
   }
   return parts;
+}
+
+/**
+ * 폴더 `목록` 탭에 실제로 보이는 그룹들(D114): 속성 필터가 걸려 있으면(pattern) 그 속성의 그룹만 남긴다(`기타`는 네 속성 밖의 값을 고른 때만).
+ * 필터가 없으면 네 속성은 0곡이어도 남기고(흐린 머리글만 보여 주려고) `기타`는 곡이 있을 때만 있다(splitByPattern).
+ */
+export function visiblePatternParts(group: TierGroupResponse, pattern: readonly string[] = []): PatternPart[] {
+  const parts = splitByPattern(group);
+  if (pattern.length === 0) return parts;
+  const known = new Set<string>(FOLDER_PATTERNS);
+  return parts.filter((p) => (p.key === "other" ? pattern.some((v) => !known.has(v)) : pattern.includes(p.key)));
+}
+
+/**
+ * 폴더 목록에 보이는 채보 순서: 그룹 순서(단일 → 복합 → 이중 → 삼중 → 기타) 안에서 각각 정렬(sortEntries).
+ * 정렬은 그룹 안에서만 적용된다. 곡 상세의 이전/다음 곡 이동(lib/detail-nav.ts)이 화면과 같은 순서를 쓰려고 한 곳에서 만든다.
+ */
+export function orderedEntries(group: TierGroupResponse, sort: TableSort, pattern: readonly string[] = []) {
+  return visiblePatternParts(group, pattern).flatMap((p) => sortEntries(p.group.entries, sort));
 }
