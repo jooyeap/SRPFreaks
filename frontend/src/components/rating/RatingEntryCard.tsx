@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { SongJacket } from "@/components/SongJacket";
 import { useJackets } from "@/lib/jackets";
 import { ChartBadge } from "@/components/table/Badges";
@@ -17,8 +18,14 @@ import { useTranslations } from "next-intl";
 export function RatingEntryCard({
   entry,
   onDelete,
+  footer,
+  leading,
 }: {
   entry: SkillEntryResponse;
+  /** 있으면 카드 맨 왼쪽(띠 바로 오른쪽)에 그린다. 후보곡 탭의 순위 번호(D112). 레이팅 목록은 넘기지 않는다. */
+  leading?: ReactNode;
+  /** 있으면 오른쪽 칸 맨 아래(달성률 알약 아래)에 그린다. 후보곡 탭의 `진입선까지 N점`(D112)에 쓴다. 레이팅 목록은 넘기지 않는다. */
+  footer?: ReactNode;
   /** 있으면 `삭제` 버튼을 그린다(관리자가 남의 기록을 지울 때만, D29). 카드 전체를 덮는 링크보다 위(z-10)에 둔다. */
   onDelete?: (entry: SkillEntryResponse) => void;
 }) {
@@ -35,6 +42,7 @@ export function RatingEntryCard({
     >
       {/* 왼쪽 띠는 점수의 플레이어 티어 색 하나다(상수표 칸과 같은 색, lib/chart-tier.ts). 색만으로 전달하지 않는다: 점수 숫자가 오른쪽에 있다 */}
       <span {...chartTierAttrs(entry.score)} className="tier-bar tier-bar-v absolute inset-y-0 left-0 w-1.5" aria-hidden="true" />
+      {leading}
       {/* 재킷(D54): 52px 둥근 썸네일을 카드 가운데에, 띠와 여백을 두고 둔다(360px 미만 44px). 보일 때는 곡명을 13px 한 줄로 줄인다 */}
       {/* 속성은 재킷이 보일 때 재킷 왼쪽 위 모서리 칩으로 옮긴다(2026-11-08): 정보 줄에 두면 일본어 `複合(単色)`가 중간 칸(약 150px)에 안 들어가 그 줄만 꺾이고 카드가 커졌다.
           칩은 누르는 요소가 아니다. 글자는 읽기 프로그램에도 읽히고(재킷 바깥 상자는 aria-hidden이 아니다) title로 전체 문구를 준다.
@@ -65,7 +73,7 @@ export function RatingEntryCard({
             {entry.title}
           </Link>
         </p>
-        <p className="mt-0.5 text-xs text-fg-dim">
+        <p className="mt-0.5 break-keep text-xs text-fg-dim">
           {/* 재킷이 있으면 속성은 칩에만 둔다(위). 재킷 칸이 없으면 폭이 넓어 한 줄에 들어가므로 예전처럼 맨 뒤에 둔다 */}
           {jackets.visible
             ? t.rich("Rating.entryBaseNoPattern", {
@@ -91,6 +99,7 @@ export function RatingEntryCard({
           {formatScore(entry.score)}
         </p>
         <StageRatePill stage={entry.stage} rate={entry.achievementRate} align="end" />
+        {footer}
         {onDelete ? (
           <button
             type="button"

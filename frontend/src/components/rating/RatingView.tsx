@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Skeleton } from "@/components/Skeleton";
 import { useSkeletonFade } from "@/lib/use-skeleton-fade";
 import { RatingEntryCard } from "@/components/rating/RatingEntryCard";
@@ -12,6 +12,8 @@ import { ScrollTopButton } from "@/components/ScrollTopButton";
 import { TermHelp } from "@/components/TermHelp";
 import { RatingInsights } from "@/components/rating/RatingInsights";
 import { RatingToolChips } from "@/components/rating/RatingToolChips";
+import { RatingCandidates } from "@/components/rating/RatingCandidates";
+import { RATING_PANEL_ID, RatingTabs, ratingTabId, type RatingTabKey } from "@/components/rating/RatingTabs";
 import { ApiError } from "@/lib/api";
 import type { SkillEntryResponse, SkillResponse } from "@/lib/api-types";
 import { formatScore } from "@/lib/format";
@@ -65,32 +67,22 @@ function Group({
 }
 
 /**
- * 레이팅 본문(요약 카드 + 단일 / 복합·이중·삼중 목록 + 안내). 내 레이팅 화면과 유저 상세(읽기 전용)가 함께 쓴다.
- * 합계와 목록은 모두 서버가 계산한 값을 그대로 보여 준다 (화면에서 다시 계산하지 않는다).
+ * 단일 / 복합·이중·삼중 목록과 안내(목록이 모두 비었을 때의 안내 + 제외 안내). 내 화면의 `레이팅` 탭과 유저 상세(RatingBody)가 함께 쓴다.
  * emptyHint: 목록이 모두 비었을 때의 안내. 내 화면은 서열표 링크, 남의 화면은 단순 문구를 넘긴다.
  */
-export function RatingBody({
+function RatingLists({
   skill,
   emptyHint,
   onDeleteEntry,
-  afterSummary,
-  footer,
 }: {
   skill: SkillResponse;
   emptyHint: ReactNode;
-  /** 요약 카드 바로 아래에 끼워 넣을 것(내 화면의 레이팅 예상 값). 유저 상세(남의 화면)는 넘기지 않는다 */
-  afterSummary?: ReactNode;
-  /** 목록과 안내 문구 맨 아래에 끼워 넣을 것(내 화면의 레이팅 기록) */
-  footer?: ReactNode;
-  /** 있으면 카드마다 `삭제` 버튼이 생긴다(유저 상세에서 관리자만, D29) */
   onDeleteEntry?: (entry: SkillEntryResponse) => void;
 }) {
   const t = useTranslations();
   const empty = skill.single.length === 0 && skill.other.length === 0;
   return (
     <>
-      <RatingSummary skill={skill} />
-      {afterSummary}
       {empty ? <p className="text-sm text-fg-sub">{emptyHint}</p> : null}
       <Group
         title={t("Chart.patternSingle")}
@@ -108,9 +100,36 @@ export function RatingBody({
         emptyText={t("Rating.emptyOther")}
         onDeleteEntry={onDeleteEntry}
       />
-      <p className="text-xs text-fg-dim">
-        {t("Rating.excludeNote")}
-      </p>
+      <p className="text-xs text-fg-dim">{t("Rating.excludeNote")}</p>
+    </>
+  );
+}
+
+/**
+ * 레이팅 본문(요약 카드 + 단일 / 복합·이중·삼중 목록 + 안내). 유저 상세(읽기 전용)가 쓴다. 내 화면은 RatingView가 탭으로 나눠 그린다.
+ * 합계와 목록은 모두 서버가 계산한 값을 그대로 보여 준다 (화면에서 다시 계산하지 않는다).
+ */
+export function RatingBody({
+  skill,
+  emptyHint,
+  onDeleteEntry,
+  afterSummary,
+  footer,
+}: {
+  skill: SkillResponse;
+  emptyHint: ReactNode;
+  /** 요약 카드 바로 아래에 끼워 넣을 것 */
+  afterSummary?: ReactNode;
+  /** 목록과 안내 문구 맨 아래에 끼워 넣을 것 */
+  footer?: ReactNode;
+  /** 있으면 카드마다 `삭제` 버튼이 생긴다(유저 상세에서 관리자만, D29) */
+  onDeleteEntry?: (entry: SkillEntryResponse) => void;
+}) {
+  return (
+    <>
+      <RatingSummary skill={skill} />
+      {afterSummary}
+      <RatingLists skill={skill} emptyHint={emptyHint} onDeleteEntry={onDeleteEntry} />
       {footer}
     </>
   );
@@ -121,6 +140,8 @@ export function RatingBody({
  */
 export function RatingView({ userId }: { userId: number }) {
   const t = useTranslations();
+  // 선택한 탭은 이 화면 안 상태다(주소·기기에 저장하지 않는다, D112). 위 상위 탭·하위 전환(`내 레이팅 · 분석`)은 주소 쿼리라 서로 겹치지 않는다. Hook이라 early return 앞에 둔다.
+  const [tab, setTab] = useState<RatingTabKey>("list");
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: skillKeys.me(userId),
     queryFn: ({ signal }) => fetchMySkill(signal),
@@ -144,28 +165,34 @@ export function RatingView({ userId }: { userId: number }) {
     );
   }
 
-  // gap-3: 요약·현황 카드·도구 칩·목록 머리 사이를 gap-5에서 줄였다(첫 화면에 단일 목록이 더 올라오게, 2026-11-13). 내 레이팅 화면 전용이다.
+  // gap-3: 요약·상태 줄·도구 칩·탭 사이 간격(첫 화면에 목록이 더 올라오게, 2026-11-13). 내 레이팅 화면 전용이다.
+  // 2026-11-30(시안 Me3, D112): 상태 줄·도구 칩 아래에 탭 `레이팅 | 후보곡 | 저장 내역`을 두고, 목록·후보곡·레이팅 추이를 탭 안으로 옮겼다.
   return (
     <div className={`flex flex-col gap-3 ${fade}`}>
-      <RatingBody
-        skill={data}
-        afterSummary={
-          <>
-            <RatingInsights userId={userId} />
-            <RatingToolChips userId={userId} skill={data} />
-          </>
-        }
-        footer={<SkillSnapshotPanel userId={userId} />}
-        emptyHint={
-          <>
-            {t("Rating.noRatedRecords")}{" "}
-            <Link href="/table" className="underline">
-              {t("Home.tableTitle")}
-            </Link>
-            {t("Rating.enterRecordsAt")}
-          </>
-        }
-      />
+      <RatingSummary skill={data} />
+      <RatingInsights userId={userId} />
+      <RatingToolChips userId={userId} skill={data} />
+      <RatingTabs value={tab} onChange={setTab} />
+      <div role="tabpanel" id={RATING_PANEL_ID} aria-labelledby={ratingTabId(tab)} className="flex flex-col gap-3">
+        {tab === "list" ? (
+          <RatingLists
+            skill={data}
+            emptyHint={
+              <>
+                {t("Rating.noRatedRecords")}{" "}
+                <Link href="/table" className="underline">
+                  {t("Home.tableTitle")}
+                </Link>
+                {t("Rating.enterRecordsAt")}
+              </>
+            }
+          />
+        ) : tab === "candidates" ? (
+          <RatingCandidates userId={userId} />
+        ) : (
+          <SkillSnapshotPanel userId={userId} />
+        )}
+      </div>
       <ScrollTopButton />
     </div>
   );

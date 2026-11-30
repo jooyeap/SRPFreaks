@@ -39,19 +39,19 @@ describe("RatingToolChips", () => {
   it("칩 세 개가 한 줄에 순서대로 있고, 처음에는 아무것도 펼쳐져 있지 않다", () => {
     ui();
     const chips = screen.getAllByRole("button");
-    expect(chips.map((b) => b.textContent?.replace(/[▴▾]/g, "").trim())).toEqual(["목표 레이팅 추산", "레이팅 예상 값", "카드 이미지 저장"]);
+    expect(chips.map((b) => b.textContent?.replace(/[▴▾]/g, "").trim())).toEqual(["목표 추산", "예상 값", "카드 이미지"]);
     // 한 줄: 세 칩이 같은 flex 줄 안에 있다. 터치 영역 44px 이상
     expect(new Set(chips.map((b) => b.parentElement)).size).toBe(1);
     for (const b of chips) expect(b.className).toContain("min-h-11");
     expect(screen.queryByText("목표 추산 본문")).toBeNull();
     expect(screen.queryByText("예상 값 본문")).toBeNull();
-    expect(screen.getByRole("button", { name: /목표 레이팅 추산/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /목표 추산/ })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("앞의 두 칩은 누르면 칩 아래에 기존 펼침 내용이 열리고, 한 번에 하나만 열린다", () => {
     ui();
-    const goal = screen.getByRole("button", { name: /목표 레이팅 추산/ });
-    const target = screen.getByRole("button", { name: /레이팅 예상 값/ });
+    const goal = screen.getByRole("button", { name: /목표 추산/ });
+    const target = screen.getByRole("button", { name: /예상 값/ });
     fireEvent.click(goal);
     expect(goal).toHaveAttribute("aria-expanded", "true");
     expect(within(screen.getByRole("region", { name: "목표 레이팅 추산" })).getByText("목표 추산 본문")).toBeInTheDocument();
@@ -69,15 +69,15 @@ describe("RatingToolChips", () => {
 
   it("카드 이미지 저장 칩은 기존 대화상자를 열고, 펼침 상태는 건드리지 않는다", async () => {
     ui();
-    fireEvent.click(screen.getByRole("button", { name: /목표 레이팅 추산/ }));
-    fireEvent.click(screen.getByRole("button", { name: "카드 이미지 저장" }));
+    fireEvent.click(screen.getByRole("button", { name: /목표 추산/ }));
+    fireEvent.click(screen.getByRole("button", { name: "카드 이미지" }));
     expect(await screen.findByAltText("레이팅 카드 미리보기")).toBeInTheDocument();
     expect(screen.getByText("목표 추산 본문")).toBeInTheDocument();
   });
 
   it("레이팅에 곡이 하나도 없으면 카드 이미지 칩은 없다", () => {
     ui({ ...skill, single: [] });
-    expect(screen.queryByRole("button", { name: "카드 이미지 저장" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "카드 이미지" })).toBeNull();
     expect(screen.getAllByRole("button")).toHaveLength(2);
   });
 });

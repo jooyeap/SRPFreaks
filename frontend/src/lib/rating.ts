@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import type { PlayerTierResponse, SkillEntryResponse, SkillResponse } from "@/lib/api-types";
+import type { PlayerTierResponse, RatingCandidatesResponse, SkillEntryResponse, SkillResponse } from "@/lib/api-types";
 
 /**
  * 레이팅 쿼리 키. 사용자 id를 넣어 계정이 바뀌어도 이전 사용자의 캐시를 보지 않게 한다.
@@ -9,10 +9,17 @@ export const skillKeys = {
   me: (userId: number) => ["skill", userId] as const,
   // 앞부분이 "skill"이라 기록을 바꾸면 같이 무효화된다(평균이 달라질 수 있다)
   playLevel: (userId: number) => ["skill", userId, "play-level"] as const,
+  // 후보곡도 기록을 바꾸면 달라지므로 앞부분을 "skill"로 둔다(records.ts가 무효화)
+  candidates: (userId: number) => ["skill", userId, "candidates"] as const,
 };
 
 export function fetchMySkill(signal?: AbortSignal): Promise<SkillResponse> {
   return apiFetch<SkillResponse>("/skills/me", { signal });
+}
+
+/** 레이팅 목록에 들어가지 못한 후보곡(GET /skills/me/candidates, D110). 토큰의 본인 기준이다. */
+export function fetchMyCandidates(signal?: AbortSignal): Promise<RatingCandidatesResponse> {
+  return apiFetch<RatingCandidatesResponse>("/skills/me/candidates", { signal });
 }
 
 /** 내 평소 난이도(레이팅 목록의 서열표 기준 난이도 평균, GET /skills/me/play-level). READY일 때만 tier가 있다. */
