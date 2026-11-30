@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TierFolderView } from "@/components/table/TierFolderView";
 import { regroupEntries } from "@/lib/difficulty-table";
-import { orderedEntries, visiblePatternParts } from "@/lib/folder-pattern-stats";
+import { orderedEntries, splitByPattern, visiblePatternParts } from "@/lib/folder-pattern-stats";
 import { tableNavView } from "@/lib/detail-nav";
 import { EMPTY_FILTERS } from "@/lib/difficulty-table";
 import type { DifficultyTableResponse, PageResponse, TableEntryResponse, TierGroupResponse } from "@/lib/api-types";
@@ -214,5 +214,112 @@ describe("곡 상세의 이전/다음 곡 순서가 폴더의 그룹 순서와 �
     expect(view?.total).toBe(2);
     expect(view?.position).toBe(1);
     expect(view?.next).toEqual({ kind: "go", songId: 5, chartId: 5 });
+  });
+});
+
+/*
+ * D115: 속성 `복합(단일)` 채보는 폴더 화면에서 `복합` 묶음에 함께 센다(곡 줄의 속성 글자는 그대로).
+ * 손계산 (6.0 폴더): 단일 H 95.00(SS) · 복합 D 90.00(S+) · 복합 E 기록 없음 · 복합(단일) X 80.00(S) · 복합(단일) Y 기록 없음 · 기타 G 기록 없음
+ *   복합 묶음 = D, E, X, Y → 4곡, 기록 2/4, 평균 (90+80)/2 = 85.00, 0% 포함 170/4 = 42.50
+ *   기타 묶음 = G 1곡. 폴더 합계 6곡 · 기록 3 (95+90+80 = 265, 평균 88.33)
+ */
+describe("복합(단일)은 복합 묶음에 함께 나온다 (D115)", () => {
+  const merged = [
+    entry(31, "단일H", "단일", { rate: 95, stage: "SS" }),
+    entry(32, "복합D", "복합", { rate: 90, stage: "S+" }),
+    entry(33, "복합E", "복합", null),
+    entry(34, "합친X", "복합(단일)", { rate: 80, stage: "S" }),
+    entry(35, "합친Y", "복합(단일)", null),
+    entry(36, "기타G", null, null),
+  ];
+  const group = groupOf(6.0, merged);
+
+  it("복합 묶음이 복합 + 복합(단일) 4곡이고 기타에는 복합(단일)이 없다", () => {
+    const parts = splitByPattern(group);
+    expect(parts.map((p) => p.key)).toEqual(["단일", "복합", "이중", "삼중", "other"]);
+    expect(parts[1].group.entries.map((e) => e.title)).toEqual(["복합D", "복합E", "합친X", "합친Y"]);
+    expect(parts[1].group.total).toBe(4);
+    expect(parts[1].group.recorded).toBe(2);
+    expect(parts[1].group.averageRecorded).toBeCloseTo(85, 10);
+    expect(parts[1].group.averageWithZero).toBeCloseTo(42.5, 10);
+    expect(parts[4].group.entries.map((e) => e.title)).toEqual(["기타G"]);
+  });
+
+  it("묶음 합계(곡 수·기록 수)는 폴더 전체와 같다 (6곡 · 기록 3)", () => {
+    const parts = splitByPattern(group);
+    expect(parts.reduce((a, p) => a + p.group.total, 0)).toBe(group.total);
+    expect(parts.reduce((a, p) => a + p.group.recorded, 0)).toBe(group.recorded);
+    expect(group.total).toBe(6);
+    expect(group.recorded).toBe(3);
+  });
+
+  it("정렬은 합친 묶음 안에서 적용된다 (낮은 순: 합친X 80 → 복합D 90 → 기록 없음 복합E·합친Y 원래 순서)", () => {
+    expect(orderedEntries(group, "rateAsc").map((e) => e.title)).toEqual(["단일H", "합친X", "복합D", "복합E", "합친Y", "기타G"]);
+  });
+
+  it("곡 상세 이전/다음: 합친 묶음 기준 순서다 (기본 순서에서 복합E의 다음은 합친X, 합친Y의 다음은 기타G)", () => {
+    const ctx = { source: "table" as const, sort: "level" as const, filters: EMPTY_FILTERS, current: 33 };
+    expect(tableNavView([group], ctx, 33)?.next).toEqual({ kind: "go", songId: 34, chartId: 34 });
+    const atY = tableNavView([group], { ...ctx, current: 35 }, 35);
+    expect(atY?.next).toEqual({ kind: "go", songId: 36, chartId: 36 });
+    expect(atY?.position).toBe(5);
+  });
+
+  it("속성 필터 값이 복합(단일)이어도 복합 묶음으로 남는다", () => {
+    expect(visiblePatternParts(group, ["복합(단일)"]).map((p) => p.key)).toEqual(["복합"]);
+  });
+});
+
+describe("폴더 화면: 복합(단일)이 복합 그룹과 현황 막대에 합쳐진다 (D115)", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  const folder = groupOf(6.0, [
+    entry(31, "단일H", "단일", { rate: 95, stage: "SS" }),
+    entry(32, "복합D", "복합", { rate: 90, stage: "S+" }),
+    entry(33, "복합E", "복합", null),
+    entry(34, "합친X", "복합(단일)", { rate: 80, stage: "S" }),
+    entry(35, "합친Y", "복합(단일)", null),
+    entry(36, "기타G", null, null),
+  ]);
+  beforeEach(() => {
+    fetchMock.mockReset();
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      const page: PageResponse<TierGroupResponse> = { content: [folder], page: 0, size: 20, totalElements: 1, totalPages: 1 };
+      if (url.includes("/skills/me/play-level")) return Promise.resolve(json({ status: "NEW_PLAYER", tier: null }));
+      if (url.includes("/skills/me")) return Promise.resolve(json({ single: [], other: [], singleLimit: 15, otherLimit: 25 }));
+      if (url.includes("/songs")) return Promise.resolve(json({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 }));
+      return Promise.resolve(url.includes("/entries") ? json(page) : json([table]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function renderView() {
+    return render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TierFolderView userId={1} param="6.0" />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("목록: 복합 그룹 머리글이 `복합 4곡 평균 85.00%`이고 곡 줄의 속성 글자는 복합(단일) 그대로다", async () => {
+    renderView();
+    await screen.findByRole("tablist");
+    const group = document.querySelector('[data-pattern-group="복합"]') as HTMLElement;
+    expect(within(group).getByRole("heading", { level: 3 })).toHaveTextContent("복합 4곡 평균 85.00%");
+    expect(group.textContent).toContain("복합(단일)"); // 줄의 속성 글자
+    expect(document.querySelector('[data-pattern-group="other"]')).toHaveTextContent("기타 1곡");
+  });
+
+  it("현황: 속성별 현황의 복합 줄이 4곡 · 기록 2/4 · 평균 85.00%이고 기록 수 합이 폴더와 같다", async () => {
+    renderView();
+    await screen.findByRole("tablist");
+    fireEvent.click(screen.getByRole("tab", { name: "현황" }));
+    const section = await screen.findByRole("region", { name: "속성별 현황" });
+    const row = section.querySelector('[data-pattern="복합"]') as HTMLElement;
+    expect(row).toHaveTextContent("복합 4곡");
+    expect(row).toHaveTextContent("기록 2/4 · 평균 85.00%");
+    const sum = Array.from(section.querySelectorAll("[data-pattern]")).reduce((acc, el) => acc + Number(/기록 (\d+)\//.exec(el.textContent ?? "")?.[1]), 0);
+    expect(sum).toBe(3);
   });
 });

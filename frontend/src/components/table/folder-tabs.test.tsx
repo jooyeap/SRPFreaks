@@ -355,7 +355,7 @@ describe("서열표 폴더 화면: 목록 | 현황 탭 + 한 줄 검색·필터 
 });
 
 describe("splitByPattern", () => {
-  it("네 속성은 0곡이어도 항상 있고, 네 속성 밖(없음·레이팅 제외·복합(단일))은 기타 한 줄로 모이며 합이 원래 묶음과 같다", () => {
+  it("네 속성은 0곡이어도 항상 있고, 네 속성 밖(없음·레이팅 제외)은 기타 한 줄로 모이고(복합(단일)은 복합 묶음, D115) 합이 원래 묶음과 같다", () => {
     const g = groupOf(6.0, [
       entry(1, "a", "단일", { rate: 90, stage: "S+" }),
       entry(2, "b", "레이팅 제외", null),
@@ -364,9 +364,9 @@ describe("splitByPattern", () => {
     ]);
     const parts = splitByPattern(g);
     expect(parts.map((p) => p.key)).toEqual(["단일", "복합", "이중", "삼중", "other"]);
-    expect(parts.map((p) => p.group.total)).toEqual([1, 0, 0, 0, 3]);
+    expect(parts.map((p) => p.group.total)).toEqual([1, 1, 0, 0, 2]); // 복합(단일) c는 복합 묶음, 기타는 b·d
     expect(parts.reduce((acc, p) => acc + p.group.recorded, 0)).toBe(2);
-    expect(parts[4].group.belowS).toBe(1); // B 기록 하나 = S 미만
+    expect(parts[1].group.belowS).toBe(1); // 복합 묶음에 합쳐진 B 기록 하나 = S 미만
   });
 
   it("기타가 0곡이면 돌려주지 않는다", () => {
