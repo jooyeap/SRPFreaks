@@ -21,13 +21,15 @@ export function SiteFooter() {
   const tc = useTranslations("Common");
   return (
     <footer className="border-t border-line bg-card pb-[var(--bottom-bar-h,0px)]">
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 sm:max-[1340px]:pr-16 pb-16 pt-4 text-xs text-fg-dim sm:flex-row sm:pb-4 sm:justify-between sm:gap-8">
-        <div className="space-y-1">
-          <p className="font-semibold text-fg-sub">{tc("unofficial")}</p>
-          <p>{t("notKonami")}</p>
-          <p>{t("rights")}</p>
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-2.5 px-4 sm:max-[1340px]:pr-16 pb-6 pt-3 text-xs text-fg-dim sm:flex-row sm:pb-4 sm:justify-between sm:gap-8">
+        <div className="space-y-0.5">
+          <p className="font-semibold text-fg-sub">
+            {tc("unofficial")} · {t("notKonami")}
+          </p>
           {/* 배포가 반영됐는지 화면에서 바로 확인하는 용도. 언어와 무관한 값이라 번역하지 않는다 */}
-          <p className="font-num text-[11px]">build {BUILD_SHA}</p>
+          <p>
+            {t("rights")} <span className="font-num text-[11px]">build {BUILD_SHA}</span>
+          </p>
         </div>
         {/* 모바일: 제공자 줄 + 링크 묶음 한 덩어리(간격 12px = 제공자 링크 터치 영역 아래쪽 12px 자리). sm 이상은 예전처럼 줄마다 따로 쌓고 오른쪽 정렬(간격 4px) */}
         <div className="flex flex-col gap-3 sm:block sm:space-y-1 sm:text-right">
