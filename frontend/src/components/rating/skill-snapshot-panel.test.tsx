@@ -38,7 +38,7 @@ describe("SkillSnapshotPanel", () => {
       </QueryClientProvider>,
     );
   }
-  const button = () => screen.getByRole("button", { name: /지금 레이팅 기록하기|기록 중입니다/ });
+  const button = () => screen.getByRole("button", { name: /지금 레이팅 저장하기|저장 중입니다/ });
 
   beforeEach(() => {
     status = { available: true, reason: null, replacesToday: false };
@@ -61,9 +61,16 @@ describe("SkillSnapshotPanel", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("카드 제목은 `레이팅 추이`이고 설명은 `기록`이 아니라 `저장`으로 쓴다 (D112)", async () => {
+    renderPanel();
+    const card = await screen.findByRole("region", { name: "레이팅 추이" });
+    expect(within(card).getByRole("heading", { name: "레이팅 추이" })).toBeInTheDocument();
+    expect(within(card).getByText("레이팅을 저장해 두면 날짜별로 얼마나 올랐는지 비교할 수 있습니다. 저장은 하루에 한 번, 점수가 달라졌을 때만 가능합니다.")).toBeInTheDocument();
+  });
+
   it("날짜별 목록과 증감을 글자로 보여 준다 (오름 ▲ +, 첫 기록 –)", async () => {
     renderPanel();
-    const list = await screen.findByRole("list", { name: "레이팅 기록 목록" });
+    const list = await screen.findByRole("list", { name: "레이팅 저장 내역" });
     const items = within(list).getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("2026-10-09");
     expect(items[0]).toHaveTextContent("130.00");
@@ -74,7 +81,7 @@ describe("SkillSnapshotPanel", () => {
   it("총점 글자는 그 점수의 플레이어 티어 색을 갖고, 숫자는 그대로 보인다", async () => {
     rows = [row(3, "2026-10-19", 8135.47, 108.97), row(2, "2026-10-13", 7472.03, 3626.61), row(1, "2026-10-10", 3845.42, null)];
     renderPanel();
-    const list = await screen.findByRole("list", { name: "레이팅 기록 목록" });
+    const list = await screen.findByRole("list", { name: "레이팅 저장 내역" });
     expect(within(list).getByText("8135.47")).toHaveAttribute("data-tier", "GOLD");
     expect(within(list).getByText("7472.03")).toHaveAttribute("data-tier", "BRONZE");
     expect(within(list).getByText("3845.42")).toHaveAttribute("data-tier", "GREEN_GRADIENT");
@@ -86,9 +93,9 @@ describe("SkillSnapshotPanel", () => {
     expect(await screen.findByText("▼ -10.00")).toBeInTheDocument();
   });
 
-  it("기록할 수 있으면 버튼이 켜져 있고, 누르면 POST 한 뒤 목록을 다시 읽는다", async () => {
+  it("저장할 수 있으면 버튼이 켜져 있고, 누르면 POST 한 뒤 목록을 다시 읽는다", async () => {
     renderPanel();
-    await screen.findByRole("list", { name: "레이팅 기록 목록" });
+    await screen.findByRole("list", { name: "레이팅 저장 내역" });
     await waitFor(() => expect(button()).toBeEnabled());
     const before = fetchMock.mock.calls.length;
     fireEvent.click(button());
@@ -97,8 +104,8 @@ describe("SkillSnapshotPanel", () => {
   });
 
   it.each([
-    ["NO_CHANGE", "마지막 기록과 점수가 같아 기록할 수 없습니다."],
-    ["NO_RECORDS", "레이팅에 들어간 기록이 없어 기록할 수 없습니다."],
+    ["NO_CHANGE", "마지막 저장과 점수가 같아 저장할 수 없습니다."],
+    ["NO_RECORDS", "레이팅에 들어간 기록이 없어 저장할 수 없습니다."],
   ] as const)("%s이면 버튼이 꺼지고 이유를 글자로 적는다", async (reason, text) => {
     status = { available: false, reason, replacesToday: false };
     renderPanel();
@@ -114,10 +121,10 @@ describe("SkillSnapshotPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("방금 기록했습니다. 잠시 후 다시 시도해 주세요.");
   });
 
-  it("오늘 기록이 이미 있으면 버튼이 `오늘 기록 갱신`이고, 누르면 같은 요청으로 오늘 기록을 덮어쓴다", async () => {
+  it("오늘 저장이 이미 있으면 버튼이 `오늘 저장 갱신`이고, 누르면 같은 요청으로 오늘 저장을 덮어쓴다", async () => {
     status = { available: true, reason: null, replacesToday: true };
     renderPanel();
-    const update = await screen.findByRole("button", { name: "오늘 기록 갱신" });
+    const update = await screen.findByRole("button", { name: "오늘 저장 갱신" });
     await waitFor(() => expect(update).toBeEnabled());
     fireEvent.click(update);
     await waitFor(() => expect(fetchMock.mock.calls.some((c) => c[1]?.method === "POST")).toBe(true));
@@ -126,26 +133,26 @@ describe("SkillSnapshotPanel", () => {
   it("기록이 하나도 없으면 안내만 보인다", async () => {
     rows = [];
     renderPanel();
-    expect(await screen.findByText("아직 기록한 레이팅이 없습니다.")).toBeInTheDocument();
+    expect(await screen.findByText("아직 저장한 레이팅이 없습니다.")).toBeInTheDocument();
   });
 
   it("페이지가 둘 이상이면 이전/다음 이동이 나온다", async () => {
     totalPages = 3;
     renderPanel();
-    const nav = await screen.findByRole("navigation", { name: "기록 페이지 이동" });
+    const nav = await screen.findByRole("navigation", { name: "저장 내역 페이지 이동" });
     expect(within(nav).getByRole("button", { name: "이전" })).toBeDisabled();
     fireEvent.click(within(nav).getByRole("button", { name: "다음" }));
     await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("page=1"))).toBe(true));
   });
 
   describe("이전 기록과 비교", () => {
-    const compareButton = (date: string) => screen.getByRole("button", { name: `${date} 기록을 이전 기록과 비교` });
+    const compareButton = (date: string) => screen.getByRole("button", { name: `${date} 저장을 이전 저장과 비교` });
 
     it("가장 오래된 기록에는 비교 버튼이 없고, 이전 기록이 있는 줄에만 있다", async () => {
       renderPanel();
-      await screen.findByRole("list", { name: "레이팅 기록 목록" });
+      await screen.findByRole("list", { name: "레이팅 저장 내역" });
       expect(compareButton("2026-10-09")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "2026-10-01 기록을 이전 기록과 비교" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "2026-10-01 저장을 이전 저장과 비교" })).not.toBeInTheDocument();
     });
 
     it("누르기 전에는 비교를 불러오지 않고, 누르면 기록 갱신에 새로 들어온 곡 NEW와 오른 곡을 묶어 보여 준다", async () => {
@@ -157,7 +164,7 @@ describe("SkillSnapshotPanel", () => {
         left: [change(4, "Delta", 20, null)],
       };
       renderPanel();
-      await screen.findByRole("list", { name: "레이팅 기록 목록" });
+      await screen.findByRole("list", { name: "레이팅 저장 내역" });
       expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/compare"))).toBe(false);
 
       fireEvent.click(compareButton("2026-10-09"));
@@ -178,7 +185,7 @@ describe("SkillSnapshotPanel", () => {
       // 곡 점수 기준(티어 최소 점수 ÷ 40): White Gradient 12.5~25, Orange 25~37.5
       compare = { ...emptyCompare, improved: [change(2, "Beta", 20, 30)], left: [change(4, "Delta", 30, null)] };
       renderPanel();
-      await screen.findByRole("list", { name: "레이팅 기록 목록" });
+      await screen.findByRole("list", { name: "레이팅 저장 내역" });
       fireEvent.click(compareButton("2026-10-09"));
 
       const row = within(await screen.findByRole("region", { name: "기록 갱신" })).getByRole("listitem");
@@ -193,17 +200,17 @@ describe("SkillSnapshotPanel", () => {
 
     it("다시 누르면 닫힌다", async () => {
       renderPanel();
-      await screen.findByRole("list", { name: "레이팅 기록 목록" });
+      await screen.findByRole("list", { name: "레이팅 저장 내역" });
       fireEvent.click(compareButton("2026-10-09"));
       expect(await screen.findByText("곡 목록에는 달라진 점이 없습니다.")).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "2026-10-09 기록을 이전 기록과 비교" }));
+      fireEvent.click(screen.getByRole("button", { name: "2026-10-09 저장을 이전 저장과 비교" }));
       await waitFor(() => expect(screen.queryByText("곡 목록에는 달라진 점이 없습니다.")).not.toBeInTheDocument());
     });
 
     it("곡별 상세가 없던 옛 기록이면 이유를 글자로 알려 준다", async () => {
       compare = { ...emptyCompare, available: false, reason: "NO_DETAIL" };
       renderPanel();
-      await screen.findByRole("list", { name: "레이팅 기록 목록" });
+      await screen.findByRole("list", { name: "레이팅 저장 내역" });
       fireEvent.click(compareButton("2026-10-09"));
       expect(await screen.findByText(/곡별 상세를 남기기 전의 기록/)).toBeInTheDocument();
     });
@@ -211,7 +218,7 @@ describe("SkillSnapshotPanel", () => {
     it("서버 오류면 문구를 보여 준다", async () => {
       compareStatus = 500;
       renderPanel();
-      await screen.findByRole("list", { name: "레이팅 기록 목록" });
+      await screen.findByRole("list", { name: "레이팅 저장 내역" });
       fireEvent.click(compareButton("2026-10-09"));
       expect(await screen.findByRole("alert")).toHaveTextContent("비교하지 못했습니다.");
     });

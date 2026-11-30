@@ -9,13 +9,13 @@ import { createSnapshot, fetchCompareCurrent, fetchSnapshotStatus, formatChange,
 import { useTranslations } from "next-intl";
 
 /**
- * 마이페이지 레이팅 탭의 "지금 상황" 카드 (D32 확장). 요약 카드 바로 아래에 놓인다.
- *  1) 기록 제안: 오늘 아직 기록하지 않았고 점수가 달라졌을 때만 눈에 띄게 `지금 레이팅 기록하기`를 권한다.
- *     오늘 이미 기록했으면 같은 날 갱신(D32 변경)이 가능해도 이 제안은 띄우지 않는다 — 기록을 저장할 때마다 다시 뜨면 성가시다.
- *     갱신은 아래 `레이팅 기록`의 버튼(`오늘 기록 갱신`)과 가져오기 결과 화면에서 한다.
- *     자동으로 저장하지 않는다 — 기록은 사용자가 누를 때만 남는다(D32). 하루 1회·변경 없음 검사는 서버가 한다.
- *  2) 요약 한 줄: 마지막 기록 대비 얼마나 달라졌고 새로 들어온 곡이 몇 개인지. 누르면 곡별 비교를 펼친다.
- * 1)과 2)는 카드 한 장이다(변화량은 한 번만 적는다). 기록 버튼은 카드 오른쪽, 요약은 왼쪽이다.
+ * 마이페이지 레이팅 화면의 "상태 줄" 카드 (D32 확장, 시안 Me3 · D112). 요약 카드 바로 아래에 놓인다. 용어는 `저장`이다(플레이 `기록`과 구분).
+ *  1) 저장 제안: 오늘 아직 저장하지 않았고 점수가 달라졌을 때만 `저장` 버튼과 안내 한 줄을 보인다.
+ *     오늘 이미 저장했으면 같은 날 갱신(D32 변경)이 가능해도 이 제안은 띄우지 않는다 — 저장할 때마다 다시 뜨면 성가시다.
+ *     갱신은 `저장 내역` 탭의 버튼(`오늘 저장 갱신`)과 가져오기 결과 화면에서 한다.
+ *     자동으로 저장하지 않는다 — 사용자가 누를 때만 남는다(D32). 하루 1회·변경 없음 검사는 서버가 한다.
+ *  2) 요약 두 줄: `마지막 저장 날짜 대비` / `▲ 변화량 · 새 곡 n개`. 누르면 곡별 비교를 펼친다.
+ * 1)과 2)는 카드 한 장이다(변화량은 한 번만 적는다). 저장 버튼은 카드 오른쪽, 요약은 왼쪽이다.
  * 모두 이미 받은 레이팅 목록과 비교 API 결과를 화면에서 맞춰 보는 것이라 새로 저장하는 값이 없다.
  */
 export function RatingInsights({ userId }: { userId: number }) {
@@ -36,7 +36,7 @@ export function RatingInsights({ userId }: { userId: number }) {
   const record = useMutation({
     mutationFn: createSnapshot,
     onSuccess: async () => {
-      toast(t("Rating.snapshotSaved"));
+      toast(t("Rating.mySaved"));
       await queryClient.invalidateQueries({ queryKey: snapshotKeys.all(userId) });
       await queryClient.invalidateQueries({ queryKey: snapshotKeys.status(userId) });
     },
@@ -51,31 +51,37 @@ export function RatingInsights({ userId }: { userId: number }) {
     formatChange(result.totalChange).direction === "flat" &&
     result.entered.length + result.improved.length + result.declined.length + result.left.length === 0;
 
-  // 카드 한 장으로 합친 요약 (2026-11-13, DESIGN-UI 5장): 예전에는 `기록 제안` 배너와 `마지막 기록 대비` 줄이 각각 같은 변화량을 적어 +값이 두 번 보였다.
-  // 이제 변화량은 요약 글자 한 곳에만 나오고, `지금 레이팅 기록하기` 버튼은 같은 카드 오른쪽에 있다. 요약을 누르면(▾) 곡별 비교가 그 자리에서 열린다.
+  // 카드 한 장으로 합친 요약 (2026-11-13, DESIGN-UI 5장). 변화량은 요약 글자 한 곳에만 나오고, `저장` 버튼은 같은 카드 오른쪽에 있다.
+  // 2026-11-30(시안 Me3, D112): 용어를 `기록` → `저장`으로 맞췄고(플레이 기록과 헷갈리지 않게), 요약은 두 줄이다.
+  //   1줄 `마지막 저장 2026-11-27 대비` / 2줄 `▲ +5.38 · 새 곡 1개`. 기호+숫자(`▲ +5.38`), 숫자+단위(`새 곡 1개`)와 날짜는 whitespace-nowrap으로 묶어
+  //   줄 끝에서 쪼개지지 않게 한다(360px·일본어에서 `▲` 뒤나 `1` 뒤에서 줄이 꺾이던 문제).
   const hasDetail = result !== null && !unchanged;
+  const nowrap = "whitespace-nowrap";
   let summary: ReactNode = null;
   if (result && unchanged) {
     // 점수도 목록 구성도 그대로면 펼칠 내용이 없으니 접는 줄 대신 한 줄 안내만 둔다(2026-10-27: `±0.00 · 새로 들어온 곡 0개`가 의미 없이 보였다)
     summary = t("Rating.noChangeSince", { date: result.fromDate ?? "" });
   } else if (result) {
-    // 새로 들어온 곡이 없으면 `· 새로 들어온 곡 0개`는 빼고 증감만 적는다
-    summary =
-      result.entered.length > 0
-        ? t.rich("Rating.vsLast", {
-            b: (c) => <span className="font-num font-semibold">{c}</span>,
-            date: result.fromDate ?? "",
-            change: formatChange(result.totalChange).text,
-            count: result.entered.length,
-          })
-        : t.rich("Rating.vsLastNoNew", {
-            b: (c) => <span className="font-num font-semibold">{c}</span>,
-            date: result.fromDate ?? "",
-            change: formatChange(result.totalChange).text,
-          });
+    const change = formatChange(result.totalChange).text;
+    summary = (
+      <span className="flex min-w-0 flex-col text-sm">
+        <span className="text-fg-sub">
+          {t.rich("Rating.vsLastLine", { d: (c) => <span className={nowrap}>{c}</span>, date: result.fromDate ?? "" })}
+        </span>
+        <span className="font-num font-semibold text-fg">
+          {/* 새로 들어온 곡이 없으면 `· 새 곡 0개`는 빼고 증감만 적는다. 점(·)은 앞 덩어리 뒤에 붙여 줄 머리에 점이 오지 않게 한다 */}
+          <span className={nowrap}>{change}</span>
+          {result.entered.length > 0 ? (
+            <>
+              <span className={nowrap}> ·</span> <span className={nowrap}>{t("Rating.newSongs", { count: result.entered.length })}</span>
+            </>
+          ) : null}
+        </span>
+      </span>
+    );
   } else if (canRecord) {
-    // 마지막 기록이 없거나 비교할 수 없으면 숫자 없이 기록을 권하는 안내만 둔다
-    summary = compare.data?.reason === "NO_SNAPSHOT" ? t("Rating.noSnapshots") : t("Rating.canSaveToday");
+    // 마지막 저장이 없거나 비교할 수 없으면 숫자 없이 저장을 권하는 안내만 둔다
+    summary = compare.data?.reason === "NO_SNAPSHOT" ? t("Rating.myNoSnapshots") : t("Rating.myCanSaveToday");
   }
   if (summary === null) {
     return null;
@@ -92,7 +98,7 @@ export function RatingInsights({ userId }: { userId: number }) {
             onClick={() => setDetailOpen((v) => !v)}
             className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 text-left"
           >
-            <span className="text-sm text-fg">{summary}</span>
+            {summary}
             <span aria-hidden="true" className="shrink-0 text-fg-dim">
               {detailOpen ? "▴" : "▾"}
             </span>
@@ -105,18 +111,19 @@ export function RatingInsights({ userId }: { userId: number }) {
             type="button"
             disabled={record.isPending}
             onClick={() => record.mutate()}
-            className="min-h-11 w-24 shrink-0 break-keep rounded-full bg-chip-on-bg px-2 text-[13px] font-semibold leading-tight text-chip-on-fg enabled:hover:opacity-90 disabled:bg-table-head disabled:text-disabled"
+            // 모양은 아래 도구 칩과 같은 계열이다(흰 알약이 아님): 테두리 + 글자색 text-fg-sub. 홈의 `저장` 버튼이 아니라 이 상태 줄의 버튼이다
+            className="min-h-11 w-24 shrink-0 break-keep rounded-xl border border-ctl px-2 text-[13px] font-bold leading-tight text-fg-sub enabled:hover:text-fg disabled:text-disabled"
           >
-            {record.isPending ? t("Rating.snapshotSaving") : t("Rating.snapshotSave")}
+            {record.isPending ? t("Rating.mySaving") : t("Rating.mySave")}
           </button>
         ) : null}
       </div>
       {/* 기록 제안 설명(사용자 문구, 고치지 않는다): 합치기 전 배너의 설명 줄을 요약 카드 안 숫자 줄 아래에 작은 글자로 되살렸다(2026-11-13).
           기록을 권하는 상태(canRecord)에서만 보인다. 오늘 이미 기록했으면 권하지 않으므로 설명도 없다. 좁으면 2줄로 줄바꿈한다. */}
-      {canRecord ? <p className="text-xs leading-snug text-fg-sub">{t("Rating.snapshotHint")}</p> : null}
+      {canRecord ? <p className="text-balance break-keep text-xs leading-snug text-fg-sub">{t("Rating.snapshotHint")}</p> : null}
       {record.isError ? (
         <p role="alert" className="text-xs text-fg">
-          {record.error instanceof ApiError ? record.error.message : t("Rating.snapshotFailed")}
+          {record.error instanceof ApiError ? record.error.message : t("Rating.mySaveFailed")}
         </p>
       ) : null}
       {hasDetail && detailOpen && result ? (

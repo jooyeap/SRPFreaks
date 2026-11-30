@@ -16,7 +16,7 @@ import { useExitPresence, type ExitPresence } from "@/lib/use-exit-presence";
  * 미리보기는 `toDataURL`(data: 주소)로 보인다 — CSP가 `img-src 'self' data:`라 blob: 주소는 막히기 때문이다.
  * 저장은 `toBlob` + 임시 <a download> 클릭이다. iOS Safari처럼 download가 안 먹는 브라우저를 위해 "이미지를 길게 눌러 저장" 안내를 둔다.
  */
-export function RatingCardButton({ skill, className }: { skill: SkillResponse; className?: string }) {
+export function RatingCardButton({ skill, className, label }: { skill: SkillResponse; className?: string; label?: string }) {
   const t = useTranslations("RatingCard");
   const [open, setOpen] = useState(false);
   // 닫힘 모션(D82, 모션 PR 4): 닫아도 나가는 모션이 끝날 때까지 창을 남긴다(Hook은 early return 앞에서 부른다)
@@ -31,7 +31,7 @@ export function RatingCardButton({ skill, className }: { skill: SkillResponse; c
         onClick={() => setOpen(true)}
         className={className ?? "h-11 self-start rounded-xl border border-ctl px-4 text-sm font-bold text-fg-sub hover:text-fg"}
       >
-        {t("open")}
+        {label ?? t("open")}
       </button>
       {exit.present ? <RatingCardDialog skill={skill} open={open} dialogProps={exit.dialogProps} onClose={() => setOpen(false)} /> : null}
     </>

@@ -7,22 +7,16 @@ import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { playerTierKey } from "@/lib/chart-tier";
 import { formatScore } from "@/lib/format";
-import {
-  blockReasonText,
-  createSnapshot,
-  fetchSnapshotStatus,
-  fetchSnapshots,
-  formatChange,
-  snapshotButtonText,
-  snapshotKeys,
-} from "@/lib/skill-snapshot";
+import { createSnapshot, fetchSnapshotStatus, fetchSnapshots, formatChange, snapshotKeys } from "@/lib/skill-snapshot";
+import type { SnapshotBlockReason } from "@/lib/api-types";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { useTranslations } from "next-intl";
 
 /**
- * 레이팅 기록 (D32, DESIGN-UI 5장). 레이팅 화면 맨 아래.
- * 사용자가 `지금 레이팅 기록하기`를 누르면 그 시점의 합계·소계를 하루(서울 날짜)에 한 줄만 남기고, 날짜별 목록과 증감을 보여 준다.
- * 누를 수 없는 경우(오늘 이미 기록 / 레이팅에 기록이 없음 / 마지막 기록과 점수가 같음)는 버튼을 막고 이유를 글자로 적는다.
+ * 레이팅 추이 = `저장 내역` 탭 (D32, DESIGN-UI 5장, 시안 Me3 · D112). 예전에는 레이팅 화면 맨 아래의 `레이팅 기록`이었다(용어를 `저장`으로 통일).
+ * 사용자가 `지금 레이팅 저장하기`를 누르면 그 시점의 합계·소계를 하루(서울 날짜)에 한 줄만 남기고, 날짜별 목록과 증감을 보여 준다.
+ * 누를 수 없는 경우(오늘 이미 저장 / 레이팅에 기록이 없음 / 마지막 저장과 점수가 같음)는 버튼을 막고 이유를 글자로 적는다.
+ * 홈·가져오기 화면과 같은 문구 키(snapshotSave 등)를 쓰지 않고 이 화면용 키(my*)를 쓴다: 그 화면의 문구는 이번 변경 범위가 아니다.
  * 같은 검사를 서버도 한다(화면의 버튼 상태는 편의일 뿐 규칙의 근거가 아니다).
  */
 export function SkillSnapshotPanel({ userId }: { userId: number }) {
@@ -42,17 +36,19 @@ export function SkillSnapshotPanel({ userId }: { userId: number }) {
   });
 
   const toast = useToast();
-  const buttonText = snapshotButtonText(status.data?.replacesToday, t);
+  const replaces = status.data?.replacesToday === true;
+  const buttonLabel = replaces ? t("Rating.myUpdate") : t("Rating.myPanelSave");
   const record = useMutation({
     mutationFn: createSnapshot,
     onSuccess: async () => {
-      toast(buttonText.saved);
+      toast(replaces ? t("Rating.myUpdated") : t("Rating.mySaved"));
       setPage(0); // 방금 만든 줄이 맨 위에 보이게 첫 페이지로 돌아간다
       await queryClient.invalidateQueries({ queryKey: snapshotKeys.all(userId) });
       await queryClient.invalidateQueries({ queryKey: snapshotKeys.status(userId) });
     },
   });
 
+  const blockReasonText = (reason: SnapshotBlockReason) => (reason === "NO_CHANGE" ? t("Rating.myBlockNoChange") : t("Rating.myBlockNoRecords"));
   const blocked = status.data && !status.data.available ? status.data.reason : null;
   const canRecord = status.data?.available === true && !record.isPending;
   const data = list.data;
@@ -71,13 +67,13 @@ export function SkillSnapshotPanel({ userId }: { userId: number }) {
           onClick={() => record.mutate()}
           className="rounded-full bg-chip-on-bg px-4 py-1.5 text-sm font-semibold text-chip-on-fg enabled:hover:opacity-90 disabled:bg-table-head disabled:text-disabled"
         >
-          {record.isPending ? t("Rating.snapshotSaving") : buttonText.label}
+          {record.isPending ? t("Rating.mySaving") : buttonLabel}
         </button>
-        {blocked ? <p className="text-xs text-fg-sub">{blockReasonText(blocked, t)}</p> : null}
+        {blocked ? <p className="text-xs text-fg-sub">{blockReasonText(blocked)}</p> : null}
         {status.isError ? <p className="text-xs text-fg-sub">{t("Rating.statusFailed")}</p> : null}
         {record.isError ? (
           <p role="alert" className="text-xs text-fg">
-            {record.error instanceof ApiError ? record.error.message : t("Rating.snapshotFailed")}
+            {record.error instanceof ApiError ? record.error.message : t("Rating.mySaveFailed")}
           </p>
         ) : null}
       </div>
@@ -89,7 +85,7 @@ export function SkillSnapshotPanel({ userId }: { userId: number }) {
       ) : !data ? (
         <p className="text-sm text-fg-sub">{t("Common.loading")}</p>
       ) : data.content.length === 0 ? (
-        <p className="text-sm text-fg-sub">{t("Rating.noSnapshots")}</p>
+        <p className="text-sm text-fg-sub">{t("Rating.myNoSnapshots")}</p>
       ) : (
         <>
           <ul aria-label={t("Rating.snapshotListAria")} className="flex flex-col">

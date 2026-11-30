@@ -148,6 +148,27 @@ export interface SkillResponse {
   other: SkillEntryResponse[];
 }
 
+/**
+ * 후보곡 한 줄 (GET /skills/me/candidates, D110). entry는 레이팅 목록 항목과 같은 필드이고 rank는 그룹 안 전체 순위(단일 16~25, 그 외 26~35)다.
+ * gapToEntry = 진입선 점수 - 이 곡 점수(0 이상). 서버가 계산한 값을 그대로 보여 주고 화면에서 다시 계산하지 않는다.
+ */
+export interface RatingCandidate {
+  entry: SkillEntryResponse;
+  gapToEntry: number;
+}
+
+/** 후보곡 한 그룹. entryLine(= 그 그룹 목록 마지막 곡 점수)이 null이면 목록이 아직 다 차지 않아 후보곡이 없다(items는 빈 목록). */
+export interface RatingCandidateGroup {
+  entryLine: number | null;
+  items: RatingCandidate[];
+}
+
+/** 후보곡 응답: 단일 그룹과 그 외(복합·이중·삼중) 그룹, 각각 최대 10곡 고정(페이지네이션 없음). */
+export interface RatingCandidatesResponse {
+  single: RatingCandidateGroup;
+  other: RatingCandidateGroup;
+}
+
 /** 레이팅 스냅샷 한 줄 (D32). date는 Asia/Seoul 기준 날짜(YYYY-MM-DD), change는 바로 이전 스냅샷 대비 합계 증감(첫 줄이면 null). */
 export interface SkillSnapshotResponse {
   id: number;
