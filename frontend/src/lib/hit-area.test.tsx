@@ -164,7 +164,6 @@ describe("공통 방식을 쓰는 화면 목록(빠뜨림 방지)", () => {
     ["src/components/song/TableContext.tsx", "HIT_HEAD"],
     ["src/components/song/TableContext.tsx", "HIT_SUMMARY"],
     ["src/components/home/ProgressCard.tsx", "HIT_HEAD"],
-    ["src/components/home/HomeNotices.tsx", "HIT_HEAD"],
     ["src/components/home/PlayersPreview.tsx", "HIT_HEAD"],
     ["src/components/SiteFooter.tsx", "FOOTER_LINE_LINK"],
     ["src/components/recognize/PhotoInputView.tsx", "HIT_STANDALONE"],

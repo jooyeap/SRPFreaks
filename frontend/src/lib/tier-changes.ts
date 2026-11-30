@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import type { PageResponse, TierChangeResponse } from "@/lib/api-types";
+import { formatPlayedDate } from "@/lib/format";
 
 export const TIER_CHANGES_PAGE_SIZE = 30;
 
@@ -123,4 +124,30 @@ export function mergeSameChart(rows: readonly TierChangeResponse[]): MergedTierC
     }
     return { latest: newestFirst[0], created: oldestFirst.some((row) => row.created), tiers, patterns, recommends };
   });
+}
+
+/** 홈 `새소식`이 보여 주는 서열표 변경의 기간(일). 서열표 묶음의 `최근 변경` 칩과 같은 7일이다 */
+export const HOME_NEWS_CHANGE_DAYS = RECENT_CHANGE_DAYS;
+
+/**
+ * 홈 새소식용: 최근 7일 안의 변경만 골라, 서울 날짜별로 나누고 같은 날 같은 채보는 한 줄로 합쳐(mergeSameChart) 최신순으로 펼친다.
+ * 날짜를 나누고 합치는 이유: 같은 채보가 다른 날 바뀐 것은 따로 보여 주는 게 맞아서(공지 화면의 `서열표 변경` 탭과 같은 규칙).
+ * 입력은 서버 순서(최신순)여야 한다. now는 테스트에서 시각을 고정하려고 받는다.
+ */
+export function recentMergedChanges(rows: readonly TierChangeResponse[], now: Date = new Date()): MergedTierChange[] {
+  const cutoff = now.getTime() - HOME_NEWS_CHANGE_DAYS * 24 * 60 * 60 * 1000;
+  const days: { date: string; rows: TierChangeResponse[] }[] = [];
+  for (const row of rows) {
+    if (Date.parse(row.changedAt) < cutoff) {
+      continue;
+    }
+    const date = formatPlayedDate(row.changedAt);
+    const last = days[days.length - 1];
+    if (last && last.date === date) {
+      last.rows.push(row);
+    } else {
+      days.push({ date, rows: [row] });
+    }
+  }
+  return days.flatMap((day) => mergeSameChart(day.rows));
 }

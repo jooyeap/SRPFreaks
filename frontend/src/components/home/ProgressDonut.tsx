@@ -121,9 +121,11 @@ export function ProgressDonut({ progress, heading }: { progress: ProgressSummary
       <div className="min-w-0 flex-1 break-keep">
         {heading}
         <p className="mb-1.5 mt-0.5 font-num text-[10px] text-fg-dim">
-          {t("record")}
-          <b className="font-bold text-fg">{progress.recorded}</b> / {progress.total}
-          <span className="font-sans">{t("songsUnit")}</span>
+          <span className="whitespace-nowrap">
+            {t("record")}
+            <b className="font-bold text-fg">{progress.recorded}</b> / {progress.total}
+            <span className="font-sans">{t("songsUnit")}</span>
+          </span>
         </p>
         <ul className="flex flex-wrap gap-x-[7px] gap-y-1" aria-label={t("overallAria")}>
           {legend.map((l) => (
