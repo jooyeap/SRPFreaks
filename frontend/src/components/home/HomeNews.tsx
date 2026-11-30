@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { NewBadge } from "@/components/NewBadge";
+import { Skeleton } from "@/components/Skeleton";
 import { SongJacket } from "@/components/SongJacket";
 import { tableDetailHref } from "@/components/song/TableContext";
 import { ChartBadge } from "@/components/table/Badges";
@@ -14,7 +15,7 @@ import { EMPTY_MARK, formatPlayedDate } from "@/lib/format";
 import { useJackets } from "@/lib/jackets";
 import { fetchNotices, noticeKeys } from "@/lib/notices";
 import { ratingConstant } from "@/lib/rating-guide";
-import { fetchTierChanges, recentMergedChanges, RECENT_CHANGES_FETCH_SIZE, tierChangeKeys, type MergedTierChange } from "@/lib/tier-changes";
+import { fetchTierChanges, latestMergedChanges, recentMergedChanges, RECENT_CHANGES_FETCH_SIZE, tierChangeKeys, type MergedTierChange } from "@/lib/tier-changes";
 import type { Translator } from "@/i18n/translator";
 
 /** 홈에서 한 번에 펼쳐 보여 주는 줄 수 */
@@ -92,7 +93,8 @@ function monthDay(iso: string): string {
  * 홈의 새소식(시안 개선 B). 접힌 한 줄 `새소식 공지 N · 서열표 변경 N ▾`을 누르면 같은 카드 안에서 아래로 펼쳐진다.
  * 펼침: 제목 + `접기`, 탭(`공지 | 서열표 변경`, 탭마다 개수), 본문 3줄, 아래 `N건 중 3건 · 전체 보기`.
  *  - 공지 = 올린 지 7일 이내인 것(예전 홈 공지 구역의 규칙 그대로). 서열표 변경 = 최근 7일 안의 변경(같은 날 같은 채보는 한 줄).
- *  - 둘 다 비어 있으면(불러오는 중 포함) 자리를 차지하지 않는다. 읽음 표시는 저장하지 않으므로 점은 항상 같다(색 없이 모양만).
+ *  - 항상 보인다(D116). 7일 안 항목이 없는 탭은 날짜 제한 없이 가장 최근 3건을 보여 주고(점은 7일 안 공지에만), 항목이 아예 없는 탭만 `아직 … 없습니다.` 한 줄이다.
+ *    불러오는 중에는 접힌 한 줄 높이의 Skeleton으로 자리를 잡는다. 읽음 표시는 저장하지 않으므로 점은 날짜로만 정한다(색 없이 모양만).
  *  - 서열표 변경은 바꾼 사람을 내보내지 않는 공개 목록(D45·D58)을 그대로 쓰고, 내 기록은 읽지 않는다.
  */
 export function HomeNews({ viewerId }: { viewerId: number }) {
@@ -110,23 +112,34 @@ export function HomeNews({ viewerId }: { viewerId: number }) {
   });
   const newNotices = useMemo(() => (notices.data?.content ?? []).filter((notice) => isNewNotice(notice.createdAt)), [notices.data]);
   const merged = useMemo(() => recentMergedChanges(changes.data?.content ?? []), [changes.data]);
+  // 7일 안에 올라온 것이 없을 때 보여 줄 가장 최근 것(날짜 제한 없음, D116). 공지는 최신순 공지 목록 그대로, 변경은 같은 날 같은 채보 묶음 규칙 그대로
+  const latestNotices = notices.data?.content ?? [];
+  const latestChanges = useMemo(() => latestMergedChanges(changes.data?.content ?? []), [changes.data]);
 
   const noticeCount = newNotices.length;
   const changeCount = merged.length;
   const settled = !notices.isPending && !changes.isPending;
-  // 불러오는 중이거나 보여 줄 것이 하나도 없으면(오류도 아니면) 그리지 않는다. 없을 수 있는 칸이라 깜빡이지 않게 한다
-  if (!settled || (noticeCount === 0 && changeCount === 0 && !notices.isError && !changes.isError)) {
-    return null;
+  // 불러오는 중에는 접힌 한 줄과 같은 높이의 자리만 잡아 둔다(영역이 갑자기 생겨 아래가 밀리지 않게)
+  if (!settled) {
+    return <Skeleton label={t("Common.loading")} className="h-11" />;
   }
 
-  // 처음 열 때의 탭: 새 공지가 있으면 공지, 없으면 서열표 변경
-  const tab: NewsTab = picked ?? (noticeCount > 0 || changeCount === 0 ? "notices" : "changes");
-  const summary = t("Home.newsSummary", { notices: noticeCount, changes: changeCount });
+  // 7일 안 항목이 있으면 그것을, 없으면 가장 최근 것을 보여 준다. 점(NewBadge)은 7일 안 공지에만 붙는다(점 = `새것`)
+  const shownNotices = (noticeCount > 0 ? newNotices : latestNotices).slice(0, NEWS_SHOWN);
+  const shownChanges = (changeCount > 0 ? merged : latestChanges).slice(0, NEWS_SHOWN);
+  const hasRecent = noticeCount > 0 || changeCount > 0;
+  // 처음 여는 탭: 새 공지가 있으면 공지, 없고 새 변경이 있으면 변경. 둘 다 없으면 보여 줄 것이 있는 쪽(공지 우선)
+  const defaultTab: NewsTab =
+    noticeCount > 0 ? "notices" : changeCount > 0 ? "changes" : latestNotices.length > 0 || latestChanges.length === 0 ? "notices" : "changes";
+  const tab: NewsTab = picked ?? defaultTab;
+  const summary = hasRecent ? t("Home.newsSummary", { notices: noticeCount, changes: changeCount }) : t("Home.newsSummaryNone");
+  // 탭의 숫자는 7일 안 개수다. 0이면 숫자를 쓰지 않는다(오래된 항목을 보여 줄 때 `0`이 비어 있다는 뜻으로 읽히지 않게)
   const tabs: readonly { value: NewsTab; label: string; count: number }[] = [
     { value: "notices", label: t("Home.newsTabNotices"), count: noticeCount },
     { value: "changes", label: t("Home.newsTabChanges"), count: changeCount },
   ];
   const total = tab === "notices" ? noticeCount : changeCount;
+  const shownCount = tab === "notices" ? shownNotices.length : shownChanges.length;
 
   return (
     <section aria-label={t("Home.newsAria")} className="rounded-2xl border border-line bg-card">
@@ -150,9 +163,9 @@ export function HomeNews({ viewerId }: { viewerId: number }) {
           onClick={() => setOpen(true)}
           className="flex min-h-11 w-full items-center gap-2.5 px-4 text-left hover:bg-table-head"
         >
-          <span aria-hidden className="size-2 shrink-0 rounded-full bg-chip-on-bg" />
-          <span className="min-w-0 flex-1 truncate text-[13px] text-fg">
-            <b className="font-bold">{t("Home.newsTitle")}</b> <span className="text-fg-sub">{summary}</span>
+          {hasRecent ? <span aria-hidden className="size-2 shrink-0 rounded-full bg-chip-on-bg" /> : null}
+          <span className="min-w-0 flex-1 truncate whitespace-nowrap text-[13px] text-fg">
+            <b className="font-bold">{t("Home.newsTitle")}</b> <span className="whitespace-nowrap text-fg-sub">{summary}</span>
           </span>
           <span aria-hidden className="shrink-0 text-xs text-fg-sub">
             ▾
@@ -176,7 +189,10 @@ export function HomeNews({ viewerId }: { viewerId: number }) {
                   onClick={() => setPicked(item.value)}
                   className={`min-h-11 flex-1 rounded-lg px-2 text-[13px] font-bold ${selected ? "bg-chip-on-bg text-chip-on-fg" : "text-fg-sub hover:text-fg"}`}
                 >
-                  <span className="whitespace-nowrap">{item.label} <span className="font-num">{item.count}</span></span>
+                  <span className="whitespace-nowrap">
+                    {item.label}
+                    {item.count > 0 ? <> <span className="font-num">{item.count}</span></> : null}
+                  </span>
                 </button>
               );
             })}
@@ -187,12 +203,15 @@ export function HomeNews({ viewerId }: { viewerId: number }) {
               notices.isError ? (
                 <p className="py-2 text-sm text-fg-sub">{t("Home.noticesLoadFailed")}</p>
               ) : (
+                shownNotices.length === 0 ? (
+                  <p className="py-2 text-sm text-fg-sub">{t("Home.newsNoticesNone")}</p>
+                ) : (
                 <ul>
-                  {newNotices.slice(0, NEWS_SHOWN).map((notice) => (
+                  {shownNotices.map((notice) => (
                     <li key={notice.id} className="border-t border-row-line first:border-t-0">
                       <Link href={`/notices/${notice.id}`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:bg-table-head">
                         <span className="flex min-w-0 items-center gap-2">
-                          <NewBadge />
+                          {isNewNotice(notice.createdAt) ? <NewBadge /> : null}
                           <span className="truncate text-sm font-semibold text-fg">{notice.title}</span>
                         </span>
                         <time dateTime={notice.createdAt} className="shrink-0 font-num text-xs text-fg-dim">
@@ -202,12 +221,15 @@ export function HomeNews({ viewerId }: { viewerId: number }) {
                     </li>
                   ))}
                 </ul>
+                )
               )
             ) : changes.isError ? (
               <p className="py-2 text-sm text-fg-sub">{t("TierHistory.feedLoadFailed")}</p>
+            ) : shownChanges.length === 0 ? (
+              <p className="py-2 text-sm text-fg-sub">{t("Home.newsChangesNone")}</p>
             ) : (
               <ul>
-                {merged.slice(0, NEWS_SHOWN).map((item) => {
+                {shownChanges.map((item) => {
                   const row = item.latest;
                   const meta = metaText(row, t);
                   return (
@@ -245,7 +267,7 @@ export function HomeNews({ viewerId }: { viewerId: number }) {
           </div>
 
           <div className="flex min-h-11 items-center justify-between gap-3 border-t border-row-line pt-1 text-xs text-fg-sub">
-            <span className="whitespace-nowrap">{t("Home.newsFooterCount", { total, shown: Math.min(total, NEWS_SHOWN) })}</span>
+            <span className="whitespace-nowrap">{total > 0 ? t("Home.newsFooterCount", { total, shown: Math.min(total, NEWS_SHOWN) }) : t("Home.newsFooterLatest", { shown: shownCount })}</span>
             <Link href={tab === "notices" ? "/notices" : "/notices#tier-changes"} className="inline-flex min-h-11 items-center whitespace-nowrap hover:text-fg">
               {t("Common.viewAll")} ›
             </Link>

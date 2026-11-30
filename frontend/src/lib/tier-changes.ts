@@ -136,9 +136,22 @@ export const HOME_NEWS_CHANGE_DAYS = RECENT_CHANGE_DAYS;
  */
 export function recentMergedChanges(rows: readonly TierChangeResponse[], now: Date = new Date()): MergedTierChange[] {
   const cutoff = now.getTime() - HOME_NEWS_CHANGE_DAYS * 24 * 60 * 60 * 1000;
+  return mergeByDay(rows, cutoff);
+}
+
+/**
+ * 홈 새소식용: 날짜 제한 없이 가장 최근 변경부터(최신순) 같은 규칙(서울 날짜별, 같은 날 같은 채보는 한 줄)으로 합친다.
+ * 최근 7일 안에 변경이 없을 때 `가장 최근 것`을 보여 주려고 쓴다(D116). 입력은 서버 순서(최신순)여야 한다.
+ */
+export function latestMergedChanges(rows: readonly TierChangeResponse[]): MergedTierChange[] {
+  return mergeByDay(rows, null);
+}
+
+/** cutoff(ms)보다 오래된 변경은 버리고(null이면 버리지 않음) 날짜별로 나눠 같은 날 같은 채보를 합친다 */
+function mergeByDay(rows: readonly TierChangeResponse[], cutoff: number | null): MergedTierChange[] {
   const days: { date: string; rows: TierChangeResponse[] }[] = [];
   for (const row of rows) {
-    if (Date.parse(row.changedAt) < cutoff) {
+    if (cutoff !== null && Date.parse(row.changedAt) < cutoff) {
       continue;
     }
     const date = formatPlayedDate(row.changedAt);
