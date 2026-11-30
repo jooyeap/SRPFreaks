@@ -458,7 +458,12 @@
     "filterCarryNotice": "필터가 적용되어 있습니다. 초기화할까요?",
     "filterCarryReset": "초기화",
     "tilesDone": "완료",
-    "tilesTip": "타일 아래 막대는 단계별 기록 비율입니다. 타일을 누르면 그 난이도의 곡이 열립니다."
+    "tilesTip": "타일 아래 막대는 단계별 기록 비율입니다. 타일을 누르면 그 난이도의 곡이 열립니다.",
+    "folderTabsAria": "폴더 보기 전환",
+    "folderTabList": "목록",
+    "folderTabDetail": "현황",
+    "folderPatternTitle": "속성별 현황",
+    "patternOther": "기타"
   },
   "Chart": {
     "patternSingle": "단일",

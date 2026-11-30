@@ -458,7 +458,12 @@
     "filterCarryNotice": "フィルターが適用されています。リセットしますか？",
     "filterCarryReset": "リセット",
     "tilesDone": "完了",
-    "tilesTip": "タイル下のバーは段階別の記録割合です。タイルを押すと、その難易度の曲が開きます。"
+    "tilesTip": "タイル下のバーは段階別の記録割合です。タイルを押すと、その難易度の曲が開きます。",
+    "folderTabsAria": "フォルダ表示の切り替え",
+    "folderTabList": "リスト",
+    "folderTabDetail": "状況",
+    "folderPatternTitle": "属性別の状況",
+    "patternOther": "その他"
   },
   "Chart": {
     "patternSingle": "単色",
