@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import type { DifficultyTableResponse, PageResponse, TierGroupResponse } from "@/lib/api-types";
+import type { DifficultyTableResponse, PageResponse, TableEntryResponse, TierGroupResponse } from "@/lib/api-types";
 import { formatTier } from "@/lib/format";
 import type { InstrumentPart } from "@/lib/types";
 import type { Translator } from "@/i18n/translator";
@@ -255,6 +255,14 @@ export function filterTierGroup(group: TierGroupResponse, filters: TableFilters)
       (filters.recommend.length === 0 || (e.recommend !== null && filters.recommend.includes(e.recommend))) &&
       (filters.pattern.length === 0 || (e.pattern !== null && filters.pattern.includes(e.pattern))),
   );
+  return regroupEntries(group, entries);
+}
+
+/**
+ * 묶음의 채보 일부(entries)로 머리 숫자(개수·단계·평균)를 다시 계산한 새 묶음. filterTierGroup의 계산 부분을 그대로 떼어 낸 것이고,
+ * 속성별로 나눌 때(lib/folder-pattern-stats.ts)도 같은 계산을 쓰려고 밖으로 뺐다(새 계산식을 만들지 않는다).
+ */
+export function regroupEntries(group: TierGroupResponse, entries: TableEntryResponse[]): TierGroupResponse {
   const recorded = entries.filter((e) => e.mine !== null);
   const count = (stage: string) => recorded.filter((e) => e.mine?.stage === stage).length;
   const exc = count("EXC");

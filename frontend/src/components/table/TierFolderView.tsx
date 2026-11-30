@@ -15,7 +15,9 @@ import { FolderNeighborBar } from "@/components/table/FolderNeighborBar";
 import { PatternFromGridBar } from "@/components/table/PatternFromGridBar";
 import { TierFolderNav } from "@/components/table/TierFolderNav";
 import { TierGroupSection } from "@/components/table/TierGroupSection";
-import { FolderThresholdNote } from "@/components/table/FolderThresholdNote";
+import { FolderDetailPanel } from "@/components/table/FolderDetailPanel";
+import { FolderSummaryBar } from "@/components/table/FolderSummaryBar";
+import { FolderTabs, folderPanelId, folderTabId } from "@/components/table/FolderTabs";
 import { ApiError } from "@/lib/api";
 import {
   allGroupsKey,
@@ -47,6 +49,7 @@ import { chartIdOfDetailLink, rememberDetailNav } from "@/lib/detail-nav";
 import { dragOffsetPx, dragPassed, FOLDER_SWIPE_RULES, neighborGroups, type SwipeDirection } from "@/lib/folder-nav";
 import { alignListHead, requestFolderScrollAdjust, stickyTopOffset, takeFolderScrollAdjust } from "@/lib/folder-scroll";
 import { formatTier } from "@/lib/format";
+import { carryFolderTab, clearCarriedFolderTab, peekCarriedFolderTab, type FolderTab } from "@/lib/folder-tab";
 import { fetchMyPlayLevel, skillKeys } from "@/lib/rating";
 import { DEFAULT_SORT, sortEntries, type TableSort } from "@/lib/table-sort";
 import { averageTenth, layoutTiles } from "@/lib/table-tiles";
@@ -136,6 +139,9 @@ export function TierFolderView({
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [drag, setDrag] = useState<DragState | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false); // 모바일에서 필터 패널을 접어 둔다(서열표 본문과 같다, 2026-10-27). 데스크톱은 항상 펼침
+  // `목록 | 현황` 탭(D113). 주소·기기에는 저장하지 않는다. 옆 폴더로 옮길 때만 이어 간다(lib/folder-tab: 상세에서 숫자를 비교하며 넘겨 볼 수 있게)
+  const [tab, setTab] = useState<FolderTab>(() => peekCarriedFolderTab() ?? "list");
+  useEffect(() => clearCarriedFolderTab(), []);
   const [recordTarget, setRecordTarget] = useState<{ entry: TableEntryResponse; tier: number | null } | null>(null);
 
   const tables = useQuery({
@@ -234,6 +240,7 @@ export function TierFolderView({
   /** 이웃 난이도로 이동한다. replace(뒤로 가기 한 번이 서열표)이고 맨 위로 올리지 않는다(scroll: false). 이동 직후의 스크롤 맞춤은 새 화면이 표시를 보고 한다(folder-scroll) */
   function navigateTo(tier: number | null) {
     requestFolderScrollAdjust();
+    carryFolderTab(tab);
     if (carryQuery !== "" && hasFilters(filters)) markFilterCarried(); // 필터가 걸린 채 가는 이동만 도착 화면이 안내를 띄운다
     router.replace(hrefFor(tier), { scroll: false });
   }
@@ -372,6 +379,10 @@ export function TierFolderView({
     );
   }
 
+  // `필터` 버튼의 숫자: 걸린 조건의 종류 수(추천·속성·정렬 바꿈·평균 0% 포함). 접어 둬도 걸려 있는지 알 수 있다
+  const filterCount =
+    (filters.part !== null ? 1 : 0) + (filters.recommend.length > 0 ? 1 : 0) + (filters.pattern.length > 0 ? 1 : 0) + (sort !== DEFAULT_SORT ? 1 : 0) + (includeZero ? 1 : 0);
+
   return (
     <div className="flex flex-col gap-4">
       <FolderHeader
@@ -399,25 +410,32 @@ export function TierFolderView({
           if (carryQuery !== "" && hasFilters(filters)) markFilterCarried();
         }}
       />
-      {/* 이 구간을 몇 % 이상 치면 내 레이팅에 반영되는지(로그인했을 때만, 홈 진행도 카드 안내와 같은 계산) */}
-      {isLoggedInViewer(userId) && rawGroup.tier !== null ? <FolderThresholdNote userId={userId} tier={rawGroup.tier} entries={rawGroup.entries} /> : null}
-      {/* 곡 검색: 화면 위쪽 검색창 + 결과(누르면 곡 상세로). 좌측 하단 고정 버튼은 이 검색창으로 포커스를 옮긴다 */}
-      <TableSearch userId={userId} groups={groups.data} />
-      {/* 필터는 서열표 본문과 같은 모양이다(2026-10-27): 모바일은 `필터` 한 줄(지금 걸린 조건 요약)로 접어 두고 누르면 펼친다.
-          데스크톱(md 이상)은 버튼 없이 파트·추천·속성·정렬·평균 계산을 한 카드에 가로로 둔다(넘치면 줄바꿈). 예전에는 세로로 쌓여 곡 목록이 한참 아래에서 시작했다 */}
-      <button
-        type="button"
-        aria-expanded={filtersOpen}
-        aria-controls="folder-filters"
-        onClick={() => setFiltersOpen((open) => !open)}
-        className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-2.5 text-left text-sm md:hidden"
-      >
-        <span className="font-semibold text-fg">{t("Songs.filter")}</span>
-        <span className="min-w-0 flex-1 truncate text-xs text-fg-dim">{filterSummary(filters, includeZero, t)}</span>
-        <span aria-hidden="true" className="text-fg-dim">
-          {filtersOpen ? "▴" : "▾"}
-        </span>
-      </button>
+      <FolderTabs value={tab} onChange={setTab} />
+      {/* 목록 탭: 한 줄 요약 막대 + 한 줄 검색·필터(D113). 도넛·속성별 현황·임계 안내는 현황 탭이다. 현황 탭에서도 검색 글자·필터 상태가 남도록 hidden으로만 가린다 */}
+      <div role="tabpanel" id={folderPanelId("list")} aria-labelledby={folderTabId("list")} hidden={tab !== "list"} className="flex flex-col gap-4">
+      <FolderSummaryBar group={group} includeZero={includeZero} />
+      {/* 곡 검색 + 필터를 한 줄로: 입력칸 + `필터` 버튼. 결과는 입력하면 그 아래 카드로 나온다(누르면 곡 상세로). 좌측 하단 고정 버튼은 이 입력칸으로 포커스를 옮긴다.
+          필터 패널은 서열표 본문과 같은 모양이다(2026-10-27): 모바일은 버튼을 누르면 펼치고, 데스크톱(md 이상)은 버튼 없이 파트·추천·속성·정렬·평균 계산을 한 카드에 가로로 둔다(넘치면 줄바꿈) */}
+      <TableSearch
+        userId={userId}
+        groups={groups.data}
+        trailing={
+          <button
+            type="button"
+            aria-expanded={filtersOpen}
+            aria-controls="folder-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+            className="motion-press flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-ctl bg-card px-3 text-sm font-semibold text-fg md:hidden"
+          >
+            {t("Songs.filter")}
+            {filterCount > 0 ? <span className="rounded-full bg-chip-on-bg px-1.5 font-num text-xs font-bold text-chip-on-fg">{filterCount}</span> : null}
+            <span className="sr-only">{filterSummary(filters, includeZero, t)}</span>
+            <span aria-hidden="true" className="text-fg-dim">
+              {filtersOpen ? "▴" : "▾"}
+            </span>
+          </button>
+        }
+      />
       <div
         id="folder-filters"
         className={`${filtersOpen ? "flex" : "hidden"} flex-col gap-2 rounded-2xl border border-line bg-card p-4 md:flex md:flex-row md:flex-wrap md:items-center md:gap-x-5 md:gap-y-2 md:px-4 md:py-3`}
@@ -469,6 +487,14 @@ export function TierFolderView({
         </div>
         {drag?.phase === "dragging" ? <DragPill ref={pillRef} side={drag.side} passed={drag.passed} target={dragTarget} /> : null}
       </div>
+      </div>
+      {tab === "detail" ? (
+        <div role="tabpanel" id={folderPanelId("detail")} aria-labelledby={folderTabId("detail")}>
+          <FolderDetailPanel userId={userId} group={group} rawGroup={rawGroup} includeZero={includeZero} showThreshold={isLoggedInViewer(userId)} />
+        </div>
+      ) : (
+        <div role="tabpanel" id={folderPanelId("detail")} aria-labelledby={folderTabId("detail")} hidden />
+      )}
       {/* 아래 고정 이웃 난이도 버튼에 마지막 줄이 가려지지 않게 그 높이만큼 비운다 */}
       <div aria-hidden="true" className="h-[67px]" />
       <FolderNeighborBar
