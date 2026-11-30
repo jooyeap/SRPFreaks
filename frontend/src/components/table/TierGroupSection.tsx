@@ -6,6 +6,8 @@ import { Collapse } from "@/components/Collapse";
 import { EntryCard } from "@/components/table/EntryCard";
 import { EntryRow, TableHeadRow } from "@/components/table/EntryRow";
 import { groupAverage } from "@/lib/difficulty-table";
+import { visiblePatternParts, type PatternPart } from "@/lib/folder-pattern-stats";
+import { patternLabel } from "@/lib/chart-labels";
 import { DEFAULT_SORT, sortEntries, type TableSort } from "@/lib/table-sort";
 import { EMPTY_MARK, formatTier } from "@/lib/format";
 import type { TableEntryResponse, TierGroupResponse } from "@/lib/api-types";
@@ -88,7 +90,16 @@ export function TierGroupSection({
   onOpenChange,
   recentChanges = 0,
   showRecord = true,
+  patternGroups = false,
+  patternFilter = [],
 }: {
+  /**
+   * true면 채보를 속성별 그룹(단일 → 복합 → 이중 → 삼중 → 기타)으로 나눠 그룹 머리글을 둔다(폴더 `목록` 탭, D114). 정렬(sort)은 그룹 안에서만 적용된다.
+   * 0곡인 그룹은 흐리게 하고 곡 줄 없이 머리글만 둔다. 서열표 첫 화면(펼치는 묶음)은 false라 예전 그대로다.
+   */
+  patternGroups?: boolean;
+  /** 걸려 있는 속성 필터. 비어 있지 않으면 그 속성의 그룹만 남긴다 */
+  patternFilter?: readonly string[];
   group: TierGroupResponse;
   /** false면 줄의 내 기록 칸(랭크·달성률 알약, 점수, 기록 버튼)을 그리지 않는다. 로그인하지 않은 서열표 폴더에서 쓴다(칸이 전부 `– –`로 비어 보이던 것) */
   showRecord?: boolean;
@@ -124,7 +135,26 @@ export function TierGroupSection({
   // 곡 목록의 레벨 폴더(FolderSection)와 같은 규칙이다. 접을 수 없는 묶음 화면은 항상 펼쳐 있으므로 늘 보인다.
   const detailClass = expanded ? "flex" : "hidden md:flex";
   // 묶음 안 내용(머리 행 + 줄). animate가 true일 때만 처음 8줄이 차례로 나타난다
-  const renderBody = (animate: boolean) => (
+  const renderRows = (list: readonly TableEntryResponse[], animate: boolean) => (
+    <ul>
+      {list.map((entry, i) => (
+        <EntryCard key={`card-${entry.entryId}`} index={animate ? i : undefined} entry={entry} tier={group.tier} showRecord={showRecord} onRecord={onRecord && ((e) => onRecord(e, group.tier))} />
+      ))}
+      {list.map((entry, i) => (
+        <EntryRow key={`row-${entry.entryId}`} index={animate ? i : undefined} entry={entry} tier={group.tier} showRecord={showRecord} onRecord={onRecord && ((e) => onRecord(e, group.tier))} />
+      ))}
+    </ul>
+  );
+  // 속성 그룹 목록(D114): 데스크톱 표의 열 머리 행(TableHeadRow)은 맨 위에 한 번만 두고, 그룹마다 머리글 줄 + 곡 줄을 둔다
+  const renderGrouped = () => (
+    <>
+      <TableHeadRow showRecord={showRecord} />
+      {visiblePatternParts(group, patternFilter).map((part) => (
+        <PatternGroup key={part.key} part={part} sort={sort} includeZero={includeZero} renderRows={renderRows} />
+      ))}
+    </>
+  );
+  const renderBody = (animate: boolean) => patternGroups ? renderGrouped() : (
     <>
       <TableHeadRow showRecord={showRecord} />
       {/* 모바일: 한 줄 행(EntryCard) / 데스크톱: 표(EntryRow). 각 항목이 md 기준으로 서로를 숨긴다 */}
@@ -213,5 +243,44 @@ export function TierGroupSection({
         <div id={bodyId}>{renderBody(false)}</div>
       )}
     </section>
+  );
+}
+
+/**
+ * 속성 그룹 하나(D114): 머리글 `단일 22곡 · 평균 88.10%`(기존 `bg-table-head`·`text-fg-dim`, 새 색 없음) + 곡 줄.
+ * 곡이 0개인 그룹은 흐리게(opacity 45%) 하고 곡 줄 없이 머리글만 둔다. 글자(`0곡`)는 그대로라 색·흐림만으로 의미를 전달하지 않는다.
+ * 평균은 서버가 준 묶음 값이 아니라 이 그룹의 채보로 다시 센 값이고(regroupEntries, 필터와 같은 계산), `0% 포함/미포함` 토글을 따른다(groupAverage).
+ * 그룹 안 정렬은 sortEntries 그대로다. 기호+숫자(`22곡`, `평균 88.10%`)는 줄 끝에서 쪼개지지 않게 묶는다.
+ */
+function PatternGroup({
+  part,
+  sort,
+  includeZero,
+  renderRows,
+}: {
+  part: PatternPart;
+  sort: TableSort;
+  includeZero: boolean;
+  renderRows: (list: readonly TableEntryResponse[], animate: boolean) => React.ReactNode;
+}) {
+  const t = useTranslations();
+  const empty = part.group.total === 0;
+  const label = part.key === "other" ? t("Table.patternOther") : patternLabel(part.key, t);
+  return (
+    <div data-pattern-group={part.key} data-empty={empty ? "true" : undefined} className={empty ? "opacity-45" : undefined}>
+      <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-row-line bg-table-head px-4 py-2 text-xs font-normal text-fg-dim">
+        <span>
+          <span className="font-bold">{label}</span>{" "}
+          <span className="whitespace-nowrap font-num">
+            {part.group.total}
+            {t("Progress.songsUnit")}
+          </span>
+        </span>{" "}
+        <span className="whitespace-nowrap">
+          {t("Chart.average")} <span className="font-num font-semibold">{formatAverage(empty ? null : groupAverage(part.group, includeZero))}</span>
+        </span>
+      </h3>
+      {empty ? null : renderRows(sortEntries(part.group.entries, sort), false)}
+    </div>
   );
 }

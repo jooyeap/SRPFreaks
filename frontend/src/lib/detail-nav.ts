@@ -2,7 +2,8 @@ import type { ChartRowResponse, TierGroupResponse } from "@/lib/api-types";
 import { decidedGroups, filterTierGroup, type TableFilters } from "@/lib/difficulty-table";
 import { neighborGroups } from "@/lib/folder-nav";
 import { filtersFromParams, filtersToQuery, type FolderStep, type SongListFilters } from "@/lib/song-list";
-import { SORT_OPTIONS, sortEntries, type TableSort } from "@/lib/table-sort";
+import { orderedEntries } from "@/lib/folder-pattern-stats";
+import { SORT_OPTIONS, type TableSort } from "@/lib/table-sort";
 
 /**
  * 곡 상세의 이전/다음 곡 이동(UX 개선 5)에 쓰는 "들어온 목록" 기억.
@@ -136,7 +137,7 @@ export interface NavView {
 
 /**
  * 서열표에서 들어온 경우의 이웃 계산. 폴더 화면과 같은 규칙으로 목록을 다시 만든다:
- * 미정 묶음 제외 → 필터 적용(filterTierGroup) → 곡이 있는 묶음만 → 묶음 안은 정렬(sortEntries).
+ * 미정 묶음 제외 → 필터 적용(filterTierGroup) → 곡이 있는 묶음만 → 묶음 안은 속성 그룹 순서(단일 → 복합 → 이중 → 삼중 → 기타) 안에서 정렬(orderedEntries, D114: 폴더 목록과 같은 순서).
  * 묶음 처음/끝에서는 바로 옆 묶음(위 = 다음 묶음, 아래 = 이전 묶음)의 첫/마지막 채보로 넘어간다(폴더 이웃 계산 neighborGroups 재사용).
  * 지금 채보가 목록에 없으면(필터에서 빠졌거나 미정 묶음) null = 바 없음.
  */
@@ -146,11 +147,11 @@ export function tableNavView(allGroups: readonly TierGroupResponse[], ctx: Extra
     .filter((g) => g.total > 0);
   const group = groups.find((g) => g.entries.some((e) => e.songDifficultyId === chartId));
   if (!group || group.tier === null) return null;
-  const entries = sortEntries(group.entries, ctx.sort);
+  const entries = orderedEntries(group, ctx.sort, ctx.filters.pattern);
   const index = entries.findIndex((e) => e.songDifficultyId === chartId);
   const { higher, lower } = neighborGroups(groups, group.tier);
   const step = (g: TierGroupResponse, pick: "first" | "last"): NavStep | null => {
-    const sorted = sortEntries(g.entries, ctx.sort);
+    const sorted = orderedEntries(g, ctx.sort, ctx.filters.pattern);
     const e = pick === "first" ? sorted[0] : sorted[sorted.length - 1];
     return e && g.tier !== null ? { kind: "go", songId: e.songId, chartId: e.songDifficultyId, tier: g.tier } : null;
   };
