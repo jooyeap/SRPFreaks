@@ -134,19 +134,100 @@ describe("HomeNews", () => {
     expect(within(panel).getAllByRole("link")[0]).toHaveAttribute("href", "/songs/10?from=table&chart=1");
   });
 
-  it("새 공지와 최근 변경이 모두 없으면 아무것도 그리지 않는다", async () => {
-    notices = [notice(1, "오래된 공지", 8)];
-    changes = [change({ id: 3, title: "오래된 변경", daysAgo: 9 })];
-    const { container } = renderView();
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    await new Promise((r) => setTimeout(r, 20));
-    expect(container).toBeEmptyDOMElement();
+  it("7일 안 항목이 있으면 그것만 보이고 점(NEW)은 7일 안 공지에만 붙는다", async () => {
+    renderView();
+    const toggle = await screen.findByRole("button", { name: /새소식/ });
+    expect(toggle.querySelector("span.rounded-full")).not.toBeNull(); // 접힌 줄의 점(읽음 표시 모양)도 있다
+    fireEvent.click(toggle);
+    const rows = within(screen.getByRole("tabpanel")).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    rows.forEach((row) => expect(row.textContent).toContain("NEW"));
   });
 
-  it("공지만 있으면 서열표 변경 0으로 쓰고, 불러오는 동안은 비워 둔다", async () => {
+  it("7일 밖 항목뿐이면 접힌 줄은 `최근 글 보기`이고, 펼치면 가장 최근 3건을 점 없이 보여 준다 (공지는 최신순 그대로)", async () => {
+    notices = [notice(5, "다섯", 10), notice(4, "넷", 11), notice(3, "셋", 12), notice(2, "둘", 13), notice(1, "하나", 14)];
+    changes = [change({ id: 1, title: "변경1", daysAgo: 9 }), change({ id: 2, title: "변경2", daysAgo: 10 }), change({ id: 3, title: "변경3", daysAgo: 11 }), change({ id: 4, title: "변경4", daysAgo: 12 })];
+    renderView();
+    const toggle = await screen.findByRole("button", { name: /새소식/ });
+    expect(toggle.textContent).toContain("최근 글 보기");
+    expect(toggle.textContent).not.toMatch(/\d/); // 0을 쓰지 않는다
+    expect(toggle.querySelector("span.rounded-full")).toBeNull(); // 접힌 줄의 점도 없다
+    fireEvent.click(toggle);
+    const panel = screen.getByRole("tabpanel");
+    const rows = within(panel).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("다섯"), expect.stringContaining("넷"), expect.stringContaining("셋")]);
+    rows.forEach((row) => expect(row.textContent).not.toContain("NEW"));
+    expect(within(screen.getByRole("region", { name: "새소식" })).getByText("최근 3건")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "새소식" })).getByRole("link", { name: "전체 보기 ›" })).toHaveAttribute("href", "/notices");
+    // 탭에는 7일 안 개수가 없으므로 숫자를 쓰지 않는다
+    expect(screen.getByRole("tab", { name: "공지" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "서열표 변경" }));
+    expect(within(screen.getByRole("tabpanel")).getAllByRole("listitem").map((r) => r.textContent)).toEqual([
+      expect.stringContaining("변경1"),
+      expect.stringContaining("변경2"),
+      expect.stringContaining("변경3"),
+    ]);
+  });
+
+  it("공지만 7일 안에 있고 변경은 오래됐으면 변경 탭은 가장 최근 것을 보여 준다 (공지 탭에는 점)", async () => {
+    changes = [change({ id: 3, title: "오래된 변경", daysAgo: 9 })];
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: /새소식/ }));
+    expect((await screen.findByRole("button", { name: /접기/ })).closest("section")).toHaveTextContent("공지 2");
+    fireEvent.click(screen.getByRole("tab", { name: /서열표 변경/ }));
+    const rows = within(screen.getByRole("tabpanel")).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain("오래된 변경");
+  });
+
+  it("공지·변경이 아예 없으면 영역은 그대로 그리고 각 탭에 한 줄 안내와 전체 보기 링크가 있다", async () => {
+    notices = [];
     changes = [];
+    renderView();
+    const toggle = await screen.findByRole("button", { name: /새소식/ });
+    expect(toggle.textContent).toContain("최근 글 보기");
+    fireEvent.click(toggle);
+    const region = screen.getByRole("region", { name: "새소식" });
+    expect(within(region).getByText("아직 올라온 공지가 없습니다.")).toBeInTheDocument();
+    expect(within(region).getByRole("link", { name: "전체 보기 ›" })).toHaveAttribute("href", "/notices");
+    fireEvent.click(within(region).getByRole("tab", { name: /서열표 변경/ }));
+    expect(within(region).getByText("아직 서열표 변경이 없습니다.")).toBeInTheDocument();
+    expect(within(region).getByRole("link", { name: "전체 보기 ›" })).toHaveAttribute("href", "/notices#tier-changes");
+  });
+
+  it("불러오는 동안은 접힌 줄 높이의 자리(Skeleton)만 잡고, 끝나면 접힌 한 줄로 바뀐다", async () => {
     const { container } = renderView();
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector("[aria-busy='true']")).not.toBeNull();
+    expect(container.querySelector("[aria-busy='true']")?.className).toContain("h-11");
+    expect(screen.queryByRole("button", { name: /새소식/ })).toBeNull();
+    expect(await screen.findByRole("button", { name: /새소식/ })).toBeInTheDocument();
+    expect(container.querySelector("[aria-busy='true']")).toBeNull();
+  });
+
+  it("공지만 있으면 서열표 변경 0으로 쓴다", async () => {
+    changes = [];
+    renderView();
     expect((await screen.findByRole("button", { name: /새소식/ })).textContent).toContain("서열표 변경 0");
+  });
+
+  it("접힌 줄의 `공지 N · 서열표 변경 N`은 줄 끝에서 쪼개지지 않게 묶여 있다 (360px)", async () => {
+    renderView();
+    const toggle = await screen.findByRole("button", { name: /새소식/ });
+    expect(toggle.querySelector("span.truncate")?.className).toContain("whitespace-nowrap");
+    expect(toggle.querySelector("span.truncate span")?.className).toContain("whitespace-nowrap");
+  });
+
+  it("공지를 못 받으면 공지 탭에 오류 문구, 변경을 못 받으면 변경 탭에 오류 문구가 나온다 (영역은 유지)", async () => {
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/songs/tier-changes")) return Promise.resolve(json({}, 500));
+      if (url.includes("/notices")) return Promise.resolve(json({}, 500));
+      return Promise.resolve(json({}, 404));
+    });
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: /새소식/ }));
+    expect(screen.getByText("공지사항을 불러오지 못했습니다.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /서열표 변경/ }));
+    expect(screen.getByRole("tabpanel").textContent).toMatch(/불러오지 못/);
   });
 });

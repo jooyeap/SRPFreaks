@@ -138,7 +138,7 @@ export function HomeDashboard({ userId, name }: { userId: number; name: string }
       {/* 폴더 히어로 + 이웃 폴더 칩(시안 개선 B): 내 평균 난이도를 알고 그 폴더가 있을 때만 */}
       {groups.data ? <HomeFolderHero groups={decidedGroups(groups.data)} average={playLevel.data?.status === "READY" ? playLevel.data.tier : null} /> : null}
 
-      {/* 새소식(공지 + 서열표 변경): 새 공지·최근 변경이 있을 때만 접힌 한 줄로 그려진다 */}
+      {/* 새소식(공지 + 서열표 변경): 항상 접힌 한 줄로 그려진다(없으면 가장 최근 것을 보여 준다, D116) */}
       <HomeNews viewerId={userId} />
 
       <ProgressCard
