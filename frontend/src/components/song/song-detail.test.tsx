@@ -564,4 +564,63 @@ describe("SongDetailView", () => {
     expect(card).toHaveTextContent("같은 티어 유저가 적어 표시하지 않습니다(기준 5명)");
     expect(card).not.toHaveTextContent("레이팅에 포함된 유저 수");
   });
+
+  describe("서열표 요약 줄 (D117)", () => {
+    const strip = () => screen.queryByRole("list", { name: "서열표 요약" }) ?? document.querySelector('dl[aria-label="서열표 요약"]');
+
+    it("서열표에서 들어오면 헤더·버튼 줄 바로 아래, 내 기록 카드 위에 기준 5.8 · 상수 13.00 · 추천 상 · 레벨 9.80 · 속성 복합이 한 줄로 나온다", async () => {
+      renderView("table", 10, true);
+      const mine = await screen.findByRole("region", { name: "내 기록" });
+      const dl = (await waitFor(() => {
+        const el = strip();
+        expect(el).not.toBeNull();
+        return el;
+      })) as HTMLElement;
+      const cells = Array.from(dl.querySelectorAll("dt")).map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+      // 손계산: 기준 5.8(≤6.0) → 상수 10×5.8−45 = 13.00
+      expect(cells).toEqual([
+        ["기준", "5.8"],
+        ["상수", "13.00"],
+        ["추천", "상"],
+        ["레벨", "9.80"],
+        ["속성", "복합"],
+      ]);
+      expect(dl.className).toContain("flex-wrap"); // 좁으면 칸 단위로 줄이 바뀐다
+      // 위치: 헤더 영역 다음(요약 줄) → 내 기록 카드 앞
+      expect(dl.compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const title = screen.getByRole("heading", { name: "테스트곡" });
+      expect(title.compareDocumentPosition(dl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(dl.previousElementSibling).not.toBeNull();
+      // 기존 서열표 정보 카드는 그대로 있다
+      expect(screen.getByRole("region", { name: "서열표 정보" })).toBeInTheDocument();
+    });
+
+    it("추천·속성이 비어 있는 채보는 `–`이고 기준 5.1 · 상수 6.00(10×5.1−45)이다", async () => {
+      renderView("table", 12);
+      await screen.findByRole("region", { name: "서열표 정보" });
+      const dl = strip() as HTMLElement;
+      const cells = Array.from(dl.querySelectorAll("dt")).map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+      expect(cells).toEqual([
+        ["기준", "5.1"],
+        ["상수", "6.00"],
+        ["추천", "–"],
+        ["레벨", "8.50"],
+        ["속성", "–"],
+      ]);
+    });
+
+    it("곡 목록에서 들어오면 요약 줄이 없다", async () => {
+      renderView("songs", 10);
+      await screen.findByRole("heading", { name: "테스트곡" });
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      expect(strip()).toBeNull();
+    });
+
+    it("서열표에서 들어왔지만 이 채보가 서열표에 없으면 줄을 그리지 않는다 (빈 줄 없음)", async () => {
+      songResponse = () => json({ ...song, difficulties: [...song.difficulties, { id: 13, songId: 1, instrumentPart: "BASS", difficultyType: "EXTREME", level: 6.1, noteCount: null }] });
+      renderView("table", 13);
+      await screen.findByText("이 채보는 서열표에 없습니다.", { exact: false });
+      expect(strip()).toBeNull();
+    });
+  });
 });
