@@ -25,6 +25,7 @@ import { SongHeader } from "@/components/song/SongHeader";
 import { TableEntryEditDialog, type TableEntryTarget } from "@/components/song/TableEntryEditDialog";
 import { InfoCards, LevelTable } from "@/components/song/SongInfo";
 import { GroupSongList, OtherCharts, TableInfoCard } from "@/components/song/TableContext";
+import { TableSummaryStrip } from "@/components/song/TableSummaryStrip";
 import { ApiError } from "@/lib/api";
 import { allGroupsKey, fetchAllTierGroups, fetchDifficultyTables, pickRatingTable, tableKeys } from "@/lib/difficulty-table";
 import { difficultyLabel, formatTier, partLabel } from "@/lib/format";
@@ -259,6 +260,8 @@ export function SongDetailView({
                 ) : undefined
               }
             />
+            {/* 서열표 요약 줄(D117): 서열표에서 들어왔고 이 채보가 서열표에 있을 때만. 없으면 빈 줄도 두지 않는다 */}
+            {isTable && found ? <TableSummaryStrip group={found.group} entry={found.entry} /> : null}
           </div>
           <div className="order-3 flex flex-col gap-4 md:order-none">
             {isTable ? (
