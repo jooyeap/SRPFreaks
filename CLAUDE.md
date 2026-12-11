@@ -1,7 +1,7 @@
 # CLAUDE.md — SRPFreaks
 
 GITADORA(Guitar/Bass) 플레이 기록을 **SRN+(SUPER_RANDOM_PLUS) 옵션으로** 저장하고, SRN+ 기준의 **레이팅 목록**(단일 15 + 그 외 25곡)을 계산하는 비공식 팬 웹 서비스.
-상세 설계와 결정 기록은 `docs/DESIGN.md`, 화면/시각 규칙은 `docs/DESIGN-UI.md`를 따른다. 결정(D1~D18)을 번복하거나 설계와 충돌하는 요청이 오면 **코드를 쓰기 전에 알리고 확인**한다.
+상세 설계와 결정 기록은 `docs/DESIGN.md`, 화면/시각 규칙은 `docs/DESIGN-UI.md`를 따른다. 기존 결정(D 번호)을 번복하거나 설계와 충돌하는 요청이 오면 **코드를 쓰기 전에 알리고 확인**한다.
 
 ## 작업 방식 (가장 중요)
 - **코드를 쓰기 전에 계획을 먼저 설명**한다. 어떤 파일을 만들고 바꿀지, 왜 그렇게 하는지 짧게 적는다.
@@ -15,7 +15,7 @@ GITADORA(Guitar/Bass) 플레이 기록을 **SRN+(SUPER_RANDOM_PLUS) 옵션으로
 
 ## 기술 스택
 - 백엔드: Java 17, Spring Boot 4.1.1 (**Gradle**), Spring Web MVC, Spring Security + JJWT, Spring Validation, Spring Data JPA, Flyway, Lombok
-- 추가 예정: MyBatis, springdoc(Swagger), Testcontainers. **Spring Boot 4.1.1과 호환되는 버전인지 확인한 뒤** 추가한다. 호환이 불확실하면 추가하기 전에 알린다.
+- MyBatis, springdoc(Swagger), Testcontainers는 이미 `build.gradle`에 들어 있다. 새 의존성은 **Spring Boot 4.1.1과 호환되는 버전인지 확인한 뒤** 추가하고, 호환이 불확실하면 추가하기 전에 알린다.
 - DB: MySQL 8.x (로컬은 Docker)
 - 프론트: React, Next.js(App Router), TypeScript, TanStack Query, React Hook Form + Zod, Tailwind CSS. 테스트는 Vitest + Testing Library
 - 배포: GitHub Actions → AWS EC2 (로컬 검증 후)
