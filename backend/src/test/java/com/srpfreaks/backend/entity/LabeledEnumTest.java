@@ -37,6 +37,14 @@ class LabeledEnumTest {
     }
 
     @Test
+    void 거부_메시지에_입력_원문을_넣지_않는다() {
+        assertThatThrownBy(() -> recommend.convertToEntityAttribute("비밀-입력값"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Recommend")
+                .hasMessageNotContaining("비밀-입력값");
+    }
+
+    @Test
     void 모르는_값은_거부한다() {
         assertThatThrownBy(() -> recommend.convertToEntityAttribute("최상"))
                 .isInstanceOf(IllegalArgumentException.class);
