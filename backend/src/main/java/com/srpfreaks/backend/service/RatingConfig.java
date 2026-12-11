@@ -24,6 +24,15 @@ public record RatingConfig(BigDecimal pivot, BigDecimal highSlope, BigDecimal hi
         if (listSingle < 0 || listOther < 0) {
             throw new IllegalStateException("레이팅 목록 개수는 0 이상이어야 합니다.");
         }
+        if (scoreMultiplier.signum() <= 0) {
+            // 화면 점수 = V x 배율. 0 이하이면 모든 점수가 0 이하가 되어 순위·티어가 의미를 잃는다
+            throw new IllegalStateException("rating.score_multiplier는 0보다 커야 합니다.");
+        }
+        if (!OptionRecordService.RECORDABLE_OPTIONS.contains(noteOption)) {
+            // 기록은 허용 집합(D25)의 옵션만 저장한다. 레이팅이 기록이 없는 옵션을 읽으면 목록이 항상 비게 되므로 같은 집합과 맞춘다.
+            // 옵션을 늘릴 때는 OptionRecordService.RECORDABLE_OPTIONS 한 곳만 고치면 이 검사도 함께 따라간다.
+            throw new IllegalStateException("rating.note_option은 기록을 받는 옵션이어야 합니다.");
+        }
     }
 
     /** 설정 키(rating.pivot 등) -> 값 문자열 맵에서 만든다. */
