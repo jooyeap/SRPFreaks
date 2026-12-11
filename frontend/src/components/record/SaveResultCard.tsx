@@ -5,6 +5,7 @@ import { chartTierAttrs, previewScore } from "@/lib/chart-tier";
 import { formatRate, formatScore } from "@/lib/format";
 import { notBestText, ratingChangeText, type RatingChange } from "@/lib/records";
 import type { EntryGroup } from "@/lib/rating-preview";
+import type { RatingSheetData } from "@/lib/rating-sheet";
 import { achievementStage, isHigherStage } from "@/lib/stage";
 import { useTranslations } from "next-intl";
 
@@ -24,6 +25,8 @@ export interface SaveOutcome {
    * 서버가 그룹(ratingChange.group)·곡 점수 전후·남은 점수·최고 기록 아님을 주면 그 값이 이긴다(2단계). 서버 값이 없을 때(구버전 응답)만 이 값과 화면 계산을 쓴다.
    */
   entry?: EntryGroup | null;
+  /** 레이팅 변화 결과 시트(D119)에 그릴 값. 시트를 띄울 조건이 아니거나 값을 만들 수 없으면 없다(결과 카드만 보인다) */
+  ratingSheet?: RatingSheetData | null;
 }
 
 const ROW = "flex min-h-11 items-center justify-between gap-3 border-b border-row-line last:border-b-0";

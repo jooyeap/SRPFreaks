@@ -2296,5 +2296,27 @@
     "bpmHelp": "固定BPMは最小だけの入力でかまいません。範囲は最小と最大の両方を入力してください。",
     "openSong": "曲の詳細",
     "openSongAria": "{title} の曲詳細を開く"
+  },
+  "RatingSheet": {
+    "aria": "レーティング変化",
+    "title": "記録を保存しました · レーティング変化",
+    "titleTierUp": "ティアが上がりました",
+    "close": "閉じる",
+    "savedLine": "達成率 {rate} · SRN+",
+    "totalLabel": "レーティング合計",
+    "single": "単色",
+    "other": "その他",
+    "gaugePrev": "前のティア",
+    "gaugeNext": "次のティア",
+    "gaugeBoundary": "境界",
+    "untilNext": "次のティア（<b>{name}</b>）まで <b>{n}</b>",
+    "untilTop": "最高ティア",
+    "tierUpBand": "TIER UP",
+    "listSingle": "単色 上位{limit}曲の中",
+    "listOther": "その他 上位{limit}曲の中",
+    "newTag": "NEW",
+    "ok": "OK",
+    "viewRating": "レーティングを見る",
+    "liveSummary": "{title}。{song}。レーティング合計 {before} から {after} へ、+{delta}。現在のティア {tier}。"
   }
 }
