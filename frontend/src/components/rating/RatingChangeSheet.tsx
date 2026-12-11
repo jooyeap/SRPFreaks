@@ -7,9 +7,11 @@ import { TierChip } from "@/components/rating/TierChip";
 import { chartTierAttrs } from "@/lib/chart-tier";
 import { formatRate, formatScore, partLabel } from "@/lib/format";
 import {
+  DRUM_DIGIT_EM,
+  DRUM_FIXED_EM,
   drumCells,
   gaugeFill,
-  gaugeWindow,
+  gaugeModel,
   ratingSheetMotionVars,
   ratingSheetPhaseTimes,
   rollSchedule,
@@ -19,6 +21,7 @@ import {
   type SheetListRow,
   type UntilLine,
 } from "@/lib/rating-sheet";
+import { tierChipLabel } from "@/lib/tier-chip";
 import { prefersReducedMotion } from "@/lib/use-exit-presence";
 import { useHistoryClose } from "@/lib/use-history-close";
 
@@ -83,13 +86,13 @@ export function RatingChangeSheet({
     group,
     song,
   } = data;
-  const window_ = useMemo(() => gaugeWindow(tierBefore, tierAfter), [tierBefore, tierAfter]);
+  const gauge = useMemo(() => gaugeModel(tierBefore, tierAfter), [tierBefore, tierAfter]);
   const rolling = phase >= 2;
   const landed = phase >= 3;
   const settled = phase >= 4;
   const crossed = tierUp;
   const totalNow = rolling ? totalAfter : totalBefore;
-  const fill = gaugeFill(window_, totalNow, tierAfter);
+  const fill = gaugeFill(gauge, totalNow);
   const untilBefore = untilLine(tierBefore, totalBefore);
   const untilAfter = untilLine(tierAfter, totalAfter);
   const swapAt = crossed ? settled : landed;
@@ -170,8 +173,8 @@ export function RatingChangeSheet({
 
             <div className="rs-card tier-card" data-tier={cardTierKey} data-pop={crossed && landed && !settled ? "true" : "false"}>
               <div className="rs-edge" data-tier={tierAfter.key} data-on={crossed && landed && !settled ? "true" : "false"} aria-hidden="true" />
-              <div className="flex items-center justify-between gap-2.5">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2">
+                <div className="min-w-min flex-1 basis-0">
                   <p className="m-0 text-xs text-fg-dim">{t("totalLabel")}</p>
                   <div className="flex flex-wrap items-baseline gap-2" data-tier={scoreTierKey}>
                     <DrumNumber from={formatScore(totalBefore)} to={formatScore(totalAfter)} rolling={rolling} tinted data-testid="rs-total" />
@@ -217,31 +220,31 @@ export function RatingChangeSheet({
                 </span>
               </p>
 
-              <div className="rs-gauge">
-                <div className="rs-track">
-                  <div className="rs-seg" data-tier={tierBefore.key}>
-                    <div style={{ width: `${fill.left * 100}%` }} />
+              {gauge.kind !== "none" ? (
+                <div className="rs-gauge">
+                  <div className="rs-track">
+                    <div className="rs-seg" data-seg="a" data-tier={tierBefore.key}>
+                      <div style={{ width: `${fill.left * 100}%` }} />
+                    </div>
+                    <div className="rs-seg" data-seg="b" data-tier={tierAfter.key} data-late={gauge.kind === "range" && gauge.crossed ? "true" : "false"}>
+                      <div style={{ width: `${fill.right * 100}%` }} />
+                    </div>
+                    {gauge.kind === "range" ? <i className="rs-dot" data-pulse={crossed && landed ? "true" : "false"} aria-hidden="true" /> : null}
                   </div>
-                  <div className="rs-seg" data-tier={tierAfter.key} data-late={crossed ? "true" : "false"}>
-                    <div style={{ width: `${fill.right * 100}%` }} />
+                  <div className="rs-ticks" aria-hidden="true">
+                    <span className="l">
+                      {tierChipLabel(gauge.kind === "range" ? gauge.leftName : gauge.name)}
+                      <b>{gauge.lo.toLocaleString("en-US")}</b>
+                    </span>
+                    {gauge.kind === "range" ? (
+                      <span className="m">
+                        {tierChipLabel(gauge.nextName)}
+                        <b>{gauge.hi.toLocaleString("en-US")}</b>
+                      </span>
+                    ) : null}
                   </div>
-                  <i className="rs-dot" data-pulse={crossed && landed ? "true" : "false"} aria-hidden="true" />
                 </div>
-                <div className="rs-ticks" aria-hidden="true">
-                  <span className="l">
-                    {window_.leftName ?? t("gaugePrev")}
-                    <b>{window_.lo.toLocaleString("en-US")}</b>
-                  </span>
-                  <span className="m">
-                    {t("gaugeBoundary")}
-                    <b>{window_.boundary.toLocaleString("en-US")}</b>
-                  </span>
-                  <span className="r">
-                    {window_.rightName ?? t("gaugeNext")}
-                    <b>{window_.hi.toLocaleString("en-US")}</b>
-                  </span>
-                </div>
-              </div>
+              ) : null}
 
               <div className="rs-until" data-swap={swapAt ? "true" : "false"} data-tier={scoreTierKey}>
                 <span className="a" aria-hidden={swapAt}>
@@ -382,12 +385,12 @@ function DrumNumber({
   );
 }
 
-/** 칸 폭(em)을 CSS(.rs-cell 0.62em, 고정 글자 0.32em)와 같게 두고 칸 왼쪽 위치와 전체 폭을 구한다(그라데이션을 숫자 전체에 이어 주려는 값) */
+/** 칸 폭(em)을 CSS(.rs-cell, DRUM_DIGIT_EM·DRUM_FIXED_EM)와 같게 두고 칸 왼쪽 위치와 전체 폭을 구한다(그라데이션을 숫자 전체에 이어 주려는 값) */
 function cellLayout(cells: readonly DrumCell[]): { x: number[]; total: number } {
   let x = 0;
   const xs = cells.map((c) => {
     const at = x;
-    x += c.kind === "fixed" ? 0.32 : 0.62;
+    x += c.kind === "fixed" ? DRUM_FIXED_EM : DRUM_DIGIT_EM;
     return at;
   });
   return { x: xs, total: x };

@@ -1,6 +1,7 @@
 import type { PlayerTierResponse, SkillEntryResponse, SkillResponse } from "@/lib/api-types";
 import type { RatingChange } from "@/lib/records";
 import type { InstrumentPart } from "@/lib/types";
+import { tierChipBoxSize } from "@/lib/tier-chip";
 
 /**
  * 기록 저장 직후 "레이팅 변화 결과 시트"(D119)의 값과 판단.
@@ -59,11 +60,19 @@ export const RATING_SHEET_MOTION = {
   rippleEase: "cubic-bezier(0.2, 0.7, 0.3, 1)",
 } as const;
 
+/** 티어 상승 띠 안의 칩 하나 폭(px). 실제 칩(lg)을 이 폭으로 줄여 그린다(viewBox 비율 유지). 띠 한 줄(칩 둘 + 화살표 + 간격)이 320px 시트 안에 들어가야 한다 */
+export const BAND_CHIP_WIDTH = 84;
+
 /** 시트 뿌리에 style로 내려 주는 CSS 변수. CSS는 숫자를 직접 쓰지 않고 이 변수만 읽는다. */
 export function ratingSheetMotionVars(): Record<string, string> {
   const m = RATING_SHEET_MOTION;
   const ms = (n: number) => `${n}ms`;
+  const chip = tierChipBoxSize("lg");
   return {
+    // 합계 줄의 칩 칸: 칩(lg) 실제 크기 그대로. 칸은 줄어들지 않는다(flex: none)
+    "--rs-chip-w": `${chip.w}px`,
+    "--rs-chip-h": `${chip.h}px`,
+    "--rs-band-chip-w": `${BAND_CHIP_WIDTH}px`,
     "--rs-ms-sheet": ms(m.sheetIn),
     "--rs-ms-gauge": ms(m.gaugeFill),
     "--rs-ms-gauge-cross": ms(m.gaugeCross),
@@ -160,46 +169,62 @@ export function ratingListChanged(before: readonly SkillEntryResponse[], after: 
 
 // ---- 게이지 ---------------------------------------------------------------------------------
 
-/** 게이지가 보여 주는 창의 반폭(티어 경계에서 위아래로 이만큼) */
-export const GAUGE_HALF_WINDOW = 100;
+/**
+ * 구간 게이지(80% 모델). 현재(저장 전) 티어 구간 전체 [minScore, nextMinScore]를 트랙 왼쪽 80%에 그리고 경계는 80% 위치의 눈금이다.
+ * 경계를 넘은 점수는 오른쪽 20%에 그린다: 오른쪽 구간의 범위는 (경계 − 구간 최소점) × RIGHT_RANGE_RATIO(500점 티어면 125점).
+ * 두 구간의 폭은 4:1(GAUGE_LEFT_FLEX : GAUGE_RIGHT_FLEX)이고 CSS가 이 값을 그대로 쓴다.
+ */
+export const GAUGE_RIGHT_RANGE_RATIO = 0.25;
+export const GAUGE_LEFT_FLEX = 4;
+export const GAUGE_RIGHT_FLEX = 1;
 
-export interface GaugeWindow {
-  /** 가운데 눈금 = 티어 경계. 저장 전 티어에 다음 티어가 있으면 그 시작 점수, 없으면(최상위) 그 티어의 시작 점수 */
-  boundary: number;
-  /** 창의 왼쪽 끝·오른쪽 끝 점수 */
-  lo: number;
-  hi: number;
-  /** 저장 전 티어 / 저장 후 티어를 넘나드는지 */
-  crossed: boolean;
-  /** 왼쪽 눈금 이름: 저장 전 티어 이름. 모르면(최상위 티어의 아래 구간) null이라 화면이 `이전 티어`를 쓴다 */
-  leftName: string | null;
-  /** 오른쪽 눈금 이름: 티어가 바뀌면 새 티어 이름, 최상위에서 시작하면 그 티어 이름. 그 밖에는 null이라 화면이 `다음 티어`를 쓴다 */
-  rightName: string | null;
-}
+export type GaugeModel =
+  | {
+      kind: "range";
+      /** 구간 최소점(저장 전 티어의 시작 점수)과 경계(다음 티어 시작 점수) */
+      lo: number;
+      hi: number;
+      /** 이 저장으로 경계를 넘는가(티어가 오름) */
+      crossed: boolean;
+      /** 왼쪽 라벨 = 저장 전 티어 이름, 눈금 라벨 = 다음 티어 이름(넘으면 새 티어 이름) */
+      leftName: string;
+      nextName: string;
+    }
+  | { kind: "top"; name: string; lo: number } // 저장 전에 이미 최상위 티어: 경계가 없어 가득 찬 막대 하나
+  | { kind: "none" }; // 다음 티어는 있는데 경계 점수를 모르는 비정상 데이터: 게이지를 그리지 않는다
 
-export function gaugeWindow(tierBefore: SheetTierInfo, tierAfter: SheetTierInfo): GaugeWindow {
-  const boundary = tierBefore.nextMinScore ?? tierBefore.minScore;
+export function gaugeModel(tierBefore: SheetTierInfo, tierAfter: SheetTierInfo): GaugeModel {
+  if (tierBefore.nextDisplayName === null) {
+    return { kind: "top", name: tierBefore.displayName, lo: tierBefore.minScore };
+  }
+  if (tierBefore.nextMinScore === null || tierBefore.nextMinScore <= tierBefore.minScore) {
+    return { kind: "none" };
+  }
   const crossed = tierAfter.minScore > tierBefore.minScore;
   return {
-    boundary,
-    lo: boundary - GAUGE_HALF_WINDOW,
-    hi: boundary + GAUGE_HALF_WINDOW,
+    kind: "range",
+    lo: tierBefore.minScore,
+    hi: tierBefore.nextMinScore,
     crossed,
-    leftName: tierBefore.nextMinScore === null ? null : tierBefore.displayName,
-    rightName: tierBefore.nextMinScore === null ? tierBefore.displayName : crossed ? tierAfter.displayName : null,
+    leftName: tierBefore.displayName,
+    nextName: crossed ? tierAfter.displayName : tierBefore.nextDisplayName,
   };
 }
 
-/**
- * 합계가 창 안 어디쯤인지에 따라 왼쪽·오른쪽 구간을 얼마나 채울지(0~1). 창 밖이면 끝으로 맞춘다.
- * 새 티어에 올라갈 다음 티어가 없으면(nextDisplayName === null, 최상위) 오른쪽 구간은 가득 찬다: 더 갈 곳이 없다는 뜻이다.
- * 다음 티어 유무는 서버 값으로만 판단한다(나중에 티어가 늘어도 코드를 고치지 않는다).
- */
-export function gaugeFill(window: GaugeWindow, total: number, tier: Pick<SheetTierInfo, "nextDisplayName">): { left: number; right: number } {
-  const frac = Math.min(1, Math.max(0, (total - window.lo) / (GAUGE_HALF_WINDOW * 2)));
-  const left = Math.min(frac / 0.5, 1);
-  const right = tier.nextDisplayName === null ? 1 : Math.max(frac - 0.5, 0) / 0.5;
-  return { left, right };
+/** 합계 → 왼쪽·오른쪽 구간을 채울 비율(0~1). 범위 밖은 끝으로 맞춘다. */
+export function gaugeFill(model: GaugeModel, total: number): { left: number; right: number } {
+  if (model.kind === "none") {
+    return { left: 0, right: 0 };
+  }
+  if (model.kind === "top") {
+    return { left: 1, right: 1 };
+  }
+  const clamp = (n: number) => Math.min(1, Math.max(0, n));
+  const span = model.hi - model.lo;
+  return {
+    left: clamp((total - model.lo) / span),
+    right: clamp((total - model.hi) / (span * GAUGE_RIGHT_RANGE_RATIO)),
+  };
 }
 
 export type UntilLine =
@@ -215,6 +240,10 @@ export function untilLine(tier: SheetTierInfo, total: number): UntilLine {
 }
 
 // ---- 숫자 굴러가기(자릿수 드럼) ------------------------------------------------------------
+
+/** 드럼 칸 폭(글자 크기의 배수). globals.css의 .rs-cell(0.62em)·.rs-cell[data-fixed](0.32em)와 같아야 한다(그라데이션 위치 계산과 폭 테스트가 쓴다) */
+export const DRUM_DIGIT_EM = 0.62;
+export const DRUM_FIXED_EM = 0.32;
 
 export interface DrumCell {
   /** digit = 숫자 칸(굴러갈 수 있음), fixed = 점·쉼표 같은 글자 */

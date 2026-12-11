@@ -122,11 +122,12 @@ describe("RatingChangeSheet 구성", () => {
     expect(screen.getByText("13.22", { selector: "b" })).toBeInTheDocument();
   });
 
-  it("최상위 티어: 최고 티어 · +초과점수, 게이지 오른쪽이 가득 찬다", () => {
+  it("최상위 티어로 오르면: 최고 티어 · +초과점수, 오른쪽 구간은 0.1492만큼(18.65/125)", () => {
     const { container } = render(<RatingChangeSheet data={topData} onClose={() => {}} onViewRating={() => {}} />);
     expect(screen.getByText(/최고 티어/).textContent).toBe("최고 티어 · +18.65");
     const segs = container.querySelectorAll<HTMLElement>(".rs-seg > div");
-    expect(segs[1].style.width).toBe("100%");
+    expect(segs[0].style.width).toBe("100%");
+    expect(parseFloat(segs[1].style.width)).toBeCloseTo(14.92, 1);
   });
 
   it("모션 줄이기: 처음부터 최종 상태(열림·착지·띠 열림)", () => {
@@ -223,5 +224,55 @@ describe("RatingChangeSheet 리스트 순위", () => {
     expect(rankOf("Sample Song 4")).toBe("5");
     expect(rankOf("Sample Song 3")).toBe("3");
     expect(rows.find((r) => r.textContent?.includes("Sample Song 15"))).toHaveAttribute("data-collapsed", "true");
+  });
+});
+
+describe("RatingChangeSheet 게이지(80% 모델)", () => {
+  it("경계에서 먼 점수도 진척이 보이고(왼쪽 구간 비율), 라벨은 티어 이름(줄임)+점수다", () => {
+    const rainbow = tier("RAINBOW_GRADIENT", "Rainbow Gradient", 9000, ["Iridescent", 9500]);
+    const { container } = render(
+      <RatingChangeSheet
+        data={data({ totalBefore: 9080.93, totalAfter: 9080.98, delta: 0.05, tierBefore: rainbow, tierAfter: rainbow })}
+        onClose={() => {}}
+        onViewRating={() => {}}
+      />,
+    );
+    const segs = container.querySelectorAll<HTMLElement>(".rs-seg > div");
+    expect(parseFloat(segs[0].style.width)).toBeCloseTo(16.196, 2);
+    expect(segs[1].style.width).toBe("0%");
+    const ticks = container.querySelector(".rs-ticks") as HTMLElement;
+    expect(ticks.querySelector(".l")?.textContent).toBe("Rainbow Gr.9,000");
+    expect(ticks.querySelector(".m")?.textContent).toBe("Iridescent9,500");
+    expect(ticks.querySelector(".r")).toBeNull();
+    expect(container.querySelector(".rs-seg[data-seg='a']")).not.toBeNull();
+    expect(container.querySelector(".rs-seg[data-seg='b']")).not.toBeNull();
+  });
+  it("이미 최상위 티어: 눈금 없이 가득 찬 막대, 최고 티어 줄", () => {
+    const { container } = render(
+      <RatingChangeSheet
+        data={data({ totalBefore: 11520, totalAfter: 11525.5, delta: 5.5, tierBefore: HSB, tierAfter: HSB })}
+        onClose={() => {}}
+        onViewRating={() => {}}
+      />,
+    );
+    const segs = container.querySelectorAll<HTMLElement>(".rs-seg > div");
+    expect(segs[0].style.width).toBe("100%");
+    expect(segs[1].style.width).toBe("100%");
+    expect(container.querySelector(".rs-dot")).toBeNull();
+    expect(container.querySelector(".rs-ticks .m")).toBeNull();
+    expect(screen.getAllByText(/최고 티어/).length).toBeGreaterThan(0);
+  });
+  it("경계 점수를 모르는 비정상 데이터는 게이지 없이 다음 티어 줄만 보인다", () => {
+    const bad = { ...PURPLE, nextMinScore: null };
+    const { container } = render(
+      <RatingChangeSheet data={data({ tierBefore: bad, tierAfter: bad })} onClose={() => {}} onViewRating={() => {}} />,
+    );
+    expect(container.querySelector(".rs-gauge")).toBeNull();
+    expect(container.querySelector(".rs-until")).not.toBeNull();
+  });
+  it("칩 칸 크기는 칩(lg) 실제 크기를 CSS 변수로 받는다", () => {
+    render(<RatingChangeSheet data={data({})} onClose={() => {}} onViewRating={() => {}} />);
+    const dlg = document.querySelector("dialog") as HTMLElement;
+    expect(parseFloat(dlg.style.getPropertyValue("--rs-chip-w"))).toBeGreaterThan(100);
   });
 });

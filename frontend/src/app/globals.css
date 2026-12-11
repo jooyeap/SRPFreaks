@@ -765,34 +765,34 @@ div.motion-value-swap { display: block; }
 .rs-sub .rs-glyph { background-image: none; color: var(--fg); }
 .rs-sub .rs-cell { width: 0.58em; font-size: 14px; }
 .rs-sub .rs-cell[data-fixed="true"] { width: 0.3em; }
-.rs-delta { font-family: var(--font-num); font-size: 14px; font-weight: 600; color: var(--done-text); opacity: 0; transform: translateY(4px); transition: opacity var(--rs-ms-fade) var(--rs-ease), transform var(--rs-ms-fade) var(--rs-ease); }
+.rs-delta { white-space: nowrap; font-family: var(--font-num); font-size: 14px; font-weight: 600; color: var(--done-text); opacity: 0; transform: translateY(4px); transition: opacity var(--rs-ms-fade) var(--rs-ease), transform var(--rs-ms-fade) var(--rs-ease); }
 .rs-delta[data-on="true"] { opacity: 1; transform: none; }
-.rs-chipbox { position: relative; width: 100px; height: 36px; flex: none; }
+.rs-chipbox { position: relative; width: var(--rs-chip-w); height: var(--rs-chip-h); flex: none; }
 .rs-chipbox > .rs-chip { position: absolute; inset: 0; transition: opacity var(--rs-ms-fade) var(--rs-ease), transform var(--rs-ms-fade) var(--rs-ease); }
 .rs-chip[data-role="old"][data-out="true"] { opacity: 0; transform: translateY(-4px); }
 .rs-chip[data-role="new"] { opacity: 0; transform: translateY(4px); }
 .rs-chip[data-role="new"][data-in="true"] { opacity: 1; transform: none; }
 .rs-chip[data-role="new"][data-in="true"][data-pop="true"] { animation: rs-chip-pop var(--rs-ms-chip-pop) var(--rs-ease); }
 @keyframes rs-chip-pop { 45% { transform: scale(1.06); } }
-.rs-rip { position: absolute; left: 0; top: 0; width: 100px; height: 36px; border-radius: 999px; padding: 1.5px; pointer-events: none; opacity: 0; background: var(--tier-fill); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.rs-rip { position: absolute; left: 0; top: 0; width: var(--rs-chip-w); height: var(--rs-chip-h); border-radius: 999px; padding: 1.5px; pointer-events: none; opacity: 0; background: var(--tier-fill); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .rs-rip[data-go="true"] { animation: rs-rip var(--rs-ms-ripple) var(--rs-ease-ripple); }
 .rs-rip[data-go="true"][data-n="2"] { animation-delay: var(--rs-ms-ripple-delay); animation-fill-mode: backwards; }
 @keyframes rs-rip { 0% { opacity: 0.95; transform: scale(1); } 100% { opacity: 0; transform: scale(2.5); } }
 .rs-gauge { display: flex; flex-direction: column; gap: 6px; }
 .rs-track { position: relative; display: flex; height: 10px; gap: 2px; margin-top: 3px; }
-.rs-seg { flex: 1; background: var(--table-head); overflow: hidden; position: relative; }
-.rs-seg:first-child { border-radius: 999px 0 0 999px; }
-.rs-seg:last-child { border-radius: 0 999px 999px 0; }
+.rs-seg { background: var(--table-head); overflow: hidden; position: relative; }
+/* 두 구간 폭 4:1(눈금이 80% 위치). 눈금 요소가 같은 줄의 마지막 자식이라 :last-child를 쓰지 않고 data-seg로 지정한다 */
+.rs-seg[data-seg="a"] { flex: 4; border-radius: 999px 0 0 999px; }
+.rs-seg[data-seg="b"] { flex: 1; border-radius: 0 999px 999px 0; }
 .rs-seg > div { position: absolute; left: 0; top: 0; bottom: 0; background: var(--tier-fill); transition: width var(--rs-ms-gauge) var(--rs-ease); }
 .rs-seg[data-late="true"] > div { transition-delay: var(--rs-ms-gauge-cross); }
-.rs-dot { position: absolute; left: 50%; top: -3px; width: 2px; height: 16px; background: var(--fg); transform: translateX(-50%) scaleY(1); }
+.rs-dot { position: absolute; left: 80%; top: -3px; width: 2px; height: 16px; background: var(--fg); transform: translateX(-50%) scaleY(1); }
 .rs-dot[data-pulse="true"] { animation: rs-tick var(--rs-ms-tick) var(--rs-ease); }
 @keyframes rs-tick { 40% { transform: translateX(-50%) scaleY(1.5); } }
 .rs-ticks { position: relative; height: 30px; font-size: 11px; color: var(--fg-dim); }
 .rs-ticks b { display: block; font-family: var(--font-num); font-weight: 600; color: var(--fg); font-size: 12px; }
 .rs-ticks .l { position: absolute; left: 0; }
-.rs-ticks .m { position: absolute; left: 50%; transform: translateX(-50%); text-align: center; }
-.rs-ticks .r { position: absolute; right: 0; text-align: right; }
+.rs-ticks .m { position: absolute; left: 80%; transform: translateX(-50%); text-align: center; white-space: nowrap; }
 .rs-until { position: relative; font-size: 12px; color: var(--fg-sub); min-height: 18px; margin: 0; }
 .rs-until b { font-family: var(--font-num); font-weight: 600; color: var(--fg); }
 .rs-until .a, .rs-until .b { display: block; transition: opacity var(--rs-ms-fade) var(--rs-ease), transform var(--rs-ms-fade) var(--rs-ease); }
@@ -808,7 +808,7 @@ div.motion-value-swap { display: block; }
 :root[data-theme="light"] .rs-band-tt { filter: brightness(0.6) saturate(1.5); }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) .rs-band-tt { filter: brightness(0.6) saturate(1.5); } }
 .rs-band-tr { display: flex; align-items: center; gap: 8px; }
-.rs-band-tr svg { width: 84px; height: auto; }
+.rs-band-tr svg { width: var(--rs-band-chip-w); height: auto; }
 .rs-band-tr .o { opacity: 0.5; transform: scale(0.88); }
 .rs-band-tr .n { transform: scale(1.08); transform-origin: center; }
 .rs-band[data-on="true"] .rs-band-tr .n { animation: rs-tupop var(--rs-ms-band-pop) var(--rs-ease) var(--rs-ms-band-pop-delay) backwards; }
