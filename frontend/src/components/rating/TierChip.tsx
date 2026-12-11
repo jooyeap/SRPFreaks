@@ -10,6 +10,7 @@ import {
   tierChipHighlight,
   tierChipOf,
   tierChipWidth,
+  TIER_CHIP_PAD,
 } from "@/lib/tier-chip";
 
 /**
@@ -35,7 +36,7 @@ export function TierChip({
   const { h, fs } = TIER_CHIP_SIZES[size];
   const label = tierChipLabel(tier.displayName);
   const w = tierChipWidth(fs);
-  const pad = 2;
+  const pad = TIER_CHIP_PAD;
   const geo: Geo = { shape: spec.shape, x0: pad, y0: pad, x1: pad + w, y1: pad + h, h };
   const id = (name: string) => `${uid}-${name}`;
   const ref = (name: string) => `url(#${id(name)})`;

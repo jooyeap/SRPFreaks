@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerTierResponse, SkillEntryResponse, SkillResponse } from "@/lib/api-types";
 import type { RatingChange } from "@/lib/records";
+import { TIER_CHIP_PAD, tierChipBoxSize, tierChipWidth, TIER_CHIP_SIZES } from "@/lib/tier-chip";
 import {
   buildRatingSheet,
   buildSheetList,
   drumCells,
   gaugeFill,
-  gaugeWindow,
+  gaugeModel,
+  GAUGE_LEFT_FLEX,
+  GAUGE_RIGHT_FLEX,
+  GAUGE_RIGHT_RANGE_RATIO,
+  BAND_CHIP_WIDTH,
+  DRUM_DIGIT_EM,
+  DRUM_FIXED_EM,
   ratingSheetMotionVars,
   ratingSheetPhaseTimes,
   rollSchedule,
@@ -47,22 +54,55 @@ describe("shouldShowRatingSheet", () => {
   });
 });
 
-describe("gaugeWindow / gaugeFill / untilLine", () => {
-  it("경계 ±100 창이고 넘으면 새 티어 이름이 오른쪽에 붙는다", () => {
-    const w = gaugeWindow(PURPLE, PURPLE_G);
-    expect(w).toMatchObject({ boundary: 5500, lo: 5400, hi: 5600, crossed: true, leftName: "Purple", rightName: "Purple Gradient" });
-    expect(gaugeWindow(PURPLE, PURPLE).rightName).toBeNull();
+const RAINBOW_GR = tier("RAINBOW_GRADIENT", "Rainbow Gradient", 9000, ["Iridescent", 9500]);
+
+describe("gaugeModel / gaugeFill / untilLine (80% 모델)", () => {
+  it("구간 최소점~경계가 왼쪽, 경계 라벨은 다음 티어(넘으면 새 티어)", () => {
+    expect(gaugeModel(PURPLE, PURPLE)).toEqual({ kind: "range", lo: 5000, hi: 5500, crossed: false, leftName: "Purple", nextName: "Purple Gradient" });
+    expect(gaugeModel(PURPLE, PURPLE_G)).toMatchObject({ crossed: true, nextName: "Purple Gradient" });
+    expect(gaugeModel(ALIEN, HSB)).toMatchObject({ lo: 11000, hi: 11500, crossed: true, nextName: "HSB" });
   });
-  it("창 밖이면 끝으로 맞춘다", () => {
-    const w = gaugeWindow(PURPLE, PURPLE);
-    expect(gaugeFill(w, 5300, PURPLE)).toEqual({ left: 0, right: 0 });
-    expect(gaugeFill(w, 5450, PURPLE)).toEqual({ left: 0.5, right: 0 });
-    expect(gaugeFill(w, 5500, PURPLE)).toEqual({ left: 1, right: 0 });
-    expect(gaugeFill(w, 5700, PURPLE)).toEqual({ left: 1, right: 1 });
-    expect(gaugeFill(w, 5481.4, PURPLE).left).toBeCloseTo(0.814, 3);
+  it("직접 계산한 값: Purple 5,486.78 → a 0.97356, b 0", () => {
+    const f = gaugeFill(gaugeModel(PURPLE, PURPLE), 5486.78);
+    expect(f.left).toBeCloseTo(0.97356, 5);
+    expect(f.right).toBe(0);
   });
-  it("최상위 티어(다음 티어 없음)는 오른쪽 구간이 가득 찬다", () => {
-    expect(gaugeFill(gaugeWindow(ALIEN, HSB), 11518.65, HSB).right).toBe(1);
+  it("Purple → Purple Gr. 5,512.85 → a 1, b 12.85/125 = 0.1028", () => {
+    const f = gaugeFill(gaugeModel(PURPLE, PURPLE_G), 5512.85);
+    expect(f.left).toBe(1);
+    expect(f.right).toBeCloseTo(0.1028, 5);
+  });
+  it("경계에서 먼 점수: Rainbow Gr. 9,080.98 → a 0.16196, b 0", () => {
+    const f = gaugeFill(gaugeModel(RAINBOW_GR, RAINBOW_GR), 9080.98);
+    expect(f.left).toBeCloseTo(0.16196, 5);
+    expect(f.right).toBe(0);
+    expect(gaugeModel(RAINBOW_GR, RAINBOW_GR)).toMatchObject({ lo: 9000, hi: 9500 });
+  });
+  it("Alien → HSB 11,518.65 → a 1, b 18.65/125 = 0.1492", () => {
+    const f = gaugeFill(gaugeModel(ALIEN, HSB), 11518.65);
+    expect(f.left).toBe(1);
+    expect(f.right).toBeCloseTo(0.1492, 5);
+  });
+  it("경계 직전·정확히 경계·직후, 구간 아래·오른쪽 끝 넘음", () => {
+    const m = gaugeModel(PURPLE, PURPLE_G);
+    expect(gaugeFill(m, 5499.99).right).toBe(0);
+    expect(gaugeFill(m, 5499.99).left).toBeCloseTo(0.99998, 5);
+    expect(gaugeFill(m, 5500)).toEqual({ left: 1, right: 0 });
+    expect(gaugeFill(m, 5500.01).right).toBeCloseTo(0.01 / 125, 6);
+    expect(gaugeFill(m, 4000)).toEqual({ left: 0, right: 0 });
+    expect(gaugeFill(m, 5700)).toEqual({ left: 1, right: 1 });
+  });
+  it("이미 최상위 티어면 경계 없이 가득 찬 막대 하나", () => {
+    expect(gaugeModel(HSB, HSB)).toEqual({ kind: "top", name: "HSB", lo: 11500 });
+    expect(gaugeFill(gaugeModel(HSB, HSB), 11600)).toEqual({ left: 1, right: 1 });
+  });
+  it("다음 티어는 있는데 경계 점수가 없는 비정상 데이터는 게이지를 그리지 않는다", () => {
+    expect(gaugeModel({ ...PURPLE, nextMinScore: null }, PURPLE)).toEqual({ kind: "none" });
+    expect(gaugeFill({ kind: "none" }, 5500)).toEqual({ left: 0, right: 0 });
+  });
+  it("두 구간 폭은 4:1(눈금이 80%)", () => {
+    expect(GAUGE_LEFT_FLEX / (GAUGE_LEFT_FLEX + GAUGE_RIGHT_FLEX)).toBe(0.8);
+    expect(GAUGE_RIGHT_RANGE_RATIO).toBe(0.25);
   });
   it("다음 티어까지 남은 점수 / 최고 티어 초과 점수", () => {
     expect(untilLine(PURPLE, 5481.4)).toEqual({ kind: "next", name: "Purple Gradient", remaining: 18.6 });
@@ -228,5 +268,25 @@ describe("ratingSheetMotionVars", () => {
     expect(v["--rs-ms-sheet"]).toBe("300ms");
     expect(v["--rs-ms-band"]).toBe("1100ms");
     expect(v["--rs-ease"]).toBe("cubic-bezier(0.2, 0.8, 0.2, 1)");
+  });
+});
+
+describe("칩 칸·숫자 폭(360px·320px에서 가로 넘침 없음)", () => {
+  // 시트 가로 여백: 바깥 12px×2 + 시트 안쪽 14px×2 + 시트 테두리 2px = 54, 카드: 안쪽 14px×2 + 테두리 2px = 30 (globals.css .rs-wrap/.rs-panel/.rs-card)
+  const cardInner = (viewport: number) => viewport - 54 - 30;
+  const scoreEm = (text: string) => [...text].reduce((w, ch) => w + (/\d/.test(ch) ? DRUM_DIGIT_EM : DRUM_FIXED_EM), 0);
+  it("칩 칸 폭은 칩(lg) SVG 폭 이상이다", () => {
+    const box = tierChipBoxSize("lg");
+    expect(box.w).toBeGreaterThanOrEqual(tierChipWidth(TIER_CHIP_SIZES.lg.fs) + TIER_CHIP_PAD * 2);
+    expect(box.w).toBeGreaterThan(100); // 예전 고정 폭 100px로는 `Rainbow Gr.` 칩이 잘렸다
+  });
+  it.each([360, 320])("%ipx: 칩 칸·5자리 합계는 각각 카드 안에 들어간다(둘이 한 줄에 못 들어가면 칩이 아래 줄로 내려간다)", (vw) => {
+    const inner = cardInner(vw);
+    expect(tierChipBoxSize("lg").w).toBeLessThanOrEqual(inner);
+    expect(scoreEm("11518.65") * 30).toBeLessThanOrEqual(inner); // .rs-score 글자 크기 30px
+  });
+  it.each([360, 320])("%ipx: 티어 상승 띠의 칩 둘 + 화살표 + 간격이 카드 안에 들어간다", (vw) => {
+    const row = BAND_CHIP_WIDTH * 2 + 8 * 2 + 12; // gap 8px×2 + 화살표 글자 약 12px
+    expect(row).toBeLessThanOrEqual(cardInner(vw));
   });
 });
