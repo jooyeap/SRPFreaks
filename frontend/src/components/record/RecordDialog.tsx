@@ -8,6 +8,7 @@ import { useVisibleRecords } from "@/components/RecordDeleteProvider";
 import { RecentCharts } from "@/components/record/RecentCharts";
 import { RecordForm, type RecordChart } from "@/components/record/RecordForm";
 import { SaveResultCard, type SaveOutcome } from "@/components/record/SaveResultCard";
+import { RatingChangeSheet } from "@/components/rating/RatingChangeSheet";
 import { RecordList } from "@/components/record/RecordList";
 import { formatRate } from "@/lib/format";
 import { useWakeLock } from "@/lib/wake-lock";
@@ -56,6 +57,8 @@ export function RecordDialog({
   // 저장 직후 결과 카드와, 세트리스트에서 입력 중일 때 카드의 `다음 곡 ›`이 열 다음 채보(없으면 버튼을 숨긴다)
   const [outcome, setOutcome] = useState<SaveOutcome | null>(null);
   const [nextChart, setNextChart] = useState<RecordChart | null>(null);
+  // 저장 직후 레이팅 변화 결과 시트(D119). 한 번만 뜨고 닫으면 끝이다(다시 열지 않는다)
+  const [sheetOpen, setSheetOpen] = useState(false);
   const active = chart ? (switched ?? chart) : null;
   // 기록 창이 열려 있는 동안 화면이 꺼지지 않게 한다(게임 사이에 달성률을 옮겨 적는 동안)
   useWakeLock(active !== null);
@@ -63,6 +66,7 @@ export function RecordDialog({
     setSwitched(null);
     setOutcome(null);
     setNextChart(null);
+    setSheetOpen(false);
     onClose();
   }, [onClose]);
   // 뒤로 가기를 누르면 이 창만 닫힌다(lib/history-layers.ts)
@@ -78,9 +82,15 @@ export function RecordDialog({
       dirtyRef.current = false;
       setNextChart(active && nextChartAfterSave ? nextChartAfterSave(active) : null);
       setOutcome(result);
+      setSheetOpen(result.ratingSheet != null);
     },
     [active, nextChartAfterSave],
   );
+  const closeSheet = useCallback(() => {
+    setSheetOpen(false);
+    // 제출 버튼이 사라진 뒤라 포커스가 body로 간다. 결과 카드의 첫 버튼으로 돌려 준다
+    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>("section[role=\"group\"] button")?.focus());
+  }, []);
   const goNext = useCallback(() => {
     if (nextChart) {
       // RecordDialogBody의 key가 바뀌어 폼이 새로 만들어진다
@@ -88,6 +98,7 @@ export function RecordDialog({
     }
     setNextChart(null);
     setOutcome(null);
+    setSheetOpen(false);
   }, [nextChart]);
   const switchTo = useCallback(
     (next: RecordChart) => {
@@ -151,6 +162,14 @@ export function RecordDialog({
             </>
           )}
         </>
+      ) : null}
+      {/* 레이팅 변화 결과 시트(D119): 결과 카드 위에 겹쳐 열린다. 닫으면 결과 카드(닫기·다음 곡)가 그대로 남는다 */}
+      {sheetOpen && outcome?.ratingSheet ? (
+        <RatingChangeSheet
+          data={outcome.ratingSheet}
+          onClose={closeSheet}
+          onViewRating={close}
+        />
       ) : null}
     </dialog>
   );

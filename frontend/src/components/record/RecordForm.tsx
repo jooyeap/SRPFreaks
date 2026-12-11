@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { SongJacket } from "@/components/SongJacket";
@@ -25,13 +25,14 @@ import {
   type RecordResponse,
 } from "@/lib/records";
 import { chartTierAttrs, previewScore } from "@/lib/chart-tier";
+import { buildRatingSheet } from "@/lib/rating-sheet";
 import type { SaveOutcome } from "@/components/record/SaveResultCard";
 import { RatingPreviewLine } from "@/components/record/RatingPreviewLine";
 import { formatRate, formatScore, formatTier, rateFromInput } from "@/lib/format";
 import { achievementStage } from "@/lib/stage";
 import type { SkillResponse } from "@/lib/api-types";
 import { entryGroupOf } from "@/lib/rating-preview";
-import { skillKeys } from "@/lib/rating";
+import { fetchMySkill, skillKeys } from "@/lib/rating";
 import type { DifficultyType, InstrumentPart } from "@/lib/types";
 import { useTranslations } from "next-intl";
 
@@ -50,6 +51,30 @@ export interface RecordChart {
   pattern?: string | null;
   /** 서열표 줄의 레이팅 반영 스위치. false면 예상 레이팅을 보이지 않는다. 생략하면 켜진 것으로 본다 */
   ratingEnabled?: boolean;
+}
+
+/**
+ * 저장 후 레이팅(SkillResponse). 저장 전 값이 없으면 시트를 못 만드니 받지 않는다. 캐시의 합계가 서버가 알려 준 저장 후 합계(ratingChange.totalAfter)와 같으면 그대로 쓰고,
+ * 다르면(무효화가 아직 다시 받지 못한 경우) 한 번 새로 받는다. 실패하면 undefined라 시트 없이 기존 결과 카드만 보인다.
+ */
+async function loadSkillAfter(
+  queryClient: QueryClient,
+  userId: number | undefined,
+  before: SkillResponse | undefined,
+  expectedTotal: number | undefined,
+): Promise<SkillResponse | undefined> {
+  if (userId === undefined || !before || expectedTotal === undefined) {
+    return undefined;
+  }
+  const cached = queryClient.getQueryData<SkillResponse>(skillKeys.me(userId));
+  if (cached && Math.abs(cached.totalScore - expectedTotal) <= 0.011) {
+    return cached;
+  }
+  try {
+    return await queryClient.fetchQuery({ queryKey: skillKeys.me(userId), queryFn: ({ signal }) => fetchMySkill(signal), staleTime: 0 });
+  } catch {
+    return undefined;
+  }
 }
 
 const FIELD_NAMES = ["achievementRate", "fullCombo", "playedDate", "memo"] as const;
@@ -141,6 +166,9 @@ export function RecordForm({
       const skill = userId === undefined ? undefined : queryClient.getQueryData<SkillResponse>(skillKeys.me(userId));
       // 서열표(내 기록, 칩, 평균)와 기록 목록이 바로 바뀌도록 관련 캐시를 무효화한다
       await Promise.all(AFFECTED_QUERY_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      // 레이팅 변화 결과 시트(D119)용 저장 후 레이팅: 위 무효화가 화면에 있는 레이팅 쿼리를 이미 다시 받았으면 그 값을 쓰고,
+      // 아니면(쿼리가 비활성이었다면) 한 번 받아 온다. 저장 전 값(skill)이 없거나 받기에 실패하면 시트 없이 기존 결과 카드만 보인다.
+      const skillAfter = await loadSkillAfter(queryClient, userId, skill, saved.ratingChange?.totalAfter);
       // 창이 바로 닫히므로 저장됐다는 확인을 남긴다. 수정이면 달성률이 어떻게 바뀌었는지도 같이 알려 준다
       const savedText = record
         ? record.achievementRate === saved.achievementRate
@@ -157,6 +185,12 @@ export function RecordForm({
         tier: chart.tier ?? null,
         ratingChange: saved.ratingChange ?? null,
         entry: entryGroupOf(skill, chart.pattern),
+        ratingSheet: buildRatingSheet({
+          before: skill,
+          after: skillAfter,
+          change: saved.ratingChange,
+          saved: { songDifficultyId: chart.songDifficultyId, songId: chart.songId ?? 0, title: chart.title, part: chart.part, rate: saved.achievementRate },
+        }),
       });
     },
     onError: (error) => {
