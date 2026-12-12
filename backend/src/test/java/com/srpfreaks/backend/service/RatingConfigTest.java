@@ -76,6 +76,38 @@ class RatingConfigTest {
     }
 
     @Test
+    void 점수_배율이_0_이하면_예외다() {
+        Map<String, String> m = valid();
+        for (String bad : new String[] {"0", "-20", "0.0"}) {
+            m.put("rating.score_multiplier", bad);
+            assertThatThrownBy(() -> RatingConfig.from(m)).isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("rating.score_multiplier");
+        }
+        m.put("rating.score_multiplier", "0.01");
+        assertThat(RatingConfig.from(m).scoreMultiplier()).isEqualByComparingTo("0.01");
+    }
+
+    @Test
+    void 기록을_받지_않는_노트_옵션은_예외다() {
+        for (NoteOption option : NoteOption.values()) {
+            Map<String, String> m = valid();
+            m.put("rating.note_option", option.name());
+            if (OptionRecordService.RECORDABLE_OPTIONS.contains(option)) {
+                assertThat(RatingConfig.from(m).noteOption()).isEqualTo(option);
+            } else {
+                assertThatThrownBy(() -> RatingConfig.from(m)).isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining("rating.note_option");
+            }
+        }
+    }
+
+    @Test
+    void 허용_옵션이_정확히_SRN_플러스_하나라는_전제를_확인한다() {
+        // D25: 기록은 SUPER_RANDOM_PLUS 하나만 받는다. 허용 집합이 늘면 이 테스트와 위 테스트의 기대를 함께 본다.
+        assertThat(OptionRecordService.RECORDABLE_OPTIONS).containsExactly(NoteOption.SUPER_RANDOM_PLUS);
+    }
+
+    @Test
     void 목록_개수가_음수면_예외다() {
         Map<String, String> m = valid();
         m.put("rating.list_other", "-1");
