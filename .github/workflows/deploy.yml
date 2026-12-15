@@ -29,6 +29,11 @@ on:
           - frontend
           - backend
           - frontend + backend
+      skip_ci_check:
+        description: "긴급용: CI 성공 확인을 건너뜀 (기본 끔. 켜면 경고가 크게 남고 CI가 실패한 커밋도 배포됨)"
+        type: boolean
+        required: false
+        default: false
 
 # 배포가 겹쳐 돌면 서버에서 빌드가 엉키므로 한 번에 하나만 돌린다 (새 요청은 기다린다)
 concurrency:
@@ -44,6 +49,10 @@ jobs:
     name: EC2 배포
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # CI 실행 기록을 읽으려면 actions: read가 필요하다(읽기 전용). 쓰기 권한은 없다.
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: 입력값 확인
         env:
@@ -60,6 +69,81 @@ jobs:
             "backend")           echo "SERVICES=backend" >> "$GITHUB_ENV" ;;
             "frontend + backend") echo "SERVICES=backend frontend" >> "$GITHUB_ENV" ;;
             *) echo "알 수 없는 대상입니다." >&2; exit 1 ;;
+          esac
+
+      # 확인 스크립트(check-ci.sh, migration-diff.sh)를 받는다. 이 작업은 저장소를 받지 않으므로 그 폴더만 받아 온다.
+      # 외부 액션은 커밋 SHA로 고정한다(주석은 버전).
+      - name: 배포 확인 스크립트 받기
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/deploy
+          persist-credentials: false
+
+      # 배포 안전장치 (서버에 접속하기 전, 러너에서만 확인한다 — 서버에서 새로 실행하는 명령은 없다).
+      #  1) 배포할 커밋의 CI(워크플로 ID 378257368, 이름 "CI")가 성공이어야 한다. 아니면 여기서 중단한다.
+      #     긴급할 때만 skip_ci_check를 켠다(켜면 경고를 크게 남긴다).
+      #  2) 마이그레이션 파일이 "지금 운영 중인 커밋"보다 바뀌었는지 본다. 바뀌었으면 사전 덤프를 확인하라는 안내를 크게 남긴다(중단하지는 않는다).
+      #     지금 운영 중인 커밋 = 사이트가 알려 주는 프론트 빌드 커밋(/version). 마이그레이션이 든 변경은 backend/가 바뀌어 백엔드도 같이 배포하는 것이
+      #     운영 규칙이라, 프론트 빌드 커밋보다 오래된 마이그레이션이 남아 있을 일은 없다고 보고 쓴다. 못 읽으면 "비교 못 함"으로 보고 똑같이 조심한다.
+      - name: 배포 대상 확인 (CI 성공 · 마이그레이션)
+        env:
+          REF: ${{ inputs.ref }}
+          SKIP_CI_CHECK: ${{ inputs.skip_ci_check }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://srpfreaks.com' }}
+          CI_WORKFLOW_ID: "378257368"
+          CI_WORKFLOW_NAME: "CI"
+        run: |
+          sha=$(gh api "repos/$REPO/commits/$REF" --jq '.sha') || sha=""
+          if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error title=배포 중단::'$REF' 의 커밋을 찾지 못했습니다."
+            exit 1
+          fi
+          echo "DEPLOY_SHA=$sha" >> "$GITHUB_ENV"
+          echo "배포 대상: $REF (${sha:0:7})"
+
+          if [ "$SKIP_CI_CHECK" = "true" ]; then
+            echo "::warning title=CI 성공 확인을 건너뜁니다 (skip_ci_check)::긴급 배포 모드입니다. 커밋 ${sha:0:7} 의 CI 결과를 확인하지 않고 배포합니다. 실패한 코드가 운영에 올라갈 수 있습니다."
+            {
+              echo "## ⚠️ CI 성공 확인을 건너뛰고 배포합니다 (skip_ci_check)"
+              echo "커밋 \`${sha:0:7}\` 의 CI 결과를 확인하지 않았습니다. 배포 뒤 CI를 꼭 다시 확인하세요."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            if ! bash scripts/deploy/check-ci.sh "$REPO" "$sha" "$CI_WORKFLOW_ID" "$CI_WORKFLOW_NAME"; then
+              echo "::error title=배포 중단::커밋 ${sha:0:7} 의 CI가 성공이 아니라서 배포하지 않았습니다. 긴급하면 skip_ci_check를 켜서 다시 실행하세요."
+              echo "## ⛔ 배포 중단: CI 성공 아님 (커밋 \`${sha:0:7}\`)" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          fi
+
+          base=$(curl -s --max-time 10 "$SITE_URL/version" | jq -r '.sha // empty' 2>/dev/null || true)
+          set +e
+          changed=$(bash scripts/deploy/migration-diff.sh "$REPO" "$base" "$sha")
+          code=$?
+          set -e
+          case "$code" in
+            0)
+              echo "마이그레이션 변경 없음 (운영 ${base:-?} -> ${sha:0:7})"
+              ;;
+            10)
+              echo "::warning title=이번 배포에 마이그레이션 포함 — 사전 덤프 확인 필요::바뀐 파일: $(printf '%s' "$changed" | tr '\n' ' ')"
+              {
+                echo "## 🗄️ 이번 배포에 마이그레이션 포함 — 사전 덤프 확인 필요"
+                echo "운영 \`$base\` → 배포 \`${sha:0:7}\` 사이에 마이그레이션 파일이 바뀌었습니다:"
+                printf '%s\n' "$changed" | sed 's/^/- /'
+                echo ""
+                echo "배포 전에 최근 DB 백업이 있는지 확인하세요(Server Ops의 \"집계 확인\"에 백업 개수·크기가 나옵니다). 이 워크플로는 덤프를 만들지 않습니다."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            3)
+              echo "::warning title=마이그레이션 변경 여부를 비교하지 못했습니다 — 사전 덤프 확인 필요::운영 중인 커밋을 알 수 없어(사이트 /version 조회 실패 등) 마이그레이션이 포함됐는지 모릅니다. 포함된 것으로 보고 조심하세요."
+              echo "## 🗄️ 마이그레이션 포함 여부를 비교하지 못했습니다 — 사전 덤프 확인 필요" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error title=배포 중단::마이그레이션 변경 확인 중 오류가 났습니다."
+              exit 1
+              ;;
           esac
 
       - name: SSH 준비
