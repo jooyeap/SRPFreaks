@@ -225,6 +225,36 @@ class ChartStatsMapperTest {
                 .satisfies(r -> assertThat(r.songDifficultyId()).isEqualTo(b.getId()));
     }
 
+    @Test
+    void 공개_유저_일괄_후보는_유저마다_부른_후보_쿼리와_같은_줄을_낸다() {
+        // 유저 목록(GET /players)이 유저마다 부르던 findRatingCandidates를 한 번짜리 쿼리로 바꿨으므로, 같은 데이터에서 두 쿼리의 결과가 같아야 한다
+        SongDifficulty a = chart("6.0", PatternType.SINGLE);
+        SongDifficulty b = chart("6.5", PatternType.TRIPLE);
+        SongDifficulty c = chart("7.0", PatternType.COMPOUND);
+        User u1 = user(true);
+        User u2 = user(true);
+        User u3 = user(true);
+        record(u1, a, "90.00");
+        record(u1, a, "95.00");
+        record(u1, b, "88.00");
+        record(u2, a, "80.00");
+        record(u2, c, "100.00");
+        // u3: 기록 없음 -> 두 쿼리 모두 빈 결과
+        em.flush();
+        em.clear();
+        sqlSession.clearCache();
+
+        List<PublicRatingCandidate> batch = skillMapper.findRatingCandidatesForPublicUsers(
+                List.of(u1.getId(), u2.getId(), u3.getId()), SRN_PLUS, table.getId(), PatternType.EXCLUDED.getLabel());
+
+        for (User u : List.of(u1, u2, u3)) {
+            var single = skillMapper.findRatingCandidates(u.getId(), SRN_PLUS, table.getId(), PatternType.EXCLUDED.getLabel());
+            var fromBatch = batch.stream().filter(r -> r.userId().equals(u.getId())).map(PublicRatingCandidate::toCandidate).toList();
+            assertThat(fromBatch).usingRecursiveFieldByFieldElementComparator()
+                    .containsExactlyInAnyOrderElementsOf(single);
+        }
+    }
+
     // ---- 집계 규칙
 
     @Test

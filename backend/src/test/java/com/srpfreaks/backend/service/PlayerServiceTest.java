@@ -55,12 +55,12 @@ class PlayerServiceTest {
     @InjectMocks
     PlayerService service;
 
-    /** 유저 id별로 준비해 둔 계산 결과. ratedAll()은 요청한 id에 해당하는 것만 돌려준다. */
+    /** 유저 id별로 준비해 둔 계산 결과. ratedBatch()는 요청한 id에 해당하는 것만 돌려준다. */
     private final Map<Long, SkillService.RatedSkill> ratedById = new HashMap<>();
 
     @BeforeEach
-    void stubRatedAll() {
-        lenient().when(skillService.ratedAll(anyCollection())).thenAnswer(inv -> {
+    void stubRatedBatch() {
+        lenient().when(skillService.ratedBatch(anyCollection())).thenAnswer(inv -> {
             Collection<Long> ids = inv.getArgument(0);
             Map<Long, SkillService.RatedSkill> result = new LinkedHashMap<>();
             ids.forEach(id -> result.put(id, ratedById.get(id)));
@@ -163,7 +163,8 @@ class PlayerServiceTest {
         PageResponse<PlayerSummaryResponse> result = service.list(0, 20);
 
         assertThat(result.content()).extracting(PlayerSummaryResponse::userId).containsExactly(1L);
-        verify(skillService).ratedAll(List.of(1L)); // 닉네임 없는 유저(2번)는 계산 대상에도 넣지 않는다
+        verify(skillService).ratedBatch(List.of(1L)); // 닉네임 없는 유저(2번)는 계산 대상에도 넣지 않는다
+        verify(skillService, never()).ratedAll(anyCollection()); // 유저마다 후보 쿼리를 도는 ratedAll은 쓰지 않는다
         verify(skillService, never()).rated(2L);
     }
 
@@ -241,5 +242,19 @@ class PlayerServiceTest {
         ratedById.put(2L, rated("0.00", T1));
 
         assertThat(service.list(0, 20).content()).extracting(PlayerSummaryResponse::userId).containsExactly(2L, 1L);
+    }
+
+    @Test
+    void page가_아주_커도_int_곱셈이_넘치지_않고_빈_목록을_준다() {
+        givenPublicUsers(publicUser(1, "あか"), publicUser(2, "あお"));
+        ratedById.put(1L, rated("10.00", T1));
+        ratedById.put(2L, rated("20.00", T1));
+
+        for (int page : new int[] {43_000_000, Integer.MAX_VALUE / 2, Integer.MAX_VALUE}) {
+            PageResponse<PlayerSummaryResponse> result = service.list(page, PlayerService.MAX_PAGE_SIZE);
+
+            assertThat(result.content()).as("page=%d", page).isEmpty();
+            assertThat(result.totalElements()).isEqualTo(2);
+        }
     }
 }

@@ -310,4 +310,18 @@ class DifficultyTableViewServiceTest {
         assertThat(call(false, 5, 4).content()).isEmpty();
         assertThat(call(false, 0, 1000).size()).isEqualTo(DifficultyTableViewService.MAX_PAGE_SIZE);
     }
+
+    @Test
+    void page가_아주_커도_int_곱셈이_넘치지_않고_빈_목록을_준다() {
+        when(entryRepository.findAllForView(1L)).thenReturn(List.of(simple("a", "9.00", "5.8"), simple("b", "9.10", "6.1")));
+
+        // 예전에는 page * size가 int로 넘쳐 음수가 되어 subList가 예외를 냈다(page = 43,000,000, size = 50이면 21.5억으로 int 최댓값 초과)
+        for (int page : new int[] {43_000_000, Integer.MAX_VALUE / 2, Integer.MAX_VALUE}) {
+            PageResponse<TierGroupResponse> result = call(false, page, DifficultyTableViewService.MAX_PAGE_SIZE);
+
+            assertThat(result.content()).as("page=%d", page).isEmpty();
+            assertThat(result.totalElements()).isEqualTo(2);
+            assertThat(result.page()).isEqualTo(page);
+        }
+    }
 }
