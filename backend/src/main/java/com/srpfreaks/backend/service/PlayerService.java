@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * 유저 목록과 유저 상세 (D26). 본인이 공개를 켠 ACTIVE 유저만 대상이고 읽기 전용이다.
  *
- * 점수는 새로 만든 수식이 아니라 SkillService(mySkill/ratedAll)를 그대로 쓴다. 그래서 목록·상세의 숫자는
+ * 점수는 새로 만든 수식이 아니라 SkillService(mySkill/ratedBatch)를 그대로 쓴다. 그래서 목록·상세의 숫자는
  * 그 유저가 자기 레이팅 화면에서 보는 숫자와 항상 같다(계산 규칙이 한 곳에만 있다).
  *
  * 성능: 공개 유저마다 레이팅을 계산한 뒤 메모리에서 정렬·페이지로 자른다. 공개 유저 수가 수십~수백인 지금은 충분하지만,
@@ -49,8 +49,10 @@ public class PlayerService {
                 // 공개는 닉네임이 있을 때만 켤 수 있지만, 데이터가 어긋난 경우에도 이름 없는 줄은 내보내지 않는다
                 .filter(user -> user.getNickname() != null)
                 .toList();
-        // 설정·서열표·티어표는 한 번만 읽고 유저별 후보 조회만 반복한다 (유저마다 rated()를 부르면 쿼리가 유저 수 배로 늘어난다)
-        Map<Long, SkillService.RatedSkill> ratedByUser = skillService.ratedAll(users.stream().map(User::getId).toList());
+        // 설정·서열표·티어표와 후보 조회를 모두 요청당 한 번씩만 읽는다(ratedBatch). 비로그인으로도 부르는 공개 목록이라 공개 유저 수에 비례해
+        // 쿼리가 늘면 안 된다(ratedAll은 유저마다 후보 쿼리를 한 번씩 돌아 N+3번). 위에서 이미 공개 + ACTIVE 유저만 골랐고 ratedBatch의 쿼리도
+        // 같은 조건으로 한 번 더 거르므로 노출 범위는 그대로다. 점수·티어·동점용 달성 시각은 ratedAll과 같은 코드(rateScored)라 값이 같다.
+        Map<Long, SkillService.RatedSkill> ratedByUser = skillService.ratedBatch(users.stream().map(User::getId).toList());
         List<Ranked> ranked = users.stream()
                 .map(user -> new Ranked(user, ratedByUser.get(user.getId())))
                 .sorted(Comparator.comparing((Ranked r) -> r.rated().skill().totalScore()).reversed()

@@ -94,7 +94,8 @@ public class DifficultyTableViewService {
 
         int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         int pageIndex = Math.max(page, 0);
-        int from = Math.min(pageIndex * pageSize, groups.size());
+        // long으로 곱한다: page가 매우 크면 int 곱셈이 넘쳐 음수가 되고 subList가 예외를 낸다(공개 읽기 경로라 비로그인도 보낼 수 있다)
+        int from = (int) Math.min((long) pageIndex * pageSize, groups.size());
         int to = Math.min(from + pageSize, groups.size());
         int totalPages = (groups.size() + pageSize - 1) / pageSize;
         return new PageResponse<>(groups.subList(from, to), pageIndex, pageSize, groups.size(), totalPages);
