@@ -96,7 +96,7 @@ class PlayerListQueryCountTest {
     }
 
     private static User user(long id) {
-        User u = User.create("sub-" + id, "u" + id + "@example.com", "닉" + id);
+        User u = User.create("sub-" + id, "u" + id + "@example.com", "ユーザー" + id);
         ReflectionTestUtils.setField(u, "id", id);
         return u;
     }
