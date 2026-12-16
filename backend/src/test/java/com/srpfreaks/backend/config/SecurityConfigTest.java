@@ -54,6 +54,20 @@ class SecurityConfigTest {
     }
 
     @Test
+    void 가져오기_차단_스위치는_인코딩된_글자가_섞인_경로도_같은_경로로_본다() {
+        org.springframework.mock.web.MockHttpServletRequest encoded =
+                new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/v1/record-imports/%70review");
+        org.springframework.mock.web.MockHttpServletRequest encodedPrefix =
+                new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/v1/%72ecord-imports/preview");
+        org.springframework.mock.web.MockHttpServletRequest other =
+                new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/v1/users/%6de");
+
+        assertThat(SecurityConfig.isImportRootGatedRequest(encoded)).isTrue();
+        assertThat(SecurityConfig.isImportRootGatedRequest(encodedPrefix)).isTrue();
+        assertThat(SecurityConfig.isImportRootGatedRequest(other)).isFalse();
+    }
+
+    @Test
     void 클래스_기본값은_닫힘이고_운영_설정이_연다() {
         assertThat(new AppProperties().getImportApi().isEnabled()).isFalse();
     }
