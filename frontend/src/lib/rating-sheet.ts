@@ -414,11 +414,13 @@ export function buildSheetList(
 
 // ---- 시트에 그릴 값 --------------------------------------------------------------------------
 
-export interface RatingSheetData {
-  song: { songDifficultyId: number; songId: number; title: string; part: InstrumentPart; rate: number };
-  group: SheetGroup;
-  /** 그룹 한도(단일 15 / 그 외 25 등 서버 설정 값) */
-  limit: number;
+/**
+ * 시트의 숫자·티어 부분(합계 카드, 게이지, 티어 상승 연출)에 필요한 값. 기록 저장(RatingSheetData)과 가져오기(ImportSheetData)가 함께 쓴다.
+ * 연출 컴포넌트(RatingSheetShell)는 이 값만 알고, 위쪽 저장 요약 줄과 아래 목록은 각 쪽이 슬롯으로 끼운다.
+ */
+export interface RatingSheetCore {
+  /** 이번에 점수가 바뀐 그룹. 기록 저장은 한 그룹, 가져오기는 둘 다일 수 있다(바뀐 그룹의 소계만 드럼으로 굴러간다) */
+  group: SheetGroup | "both";
   totalBefore: number;
   totalAfter: number;
   /** 합계 증가분(소수 둘째 자리, 양수) */
@@ -431,6 +433,13 @@ export interface RatingSheetData {
   tierAfter: SheetTierInfo;
   /** 이 저장으로 티어가 올랐는가 */
   tierUp: boolean;
+}
+
+export interface RatingSheetData extends RatingSheetCore {
+  song: { songDifficultyId: number; songId: number; title: string; part: InstrumentPart; rate: number };
+  group: SheetGroup;
+  /** 그룹 한도(단일 15 / 그 외 25 등 서버 설정 값) */
+  limit: number;
   list: SheetListItem[];
 }
 
@@ -484,5 +493,195 @@ export function buildRatingSheet(input: {
     tierAfter,
     tierUp: tierAfter.minScore > tierBefore.minScore,
     list: buildSheetList(beforeList, afterList, saved.songDifficultyId),
+  };
+}
+
+// ---- 가져오기(D120): 여러 곡이 한꺼번에 바뀐 목록 ---------------------------------------------
+
+/** 가져오기 시트 목록에서 점수가 오른 곡·새로 들어온 곡을 보여 줄 최대 줄 수(가져오기는 20곡까지 올 수 있다). 나머지는 `외 n곡` 한 줄이다 */
+export const IMPORT_SHEET_MAX_ROWS = 5;
+/** 밀려난 곡은 위 한도와 따로 최대 이 줄 수만 보여 준다(가장 높은 점수의 곡부터). 밀려난 곡은 `외 n곡`에 세지 않는다 */
+export const IMPORT_SHEET_MAX_GONE_ROWS = 2;
+
+export type ImportChangeKind = "up" | "new" | "gone";
+
+export interface ImportChangeRow {
+  kind: ImportChangeKind;
+  /** React key. 곡 id만으로는 그룹이 다른 같은 채보가 없으므로(한 채보는 한 그룹) id와 종류를 쓴다 */
+  key: string;
+  songDifficultyId: number;
+  title: string;
+  part: InstrumentPart;
+  group: SheetGroup;
+  /** 그룹 안 순위(1부터). new는 beforeRank, gone은 afterRank가 null */
+  beforeRank: number | null;
+  afterRank: number | null;
+  beforeScore: number | null;
+  afterScore: number | null;
+  /**
+   * 이 줄의 점수 증가분. up = 후 − 전, new = 새 점수 − 짝지은 밀려난 곡의 점수(목록이 덜 찼으면 새 점수 전체), gone = null.
+   * 가져오기는 새로 들어온 곡과 밀려난 곡이 여러 개일 수 있어서, 높은 점수끼리 차례로 짝지어 뺀다(짝은 화면 순서·합계에 쓰이지 않는 표시용이고,
+   * 모든 줄의 증가분을 더하면 그 그룹의 소계 증가분과 같다).
+   */
+  delta: number | null;
+}
+
+/**
+ * 한 그룹의 저장 전·후 목록을 비교해 바뀐 줄을 모두 만든다(보여 줄 줄을 고르는 일은 selectImportRows).
+ *  - up: 두 목록에 모두 있고 점수가 올랐다(같은 곡의 다른 채보는 채보 id가 달라 각각 센다)
+ *  - new: 후 목록에만 있다(저장 전엔 상위 목록 밖이었다)
+ *  - gone: 전 목록에만 있다(밀려났다)
+ * 점수가 그대로이거나 순위만 바뀐 곡, 점수가 내려간 곡은 바뀐 곡으로 세지 않는다(내려가는 연출은 만들지 않는다).
+ */
+export function compareImportGroup(
+  before: readonly SkillEntryResponse[],
+  after: readonly SkillEntryResponse[],
+  group: SheetGroup,
+): ImportChangeRow[] {
+  const beforeAt = new Map(before.map((e, i) => [e.songDifficultyId, i]));
+  const afterAt = new Map(after.map((e, i) => [e.songDifficultyId, i]));
+  const base = (e: SkillEntryResponse) => ({ songDifficultyId: e.songDifficultyId, title: e.title, part: e.part, group });
+  const ups: ImportChangeRow[] = [];
+  const news: ImportChangeRow[] = [];
+  const gones: ImportChangeRow[] = [];
+  after.forEach((e, i) => {
+    const from = beforeAt.get(e.songDifficultyId);
+    if (from === undefined) {
+      news.push({ ...base(e), kind: "new", key: `${e.songDifficultyId}:new`, beforeRank: null, afterRank: i + 1, beforeScore: null, afterScore: e.score, delta: null });
+      return;
+    }
+    const gain = round2(e.score - before[from].score);
+    if (gain > 0) {
+      ups.push({ ...base(e), kind: "up", key: `${e.songDifficultyId}:up`, beforeRank: from + 1, afterRank: i + 1, beforeScore: before[from].score, afterScore: e.score, delta: gain });
+    }
+  });
+  before.forEach((e, i) => {
+    if (!afterAt.has(e.songDifficultyId)) {
+      gones.push({ ...base(e), kind: "gone", key: `${e.songDifficultyId}:gone`, beforeRank: i + 1, afterRank: null, beforeScore: e.score, afterScore: null, delta: null });
+    }
+  });
+  // 새로 들어온 곡의 증가분: 점수가 높은 순으로, 점수가 높은 밀려난 곡과 차례로 짝지어 뺀다. 짝이 없으면(목록이 덜 찼다) 새 점수 전체다
+  const byScoreDesc = (a: number | null, b: number | null) => (b ?? 0) - (a ?? 0);
+  const newSorted = [...news].sort((a, b) => byScoreDesc(a.afterScore, b.afterScore));
+  const goneSorted = [...gones].sort((a, b) => byScoreDesc(a.beforeScore, b.beforeScore));
+  newSorted.forEach((row, i) => {
+    row.delta = round2((row.afterScore ?? 0) - (goneSorted[i]?.beforeScore ?? 0));
+  });
+  return [...ups, ...news, ...gones];
+}
+
+export interface ImportRowSelection {
+  /** 보여 줄 줄: 점수가 오른 곡·새로 들어온 곡(증가분 큰 순, 최대 IMPORT_SHEET_MAX_ROWS) 다음에 밀려난 곡(최대 IMPORT_SHEET_MAX_GONE_ROWS) */
+  rows: ImportChangeRow[];
+  /** 상위 목록이 바뀐 곡 수(점수가 오른 곡 + 새로 들어온 곡, 밀려난 곡 제외) */
+  changed: number;
+  /** 한도 때문에 접힌 바뀐 곡 수(`외 n곡`) */
+  hidden: number;
+}
+
+/**
+ * 바뀐 줄 중 보여 줄 줄을 고른다. 점수가 오른 곡·새로 들어온 곡을 증가분이 큰 순서로 최대 5줄, 동점이면 새 순위가 높은 순 → 단일이 먼저 → 채보 id 순.
+ * 밀려난 곡은 5줄 한도에 넣지 않고 가장 높은 점수 2곡까지만 끝에 붙인다. `changed`·`hidden`은 밀려난 곡을 세지 않아
+ * 머리 줄의 `상위 목록이 바뀐 곡 M곡`과 `보여 준 줄 + 외 n곡`이 같은 숫자로 맞는다.
+ */
+export function selectImportRows(all: readonly ImportChangeRow[]): ImportRowSelection {
+  const rank = (r: ImportChangeRow) => r.afterRank ?? Number.MAX_SAFE_INTEGER;
+  const groupOrder = (r: ImportChangeRow) => (r.group === "single" ? 0 : 1);
+  const gainers = all
+    .filter((r) => r.kind !== "gone")
+    .sort((a, b) => (b.delta ?? 0) - (a.delta ?? 0) || rank(a) - rank(b) || groupOrder(a) - groupOrder(b) || a.songDifficultyId - b.songDifficultyId);
+  const gones = all
+    .filter((r) => r.kind === "gone")
+    .sort((a, b) => (b.beforeScore ?? 0) - (a.beforeScore ?? 0) || (a.beforeRank ?? 0) - (b.beforeRank ?? 0) || a.songDifficultyId - b.songDifficultyId);
+  const shownGainers = gainers.slice(0, IMPORT_SHEET_MAX_ROWS);
+  return {
+    rows: [...shownGainers, ...gones.slice(0, IMPORT_SHEET_MAX_GONE_ROWS)],
+    changed: gainers.length,
+    hidden: gainers.length - shownGainers.length,
+  };
+}
+
+export interface ImportSheetData extends RatingSheetCore {
+  /** 이번에 저장한 곡 수(commit 응답의 saved) */
+  savedCount: number;
+  /** 상위 목록이 바뀐 곡 수(밀려난 곡 제외) */
+  changedCount: number;
+  rows: ImportChangeRow[];
+  /** `외 n곡`의 n */
+  hidden: number;
+}
+
+const isNum = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
+/** SkillResponse가 시트를 만들 만큼 온전한가. 일부 값이 없거나 모양이 다르면(응답이 비었거나 옛 캐시) false다 */
+function isUsableSkill(s: SkillResponse | null | undefined): s is SkillResponse {
+  if (!s || !s.tier || !Array.isArray(s.single) || !Array.isArray(s.other)) return false;
+  const t = s.tier;
+  return (
+    isNum(s.totalScore) &&
+    isNum(s.singleScore) &&
+    isNum(s.otherScore) &&
+    isNum(s.singleLimit) &&
+    isNum(s.otherLimit) &&
+    typeof t.key === "string" &&
+    typeof t.displayName === "string" &&
+    isNum(t.minScore)
+  );
+}
+
+/**
+ * 가져오기 저장 직전·직후의 SkillResponse(서버가 준 값)로 시트 값을 만든다. 점수·티어를 새로 계산하지 않고 두 목록을 비교만 한다.
+ * 시트를 띄울 조건(shouldShowRatingSheet: 합계가 올랐고, 티어가 올랐거나 단일 15 / 그 외 25 목록이 바뀜)이 아니거나,
+ * 값이 서로 맞지 않으면(없음·모양 다름·한도가 달라짐·합계가 단일+그 외와 안 맞음) null이다. 추측으로 채우지 않는다.
+ */
+export function buildImportRatingSheet(input: {
+  before: SkillResponse | null | undefined;
+  after: SkillResponse | null | undefined;
+  savedCount: number;
+}): ImportSheetData | null {
+  const { before, after, savedCount } = input;
+  if (!(savedCount > 0) || !isUsableSkill(before) || !isUsableSkill(after)) {
+    return null;
+  }
+  if (before.singleLimit !== after.singleLimit || before.otherLimit !== after.otherLimit) {
+    return null;
+  }
+  // 합계 = 단일 + 그 외(각각 소수 둘째 자리로 맞춘 값이라 0.02까지 어긋날 수 있다)
+  const sumOk = (s: SkillResponse) => Math.abs(s.totalScore - (s.singleScore + s.otherScore)) <= 0.02;
+  if (!sumOk(before) || !sumOk(after)) {
+    return null;
+  }
+  const singleGain = round2(after.singleScore - before.singleScore);
+  const otherGain = round2(after.otherScore - before.otherScore);
+  const delta = round2(after.totalScore - before.totalScore);
+  if (!(delta > 0) || (singleGain === 0 && otherGain === 0)) {
+    return null;
+  }
+  const tierBefore = toSheetTier(before.tier);
+  const tierAfter = toSheetTier(after.tier);
+  const listChanged = ratingListChanged(before.single, after.single) || ratingListChanged(before.other, after.other);
+  if (!shouldShowRatingSheet({ tierBefore, tierAfter, totalBefore: before.totalScore, totalAfter: after.totalScore, listChanged })) {
+    return null;
+  }
+  const picked = selectImportRows([
+    ...compareImportGroup(before.single, after.single, "single"),
+    ...compareImportGroup(before.other, after.other, "other"),
+  ]);
+  return {
+    group: singleGain !== 0 && otherGain !== 0 ? "both" : singleGain !== 0 ? "single" : "other",
+    savedCount,
+    changedCount: picked.changed,
+    rows: picked.rows,
+    hidden: picked.hidden,
+    totalBefore: before.totalScore,
+    totalAfter: after.totalScore,
+    delta,
+    singleBefore: before.singleScore,
+    singleAfter: after.singleScore,
+    otherBefore: before.otherScore,
+    otherAfter: after.otherScore,
+    tierBefore,
+    tierAfter,
+    tierUp: tierAfter.minScore > tierBefore.minScore,
   };
 }

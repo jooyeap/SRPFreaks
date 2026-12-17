@@ -2314,6 +2314,12 @@
     "newTag": "NEW",
     "ok": "OK",
     "viewRating": "レーティングを見る",
-    "liveSummary": "{title}。{song}。レーティング合計 {before} から {after} へ、+{delta}。現在のティア {tier}。"
+    "liveSummary": "{title}。{song}。レーティング合計 {before} から {after} へ、+{delta}。現在のティア {tier}。",
+    "importTitle": "インポート完了 · レーティング変化",
+    "importSaved": "最近のプレー{count}曲を保存しました",
+    "importChanged": "上位リストが変わった曲 {count}曲 · SRN+",
+    "listChanged": "今回変わった曲",
+    "goneTag": "押し出し",
+    "listMore": "ほか{count}曲"
   }
 }

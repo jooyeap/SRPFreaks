@@ -828,8 +828,24 @@ div.motion-value-swap { display: block; }
 .rs-nm { flex: 1; min-width: 0; display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 44px; }
 .rs-sc { font-family: var(--font-num); font-weight: 600; font-variant-numeric: tabular-nums; padding-right: 2px; }
 .rs-tag { font-size: 11px; color: var(--fg-dim); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; min-height: 0 !important; }
+/* 가져오기 시트(D120)의 바뀐 곡 줄: 이름 아래 둘째 줄에 파트·그룹·태그, 증가분(+n)과 점수는 오른쪽. 점수 위 숫자에는 빛을 쓰지 않는다 */
+.rs-nm2 { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
+.rs-li-in > .rs-nm2 { min-height: 44px; }
+.rs-nm2-t { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.rs-nm2-m { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1.4; color: var(--fg-dim); }
+.rs-pt { border: 1px solid currentColor; border-radius: 999px; padding: 0 5px; font-size: 10px; }
+.rs-dl { font-family: var(--font-num); font-size: 12px; font-weight: 600; color: var(--done-text); opacity: 0; transition: opacity var(--rs-ms-fade) var(--rs-ease); flex: none; }
+.rs-dl[data-on="true"] { opacity: 1; }
+.rs-li-in > .rs-sc-x { display: inline-grid; justify-items: end; align-content: center; }
+.rs-sc-x > span { grid-area: 1 / 1; transition: opacity var(--rs-ms-fade) var(--rs-ease); }
+.rs-sc-x .s1 { opacity: 0; }
+.rs-sc-x[data-upd="true"] .s0 { opacity: 0; }
+.rs-sc-x[data-upd="true"] .s1 { opacity: 1; }
+.rs-li[data-more="true"] .rs-li-in { min-height: 0; }
+.rs-li[data-more="true"] .rs-li-in > * { min-height: 32px; }
+.rs-more { font-size: 12px; color: var(--fg-dim); padding-left: 33px; }
 @media (prefers-reduced-motion: reduce) {
-  .rs-panel, .rs-tint, .rs-ring, .rs-edge, .rs-title-a, .rs-title-b, .rs-delta, .rs-chip, .rs-strip, .rs-seg > div, .rs-until .a, .rs-until .b, .rs-band, .rs-band-body, .rs-li { transition: none !important; }
+  .rs-panel, .rs-tint, .rs-ring, .rs-edge, .rs-title-a, .rs-title-b, .rs-delta, .rs-chip, .rs-strip, .rs-seg > div, .rs-until .a, .rs-until .b, .rs-band, .rs-band-body, .rs-li, .rs-dl, .rs-sc-x > span { transition: none !important; }
   .rs-card, .rs-chip, .rs-rip, .rs-dot, .rs-band .n { animation: none !important; }
 }
 .rs-title-b i { color: transparent; background: var(--tier-fill); -webkit-background-clip: text; background-clip: text; }

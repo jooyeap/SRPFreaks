@@ -2314,6 +2314,12 @@
     "newTag": "NEW",
     "ok": "확인",
     "viewRating": "레이팅 보기",
-    "liveSummary": "{title}. {song}. 레이팅 합계 {before}에서 {after}로, +{delta}. 현재 티어 {tier}."
+    "liveSummary": "{title}. {song}. 레이팅 합계 {before}에서 {after}로, +{delta}. 현재 티어 {tier}.",
+    "importTitle": "가져오기 완료 · 레이팅 변화",
+    "importSaved": "최근 플레이 {count}곡을 저장했습니다",
+    "importChanged": "상위 목록이 바뀐 곡 {count}곡 · SRN+",
+    "listChanged": "이번에 바뀐 곡",
+    "goneTag": "밀려남",
+    "listMore": "외 {count}곡"
   }
 }

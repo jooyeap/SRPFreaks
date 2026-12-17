@@ -9,6 +9,8 @@ import { formatRate, formatScore } from "@/lib/format";
 import { clearHandoff, MAX_PAGES, pagesReceived, removePlays, useHandoff } from "@/lib/import-handoff";
 import type { ReadPlay } from "@/lib/import-bookmarklet";
 import { fetchMySkill, skillKeys } from "@/lib/rating";
+import { buildImportRatingSheet, type ImportSheetData } from "@/lib/rating-sheet";
+import type { SkillResponse } from "@/lib/api-types";
 import {
   chartRequestOf,
   commitRecentPlays,
@@ -20,6 +22,7 @@ import {
   SKIP_REASON_LABELS,
   type ImportPlayResult,
 } from "@/lib/record-import";
+import { ImportRatingSheet } from "@/components/import/ImportRatingSheet";
 import { ImportSnapshotPrompt } from "@/components/import/ImportSnapshotPrompt";
 import { PhotoEntryLink } from "@/components/recognize/PhotoEntryLink";
 import { AFFECTED_QUERY_KEYS } from "@/lib/records";
@@ -102,6 +105,12 @@ export interface DoneInfo {
   saved: number;
   before: number | null;
   after: number | null;
+  /**
+   * 저장 직후 띄울 레이팅 변화 결과 시트의 값(D120). 시트를 띄울 조건이 아니거나 값을 못 만들면 null이다.
+   * "완료" 상태는 부모(ImportHandoff)가 들고 있어서 모달이 다시 그려져도 값이 남는다. 그래서 시트를 닫으면 이 값을 null로 바꿔 부모에 되돌려,
+   * 한 번만 뜨게 한다(이미 본 뒤에는 다시 그려져도 뜨지 않는다).
+   */
+  sheet?: ImportSheetData | null;
 }
 
 export function ratingLine(done: DoneInfo, t: Translator): string | null {
@@ -133,13 +142,22 @@ export function ImportProcessor({ userId, done, onDone, onClose }: { userId: num
 
   const commit = useMutation({
     mutationFn: async (selected: ReadPlay[]) => {
-      // 레이팅 변화는 저장 전후의 합계 차이로 보여 준다(조회에 실패해도 저장 결과는 그대로 보여 준다)
-      const read = () => queryClient.fetchQuery({ queryKey: skillKeys.me(userId), queryFn: ({ signal }) => fetchMySkill(signal), staleTime: 0 }).then((s) => s.totalScore, () => null);
-      const before = await read();
+      // 레이팅 변화는 저장 전후의 레이팅(SkillResponse 전체)으로 보여 준다(조회에 실패해도 저장 결과는 그대로 보여 준다).
+      // staleTime 0이라 캐시가 아니라 서버에서 새로 받은 값이고, 저장 전 값은 commit 호출 전에 받는다
+      const read = (): Promise<SkillResponse | null> =>
+        queryClient.fetchQuery({ queryKey: skillKeys.me(userId), queryFn: ({ signal }) => fetchMySkill(signal), staleTime: 0 }).then((s) => s, () => null);
+      const beforeSkill = await read();
       const result = await commitRecentPlays(selected);
       await Promise.all(AFFECTED_QUERY_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey: [...queryKey] })));
-      const after = result.saved > 0 ? await read() : before;
-      return { saved: result.saved, before, after };
+      const afterSkill = result.saved > 0 ? await read() : beforeSkill;
+      // 시트 계산에서 예외가 나도 저장은 이미 끝났으므로 결과 화면은 그대로 보여 준다(시트만 생략)
+      let sheet: ImportSheetData | null = null;
+      try {
+        sheet = buildImportRatingSheet({ before: beforeSkill, after: afterSkill, savedCount: result.saved });
+      } catch {
+        sheet = null;
+      }
+      return { saved: result.saved, before: beforeSkill?.totalScore ?? null, after: afterSkill?.totalScore ?? null, sheet };
     },
     onSuccess: (info) => {
       onDone(info);
@@ -191,6 +209,14 @@ export function ImportProcessor({ userId, done, onDone, onClose }: { userId: num
         <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-ctl text-sm font-medium text-fg-sub hover:text-fg">
           {t("Common.close")}
         </button>
+        {/* 레이팅 변화 결과 시트(D120): 완료 화면 위에 겹쳐 열린다. 닫으면 done.sheet를 비워 한 번만 뜨고, 완료 화면(위 내용)이 그대로 남는다 */}
+        {done?.sheet ? (
+          <ImportRatingSheet
+            data={done.sheet}
+            onClose={() => onDone({ ...done, sheet: null })}
+            onViewRating={onClose}
+          />
+        ) : null}
       </div>
     );
   }
