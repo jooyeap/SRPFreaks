@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { TierChip } from "@/components/rating/TierChip";
 import { chartTierAttrs } from "@/lib/chart-tier";
@@ -17,6 +17,7 @@ import {
   rollSchedule,
   untilLine,
   type DrumCell,
+  type RatingSheetCore,
   type RatingSheetData,
   type SheetListRow,
   type UntilLine,
@@ -42,6 +43,75 @@ export function RatingChangeSheet({
   /** 시트만 닫는다(기록 창의 결과 카드는 남는다) */
   onClose: () => void;
   /** `레이팅 보기`: 시트와 기록 창을 닫고 마이페이지 레이팅 탭으로 간다 */
+  onViewRating: () => void;
+}) {
+  const t = useTranslations("RatingSheet");
+  const { song, delta, group } = data;
+  return (
+    <RatingSheetShell
+      data={data}
+      title={t("title")}
+      liveSubject={song.title}
+      onClose={onClose}
+      onViewRating={onViewRating}
+      summary={
+        <>
+          <div className="min-w-0 flex-1">
+            <b className="block truncate text-[13px] font-bold text-fg">
+              {song.title}
+              <span data-part={song.part} className="ml-1 rounded-full border border-current px-1.5 text-[11px] font-normal [color:var(--part)]">
+                {partLabel(song.part)}
+              </span>
+            </b>
+            {t("savedLine", { rate: formatRate(song.rate) })}
+          </div>
+          <span className="font-num whitespace-nowrap text-right font-semibold text-fg">▲ +{formatScore(delta)}</span>
+        </>
+      }
+      renderList={(phase) => (
+        <div>
+          <p className="m-0 mb-1 text-xs text-fg-dim">{t(group === "single" ? "listSingle" : "listOther", { limit: data.limit })}</p>
+          <ul className="rs-list m-0 list-none p-0" data-testid="rs-list">
+            {data.list.map((item) =>
+              item.kind === "gap" ? (
+                <li key={item.key} className="rs-li" data-gap="true" aria-hidden="true">
+                  <div className="rs-li-in">
+                    <span>⋯</span>
+                  </div>
+                </li>
+              ) : (
+                <ListRow key={item.key} row={item} phase={phase} />
+              ),
+            )}
+          </ul>
+        </div>
+      )}
+    />
+  );
+}
+
+/**
+ * 시트의 연출 본체(D119, 가져오기 D120과 공유). 합계 카드(숫자 드럼·게이지·티어 상승 연출)와 단계(phase) 시계, 닫기·접근성은 여기 한 곳에 둔다.
+ * 위쪽 요약 줄(summary)과 아래 목록(renderList)만 쓰는 쪽이 끼운다: 기록 저장은 저장한 곡 한 줄 + 그룹 목록, 가져오기는 저장 곡 수 + 바뀐 곡 목록.
+ * renderList는 현재 단계(0~4)를 받아 목록 줄의 열림·접힘을 같은 시계로 맞춘다.
+ */
+export function RatingSheetShell({
+  data,
+  title,
+  liveSubject,
+  summary,
+  renderList,
+  onClose,
+  onViewRating,
+}: {
+  data: RatingSheetCore;
+  /** 머리글(티어가 오르면 `티어가 올랐습니다`로 바뀐다) */
+  title: string;
+  /** 스크린리더 최종 문장에 넣는 대상(기록 저장은 곡 이름, 가져오기는 저장 곡 수 문장) */
+  liveSubject: string;
+  summary: ReactNode;
+  renderList: (phase: number) => ReactNode;
+  onClose: () => void;
   onViewRating: () => void;
 }) {
   const t = useTranslations("RatingSheet");
@@ -84,7 +154,6 @@ export function RatingChangeSheet({
     totalAfter,
     delta,
     group,
-    song,
   } = data;
   const gauge = useMemo(() => gaugeModel(tierBefore, tierAfter), [tierBefore, tierAfter]);
   const rolling = phase >= 2;
@@ -100,8 +169,8 @@ export function RatingChangeSheet({
   // 스크린리더용 최종 문장: 시트가 뜬 뒤 한 번만 채운다(role="status"). 숫자 칸이 구르는 동안 여러 번 읽히지 않게 숫자 칸은 aria-hidden이다
   useEffect(() => {
     const text = t("liveSummary", {
-      title: tierUp ? t("titleTierUp") : t("title"),
-      song: song.title,
+      title: tierUp ? t("titleTierUp") : title,
+      song: liveSubject,
       before: formatScore(totalBefore),
       after: formatScore(totalAfter),
       delta: formatScore(delta),
@@ -109,10 +178,12 @@ export function RatingChangeSheet({
     });
     const id = window.setTimeout(() => setLive(text), 50);
     return () => window.clearTimeout(id);
-  }, [t, tierUp, song.title, totalBefore, totalAfter, delta, tierAfter.displayName]);
+  }, [t, tierUp, title, liveSubject, totalBefore, totalAfter, delta, tierAfter.displayName]);
 
   const vars = useMemo(() => ratingSheetMotionVars() as CSSProperties, []);
-  const changedSingle = group === "single";
+  // 어느 그룹의 소계가 굴러가는가(기록 저장은 한 그룹, 가져오기는 둘 다일 수 있다)
+  const changedSingle = group !== "other";
+  const changedOther = group !== "single";
   const cardTierKey = crossed && !settled ? tierBefore.key : tierAfter.key;
   const scoreTierKey = crossed && !landed ? tierBefore.key : tierAfter.key;
 
@@ -138,7 +209,7 @@ export function RatingChangeSheet({
           </div>
           <div className="flex items-center justify-between gap-3">
             <h2 className="rs-title text-[13px] font-medium text-fg-sub" data-up={crossed && landed ? "true" : "false"}>
-              <span className="rs-title-a">{t("title")}</span>
+              <span className="rs-title-a">{title}</span>
               {crossed ? (
                 <span className="rs-title-b font-num" data-tier={tierAfter.key} aria-hidden={!landed}>
                   <i className="rs-score-text not-italic">{t("titleTierUp")}</i>
@@ -158,18 +229,7 @@ export function RatingChangeSheet({
           </div>
 
           <div className="rs-body">
-            <div className="flex items-center gap-2.5 rounded-xl bg-table-head px-2.5 py-2 text-xs text-fg-sub">
-              <div className="min-w-0 flex-1">
-                <b className="block truncate text-[13px] font-bold text-fg">
-                  {song.title}
-                  <span data-part={song.part} className="ml-1 rounded-full border border-current px-1.5 text-[11px] font-normal [color:var(--part)]">
-                    {partLabel(song.part)}
-                  </span>
-                </b>
-                {t("savedLine", { rate: formatRate(song.rate) })}
-              </div>
-              <span className="font-num whitespace-nowrap text-right font-semibold text-fg">▲ +{formatScore(delta)}</span>
-            </div>
+            <div className="flex items-center gap-2.5 rounded-xl bg-table-head px-2.5 py-2 text-xs text-fg-sub">{summary}</div>
 
             <div className="rs-card tier-card" data-tier={cardTierKey} data-pop={crossed && landed && !settled ? "true" : "false"}>
               <div className="rs-edge" data-tier={tierAfter.key} data-on={crossed && landed && !settled ? "true" : "false"} aria-hidden="true" />
@@ -212,7 +272,7 @@ export function RatingChangeSheet({
                 </span>
                 <span>
                   {t("other")}{" "}
-                  {!changedSingle ? (
+                  {changedOther ? (
                     <DrumNumber from={formatScore(data.otherBefore)} to={formatScore(data.otherAfter)} rolling={rolling} sub />
                   ) : (
                     <b className="font-num font-semibold text-fg">{formatScore(data.otherAfter)}</b>
@@ -277,22 +337,7 @@ export function RatingChangeSheet({
               </div>
             ) : null}
 
-            <div>
-              <p className="m-0 mb-1 text-xs text-fg-dim">{t(changedSingle ? "listSingle" : "listOther", { limit: data.limit })}</p>
-              <ul className="rs-list m-0 list-none p-0" data-testid="rs-list">
-                {data.list.map((item) =>
-                  item.kind === "gap" ? (
-                    <li key={item.key} className="rs-li" data-gap="true" aria-hidden="true">
-                      <div className="rs-li-in">
-                        <span>⋯</span>
-                      </div>
-                    </li>
-                  ) : (
-                    <ListRow key={item.key} row={item} phase={phase} />
-                  ),
-                )}
-              </ul>
-            </div>
+            {renderList(phase)}
           </div>
 
           <div className="rs-foot">
