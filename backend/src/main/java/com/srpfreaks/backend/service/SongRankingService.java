@@ -59,9 +59,11 @@ public class SongRankingService {
         long players = rankingMapper.countPlayers(songDifficultyId, option);
         List<RankingRow> rows = rankingMapper.findPage(songDifficultyId, option, pageSize, offset);
 
-        // 닉네임 글자색용 티어. 이 페이지에 나온 유저(공개 + ACTIVE)만 한 번에 계산한다: ratedAll은 설정·서열표·티어 구간표를 요청당 한 번만 읽고
-        // 유저마다 후보 쿼리 한 번씩만 돈다(유저 목록 PlayerService와 같은 코드라 숫자가 어긋날 수 없다). 페이지 크기 상한이 50이라 많아야 50명이다.
-        Map<Long, SkillService.RatedSkill> rated = skillService.ratedAll(rows.stream().map(RankingRow::userId).toList());
+        // 닉네임 글자색용 티어. 이 페이지에 나온 유저만 한 번에 계산한다(ratedBatch: 설정·서열표·티어 구간표·후보 쿼리를 각각 요청당 한 번만 읽는다.
+        // 예전 ratedAll은 후보 쿼리를 유저마다 한 번씩 돌아 쿼리가 페이지 인원(최대 50) + 3번이었다). 점수·티어는 ratedAll과 같은 코드(scoreCandidates, rateScored)라 값이 같다.
+        // ratedBatch는 공개 + ACTIVE 유저만 돌려주는데, rows가 이미 같은 조건(공개 + ACTIVE + 닉네임, SongRankingMapper)의 유저뿐이라 빠지는 유저가 없다.
+        // 비공개인 나(viewer)는 rows에 없으므로 여기 넘어오지 않고, 응답의 me도 notInRanking이다(아래 me()). 그래서 RivalService와 달리 ratedBatch를 그대로 쓸 수 있다.
+        Map<Long, SkillService.RatedSkill> rated = skillService.ratedBatch(rows.stream().map(RankingRow::userId).toList());
 
         List<Item> items = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {

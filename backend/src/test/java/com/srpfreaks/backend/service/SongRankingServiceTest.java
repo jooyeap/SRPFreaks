@@ -149,7 +149,7 @@ class SongRankingServiceTest {
         when(userRepository.findById(ME)).thenReturn(Optional.of(viewer(false)));
         when(mapper.countPlayers(CHART, SRN_PLUS)).thenReturn(2L);
         when(mapper.findPage(CHART, SRN_PLUS, 20, 0L)).thenReturn(List.of(row(1, "99.00", false), row(2, "80.00", false)));
-        when(skillService.ratedAll(List.of(1L, 2L))).thenReturn(Map.of(1L, rated("GOLD", "Gold"), 2L, rated("BRONZE", "Bronze")));
+        when(skillService.ratedBatch(List.of(1L, 2L))).thenReturn(Map.of(1L, rated("GOLD", "Gold"), 2L, rated("BRONZE", "Bronze")));
 
         SongRankingResponse res = service.ranking(ME, CHART, 0, 20);
 
@@ -163,7 +163,7 @@ class SongRankingServiceTest {
         when(userRepository.findById(ME)).thenReturn(Optional.of(viewer(false)));
         when(mapper.countPlayers(CHART, SRN_PLUS)).thenReturn(2L);
         when(mapper.findPage(CHART, SRN_PLUS, 20, 0L)).thenReturn(List.of(row(1, "99.00", false), row(2, "80.00", false)));
-        when(skillService.ratedAll(List.of(1L, 2L))).thenReturn(Map.of(1L, rated(null, null)));
+        when(skillService.ratedBatch(List.of(1L, 2L))).thenReturn(Map.of(1L, rated(null, null)));
 
         SongRankingResponse res = service.ranking(ME, CHART, 0, 20);
 
@@ -172,17 +172,18 @@ class SongRankingServiceTest {
 
     @Test
     void 티어는_페이지에_나온_유저를_한_번에_계산하고_유저마다_따로_부르지_않는다() {
-        // N+1 방지: 인원이 늘어도 ratedAll은 한 번이다(안에서 설정·서열표·티어표를 한 번만 읽는다). 유저 한 명씩 rated()/mySkill()을 부르지 않는다
+        // N+1 방지: 인원이 늘어도 ratedBatch는 한 번이다(안에서 설정·서열표·티어표를 한 번만 읽는다). 유저 한 명씩 rated()/mySkill()을 부르지 않는다
         when(userRepository.findById(ME)).thenReturn(Optional.of(viewer(false)));
         when(mapper.countPlayers(CHART, SRN_PLUS)).thenReturn(5L);
         when(mapper.findPage(CHART, SRN_PLUS, 20, 0L)).thenReturn(List.of(
                 row(1, "99.00", false), row(2, "98.00", false), row(3, "97.00", false), row(4, "96.00", false), row(5, "95.00", false)));
-        when(skillService.ratedAll(List.of(1L, 2L, 3L, 4L, 5L))).thenReturn(Map.of());
+        when(skillService.ratedBatch(List.of(1L, 2L, 3L, 4L, 5L))).thenReturn(Map.of());
 
         service.ranking(ME, CHART, 0, 20);
 
-        verify(skillService, times(1)).ratedAll(any());
-        verify(skillService).ratedAll(List.of(1L, 2L, 3L, 4L, 5L));
+        verify(skillService, times(1)).ratedBatch(any());
+        verify(skillService, never()).ratedAll(any());
+        verify(skillService).ratedBatch(List.of(1L, 2L, 3L, 4L, 5L));
         verify(skillService, never()).rated(anyLong());
         verify(skillService, never()).mySkill(anyLong());
     }
