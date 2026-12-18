@@ -169,10 +169,11 @@ class SongRankingQueryCountTest {
             when(skillMapper.findRatingCandidates(eq(id), any(), any(), any()))
                     .thenReturn(candidatesOf(id).stream().map(PublicRatingCandidate::toCandidate).toList());
         }
-        when(skillMapper.findRatingCandidatesForPublicUsers(any(), any(), any(), any())).thenAnswer(inv -> {
+        // doAnswer: when(...)로 쓰면 스텁을 다시 걸 때 이전 스텁이 any()(null)로 호출되어 NPE가 난다
+        org.mockito.Mockito.doAnswer(inv -> {
             Collection<Long> ids = inv.getArgument(0);
             return ids.stream().flatMap(id -> candidatesOf(id).stream()).toList();
-        });
+        }).when(skillMapper).findRatingCandidatesForPublicUsers(any(), any(), any(), any());
         return pageRows;
     }
 
