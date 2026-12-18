@@ -115,7 +115,8 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
+      # 설치 스크립트(postinstall 등)를 실행하지 않는다(공급망 방어). 스크립트가 필요한 패키지는 없음을 확인함
+      - run: npm ci --ignore-scripts
       - name: 테스트
         run: npx vitest run --shard=${{ matrix.shard }}/2
 
@@ -133,7 +134,8 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
+      # 설치 스크립트(postinstall 등)를 실행하지 않는다(공급망 방어). 스크립트가 필요한 패키지는 없음을 확인함
+      - run: npm ci --ignore-scripts
       # Next.js 빌드 캐시: 소스가 크게 바뀌지 않으면 컴파일을 건너뛰어 빌드가 빨라진다
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
