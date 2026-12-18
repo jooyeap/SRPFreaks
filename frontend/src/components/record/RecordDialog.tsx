@@ -15,7 +15,7 @@ import { useWakeLock } from "@/lib/wake-lock";
 import { fetchRecordsOfChart, recordKeys, recordOriginText, type RecordResponse } from "@/lib/records";
 import { useTranslations } from "next-intl";
 import { useHistoryClose } from "@/lib/use-history-close";
-import { useExitPresence, useHeldWhileOpen } from "@/lib/use-exit-presence";
+import { useExitPresence, useHeldWhileOpen, ownEvent } from "@/lib/use-exit-presence";
 
 /** 달성률이 가장 높은 기록(서열표에 보이는 기록). 같으면 목록 앞(더 최근) */
 function bestOf(records: readonly RecordResponse[] | undefined): RecordResponse | null {
@@ -140,7 +140,7 @@ export function RecordDialog({
       ref={ref}
       aria-labelledby="record-dialog-title"
       // Esc(cancel 이벤트)와 닫힘(close 이벤트) 모두 부모 상태를 맞춘다
-      onClose={close}
+      onClose={ownEvent(close)}
       {...exit.dialogProps}
       // 창 바깥(::backdrop) 클릭은 dialog 자신이 target이 된다
       onClick={(event) => {

@@ -92,7 +92,10 @@ export function ImportHandoff() {
     <dialog
       ref={dialogRef}
       aria-labelledby="import-handoff-title"
-      onClose={close}
+      // 안쪽 시트(ImportRatingSheet)의 close가 React 트리를 타고 올라온 것이면 무시한다(ownEvent와 같은 뜻. close가 Date.now를 써서 렌더 중 호출로 오해받지 않게 직접 쓴다)
+      onClose={(event) => {
+        if (event.target === event.currentTarget) close();
+      }}
       {...exit.dialogProps}
       className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-line bg-card p-5 text-fg backdrop:bg-black/60"
     >
