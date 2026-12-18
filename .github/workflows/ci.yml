@@ -45,6 +45,11 @@ jobs:
         run: bash scripts/deploy/check-ci.test.sh
       - name: 배포 전 마이그레이션 변경 확인 스크립트
         run: bash scripts/deploy/migration-diff.test.sh
+      # 모든 uses가 커밋 SHA로 고정돼 있는지 검사한다(공급망 방어). Dependabot이 올려 주는 SHA 갱신 PR도 통과해야 한다
+      - name: 액션 SHA 고정 검사
+        run: |
+          bash scripts/deploy/check-actions-pinned.test.sh
+          bash scripts/deploy/check-actions-pinned.sh
       - name: nginx 경로 규칙(배포 중 안내 화면)
         run: bash scripts/deploy/nginx-config.test.sh
 
