@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { ChartBadge } from "@/components/table/Badges";
-import { StageBadge } from "@/components/table/StageBadge";
 import { StageRatePill } from "@/components/table/StageRatePill";
-import { formatRate } from "@/lib/format";
 import type { ChartRowResponse } from "@/lib/api-types";
 import { songListDetailHref } from "@/lib/song-list";
 import { SongJacket } from "@/components/SongJacket";
@@ -19,15 +17,16 @@ const ROW_GRID = `md:grid ${ROW_COLUMNS} md:items-center md:gap-x-3`;
 
 /**
  * 곡 목록의 채보 한 줄 (모바일·데스크톱 공용, 폭에 따라 배치만 바뀐다).
- * 모바일: 곡명 / `Guitar | MAS 9.99` 알약 + 랭크 (오른쪽에 달성률).
- * 데스크톱: 곡명 · 랭크 · 채보 · 달성률이 한 줄에 정렬된다. 버전은 행에 보이지 않고 필터로만 쓴다. 랭크(달성 단계 배지)는 곡명 오른쪽이다.
- * 랭크 칸은 기록이 없어도 자리를 비워 두므로(고정 폭) 랭크 유무와 상관없이 알약의 위치가 줄마다 같다.
+ * 모바일: 왼쪽에 곡명 / `Guitar | MAS 9.99` 알약, 오른쪽에 `[단계 | 달성률]` 알약 하나(서열표 줄과 같은 모양, 2026-12-20).
+ * 데스크톱: 곡명 · 채보 · `[단계 | 달성률]` 알약이 한 줄에 정렬된다. 버전은 행에 보이지 않고 필터로만 쓴다.
+ * 알약은 모바일·데스크톱이 같은 요소 하나다(`size="compactBelowMd"`: 모바일만 24px·12px·600·최소 84px로 키우고 md 이상은 지금 모양).
+ * 두 번 그리지 않으므로 화면 읽기에서 달성 단계가 중복되지 않는다. 알약은 기록이 없어도 `[– | –]`로 자리를 남겨 알약 위치가 줄마다 같다.
  * 알약의 파트 칸은 최소 폭이 있어 Guitar/Bass가 섞여도 오른쪽 칸 시작 위치가 같다(ChartBadge).
  * href: 곡 상세 주소를 바꿀 때 쓴다(기본은 곡 목록에서 들어간 상세). 마이페이지 서열표 난이도 목록은 서열표 상세로 보낸다.
  * 전체 곡 목록에는 속성을 보이지 않는다 (DESIGN-UI 9장). 기록이 있으면 서열표와 같은 왼쪽 막대·배경 틴트를 준다.
  *
  * md:contents — 모바일의 묶음(div, p)을 데스크톱에서는 없는 것처럼 풀어서 자식들이 위 격자의 칸이 되게 한다.
- * 그러면 칸 순서가 DOM 순서(곡명, 알약, 랭크, 달성률)가 되므로 md:order-*로 데스크톱 순서만 따로 정한다.
+ * 그러면 칸 순서가 DOM 순서(곡명, 채보 알약, 단계·달성률 알약)가 되므로 md:order-*로 데스크톱 순서만 따로 정한다.
  */
 /** index: 목록 안 번호(0부터). 처음 8줄만 차례로 나타난다(lib/motion.ts) */
 export function ChartRow({ row, href, index }: { row: ChartRowResponse; href?: string; index?: number }) {
@@ -46,7 +45,8 @@ export function ChartRow({ row, href, index }: { row: ChartRowResponse; href?: s
       {stage ? <StageEdgeBar /> : null}
       {/* 재킷(D54): 모바일은 줄 가운데 44px 둥근 썸네일, 데스크톱은 곡명 앞 40px 둥근 칸(서열표 표와 같다) */}
       {jackets.visible ? <SongJacket url={jacketUrl} title={row.title} className="size-11 rounded-lg md:hidden" /> : null}
-      <div className="min-w-0 flex-1 md:contents">
+      {/* w-0 + flex-1: 폴더 펼침 칸(.motion-collapse, 열 크기 auto)이 긴 곡명의 글자 폭만큼 넓어져 알약이 화면 밖으로 밀리는 것을 막는다(곡명 truncate는 이 폭 안에서 동작) */}
+      <div className="w-0 min-w-0 flex-1 md:contents">
         <Link
           href={href ?? songListDetailHref(row)}
           className={`flex min-w-0 items-center gap-2 md:gap-2.5 ${jackets.visible ? "text-[13px] md:text-sm" : "text-sm"} hover:underline md:order-1 ${stage === "EXC" || stage === "FC" ? "stage-name" : "text-fg"}`}
@@ -58,15 +58,11 @@ export function ChartRow({ row, href, index }: { row: ChartRowResponse; href?: s
           <span className="md:order-2">
             <ChartBadge part={row.part} difficulty={row.difficulty} level={row.level} />
           </span>
-          {/* 모바일은 알약 옆 단계 배지와 오른쪽 달성률, 데스크톱은 둘을 `[S | 92.93]` 알약 하나로(아래) */}
-          <span className="inline-block w-9 md:hidden">{stage ? <StageBadge stage={stage} /> : null}</span>
         </p>
       </div>
-      <span className={`shrink-0 text-right font-num text-sm font-semibold md:hidden ${stage ? "stage-text" : "text-fg-faint"}`}>
-        {formatRate(row.mine?.rate)}
-      </span>
-      <span className="hidden md:order-3 md:block">
-        <StageRatePill stage={stage} rate={row.mine?.rate} />
+      {/* 줄 오른쪽 `[단계 | 달성률]` 알약. shrink-0이라 곡명이 길어도 곡명만 줄어든다(truncate) */}
+      <span className="shrink-0 md:order-3">
+        <StageRatePill stage={stage} rate={row.mine?.rate} size="compactBelowMd" />
       </span>
     </li>
   );
