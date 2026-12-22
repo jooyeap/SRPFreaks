@@ -150,8 +150,9 @@ describe("PlayResultHost (상단 바 · 결산하기 · 플레이 취소)", () =
     expect(sheet.textContent).toContain("상위 진입");
     expect(sheet.textContent).toContain("갱신된 기록 기준 · 이 기기에 저장됨");
     expect(sheet.textContent).not.toContain("%p");
-    // 이미지 저장·공유하기 버튼은 이번 단계에 없다
-    expect(within(sheet).queryByRole("button", { name: /이미지 저장|공유/ })).not.toBeInTheDocument();
+    // 이미지 저장 버튼은 공유 시트(D130) 안에만 있고, 결산 시트에는 `공유하기`만 있다
+    expect(within(sheet).getByRole("button", { name: "공유하기" })).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: /이미지 저장/ })).not.toBeInTheDocument();
 
     // 기기에 결산 한 건이 저장되고 시작 스냅샷은 지워진다. 상단 바도 사라진다
     expect(readStart(1)).toBeNull();

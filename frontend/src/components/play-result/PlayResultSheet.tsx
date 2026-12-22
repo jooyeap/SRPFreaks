@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { PlayResultShare } from "@/components/play-result/PlayResultShare";
 import { SongJacket } from "@/components/SongJacket";
 import { TierChip } from "@/components/rating/TierChip";
 import { ChartBadge } from "@/components/table/Badges";
@@ -36,6 +37,7 @@ export function PlayResultSheet({ settlement, saved = true, onClose }: { settlem
   const t = useTranslations("PlayResult");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const [sharing, setSharing] = useState(false);
   useHistoryClose(true, onClose);
 
   useEffect(() => {
@@ -88,15 +90,22 @@ export function PlayResultSheet({ settlement, saved = true, onClose }: { settlem
         </ul>
       ) : null}
 
+      {/* 공유 시트(D130)는 갱신이 있을 때만 연다. 이미지는 이 기기의 브라우저에서만 만들어진다 */}
+      {updated ? (
+        <button type="button" onClick={() => setSharing(true)} className="mt-4 h-11 w-full rounded-xl border border-fg text-sm font-bold text-fg">
+          {t("share")}
+        </button>
+      ) : null}
       <button
         ref={closeRef}
         type="button"
         onClick={onClose}
-        className="mt-4 h-11 w-full rounded-xl border border-ctl text-sm font-bold text-fg"
+        className="mt-2 h-11 w-full rounded-xl border border-ctl text-sm font-bold text-fg"
       >
         {t("close")}
       </button>
       {updated ? <p className="mt-2 text-center text-xs text-fg-dim">{saved ? t("footnote") : t("footnoteUnsaved")}</p> : null}
+      {sharing ? <PlayResultShare settlement={settlement} onClose={() => setSharing(false)} /> : null}
     </dialog>
   );
 }
