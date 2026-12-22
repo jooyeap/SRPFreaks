@@ -29,7 +29,8 @@ import java.util.Map;
 
 /**
  * 건의사항 (D35). 보내기·내 목록은 로그인한 사용자, 관리자 목록·처리는 ROOT·ADMIN(컨트롤러의 @PreAuthorize).
- * 내 건의는 userId로만 조회하므로 남의 건의는 애초에 나오지 않는다. 관리자의 처리는 audit_logs에 남기고, 감사 로그에는 제목·상태만 넣는다.
+ * 내 건의는 userId로만 조회하므로 남의 건의는 애초에 나오지 않는다. 관리자의 처리는 audit_logs에 남기고, 감사 로그에는 건의 id(target_id)와 상태만 넣고 제목은 넣지 않는다
+ * (제목은 사용자가 쓴 글이라 개인정보가 섞일 수 있고, 탈퇴해도 audit_logs에는 남기 때문이다. 제목은 건의 관리 화면에서 id로 찾는다).
  */
 @Service
 @RequiredArgsConstructor
@@ -98,7 +99,7 @@ public class SuggestionService {
         suggestion.review(request.status(), request.adminNote());
         auditLogRepository.save(AuditLog.record(userRepository.getReferenceById(actorId), "SUGGESTION_REVIEW",
                 "SUGGESTION", String.valueOf(suggestion.getId()),
-                Map.of("title", suggestion.getTitle(), "status", suggestion.getStatus().name())));
+                Map.of("status", suggestion.getStatus().name())));
         return AdminSuggestionResponse.from(suggestion);
     }
 

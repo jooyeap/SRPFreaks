@@ -54,4 +54,22 @@ class RateLimitFilterTest {
         assertThat(call(filter, "/api/v1/auth/google").getStatus()).isEqualTo(200);
         assertThat(call(filter, "/api/v1/auth/google").getStatus()).isEqualTo(200);
     }
+
+    @Test
+    void 인코딩된_글자가_섞인_경로도_같은_경로로_보고_제한한다() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(new RateLimiter(1, clock), clock, "/api/v1/auth/google");
+
+        assertThat(call(filter, "/api/v1/auth/%67oogle").getStatus()).isEqualTo(200);
+        assertThat(call(filter, "/api/v1/auth/google").getStatus()).isEqualTo(429);
+        assertThat(call(filter, "/api/v1/%61uth/%67oogle").getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void 인코딩된_글자가_섞여도_제한_대상이_아닌_경로는_제한하지_않는다() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(new RateLimiter(1, clock), clock, "/api/v1/auth/google");
+
+        for (int i = 0; i < 3; i++) {
+            assertThat(call(filter, "/api/v1/users/%6de").getStatus()).isEqualTo(200);
+        }
+    }
 }
