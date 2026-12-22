@@ -29,6 +29,6 @@ public final class PublicReadPaths {
     }
 
     public static boolean matches(HttpServletRequest request) {
-        return matches(request.getMethod(), request.getRequestURI());
+        return matches(request.getMethod(), RequestPaths.decodedPath(request));
     }
 }

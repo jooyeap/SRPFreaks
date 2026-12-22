@@ -49,4 +49,15 @@ class PublicReadPathsTest {
             assertThat(PublicReadPaths.matches("GET", uri)).as(uri).isFalse();
         }
     }
+
+    @Test
+    void 요청_객체로_판단할_때는_디코딩된_경로를_쓴다() {
+        org.springframework.mock.web.MockHttpServletRequest encoded =
+                new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/v1/%73ongs/charts");
+        org.springframework.mock.web.MockHttpServletRequest notPublic =
+                new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/v1/%73kills/me");
+
+        assertThat(PublicReadPaths.matches(encoded)).isTrue();
+        assertThat(PublicReadPaths.matches(notPublic)).isFalse();
+    }
 }

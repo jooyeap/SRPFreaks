@@ -132,11 +132,13 @@ public class RivalService {
         List<RivalResponse> result = new ArrayList<>();
         for (Rival rival : rivals) {
             User target = rival.getTarget();
-            boolean mutual = registeringMe.contains(target.getId());
             if (!isVisible(target)) {
-                result.add(new RivalResponse(target.getId(), target.getNickname(), false, mutual, null, null, null, null));
+                // 비공개(·차단)가 된 상대 줄은 mutual도 false로 내보낸다: "상대도 나를 라이벌로 등록했는가"는 상대의 라이벌 목록을
+                // 드러내는 값이라, 공개를 거둔 사람에 대해서는 숨긴다(D56 (8): 줄만 남고 숫자·기록은 없다, D63과 같은 취지).
+                result.add(new RivalResponse(target.getId(), target.getNickname(), false, false, null, null, null, null));
                 continue;
             }
+            boolean mutual = registeringMe.contains(target.getId());
             SkillResponse skill = rated.get(target.getId()).skill();
             result.add(new RivalResponse(target.getId(), target.getNickname(), true, mutual, skill.tier(), skill.totalScore(),
                     skill.totalScore().subtract(myTotal),

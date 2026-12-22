@@ -10,7 +10,7 @@ import { jacketKeys } from "@/lib/jackets";
 import { saveJackets } from "@/lib/song-jackets";
 import { songKeys } from "@/lib/songs";
 import { useHistoryClose } from "@/lib/use-history-close";
-import { useExitPresence } from "@/lib/use-exit-presence";
+import { useExitPresence, ownEvent } from "@/lib/use-exit-presence";
 
 /**
  * 곡 상세 `관리` → `재킷 바꾸기`(ROOT 전용, 2026-11-02). 공식 목록에 없는 곡의 재킷을 직접 넣거나 바꾸고 지운다.
@@ -104,7 +104,7 @@ export function JacketUploadDialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={close}
+      onClose={ownEvent(close)}
       {...exit.dialogProps}
       className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90vh] w-full max-w-none overflow-y-auto rounded-t-[20px] border border-line bg-card px-5 pb-5 pt-2.5 text-fg backdrop:bg-black/60 md:inset-0 md:m-auto md:max-w-md md:rounded-xl"
     >

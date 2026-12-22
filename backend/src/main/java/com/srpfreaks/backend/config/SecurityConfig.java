@@ -7,6 +7,7 @@ import com.srpfreaks.backend.security.JwtAuthenticationFilter;
 import com.srpfreaks.backend.security.JwtTokenProvider;
 import com.srpfreaks.backend.security.PublicReadPaths;
 import com.srpfreaks.backend.security.PublicReadRateLimitFilter;
+import com.srpfreaks.backend.security.RequestPaths;
 import com.srpfreaks.backend.security.RateLimitFilter;
 import com.srpfreaks.backend.security.RateLimiter;
 import org.springframework.context.annotation.Bean;
@@ -99,7 +100,7 @@ public class SecurityConfig {
                 // 헬스체크(서버 생존 여부만 응답한다). 운영에서는 nginx가 바깥 요청을 막고 내부(Docker)만 부른다
                 .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                 // 가져오기 기능을 닫아 둘 때(app.import-api.enabled=false)에는 사이트 화면용 미리보기·저장(/record-imports)을 ROOT만 할 수 있다(문제가 생겼을 때 되돌리는 스위치).
-                .requestMatchers(request -> !appProperties.getImportApi().isEnabled() && isImportRootGatedPath(request.getRequestURI()))
+                .requestMatchers(request -> !appProperties.getImportApi().isEnabled() && isImportRootGatedRequest(request))
                         .hasRole("ROOT")
                 // 관리 API는 주소 단계에서도 ADMIN 이상으로 막는다(방어를 한 겹 더). 컨트롤러의 @PreAuthorize를 깜빡해도 일반 사용자에게 열리지 않는다.
                 // 더 높은 권한(ROOT 전용)이 필요한 곳은 각 메서드의 @PreAuthorize가 계속 맡는다.
@@ -124,6 +125,11 @@ public class SecurityConfig {
      * 사이트 화면용 미리보기·저장(`/record-imports`, D40) 경로.
      * 기능을 닫아 둘 때(app.import-api.enabled=false)에는 ROOT만 부를 수 있다.
      */
+    static boolean isImportRootGatedRequest(jakarta.servlet.http.HttpServletRequest request) {
+        // 컨트롤러가 처리하는 것과 같은 디코딩된 경로로 판단한다(원본 URI로 비교하면 인코딩된 글자가 섞인 요청이 스위치를 건너뛴다)
+        return isImportRootGatedPath(RequestPaths.decodedPath(request));
+    }
+
     static boolean isImportRootGatedPath(String uri) {
         return uri.startsWith(RECORD_IMPORT_PREFIX);
     }

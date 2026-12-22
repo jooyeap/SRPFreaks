@@ -11,7 +11,7 @@ import type { Translator } from "@/i18n/translator";
 import { ApiError } from "@/lib/api";
 import { addToSetlist, fetchSetlist, removeFromSetlist, SETLIST_LIMIT, setlistKeys } from "@/lib/setlist";
 import { useHistoryClose } from "@/lib/use-history-close";
-import { useExitPresence } from "@/lib/use-exit-presence";
+import { useExitPresence, ownEvent } from "@/lib/use-exit-presence";
 import { addToList, createList, fetchLists, listKeys, removeFromList } from "@/lib/user-lists";
 
 function errorText(error: unknown, t: Translator): string {
@@ -230,7 +230,7 @@ function ListAddSheet({
     <dialog
       ref={ref}
       aria-labelledby="list-add-sheet-title"
-      onClose={onClose}
+      onClose={ownEvent(onClose)}
       {...exit.dialogProps}
       onClick={(event) => {
         // 창 바깥(::backdrop)을 누르면 dialog 자신이 target이 된다
