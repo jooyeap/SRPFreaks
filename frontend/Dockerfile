@@ -3,7 +3,8 @@ FROM node:22-alpine AS deps
 WORKDIR /app
 # package*.json만 먼저 복사해 둔다. 소스가 바뀌어도 이 층은 캐시되어 다시 설치하지 않는다.
 COPY package.json package-lock.json ./
-RUN npm ci
+# 설치 스크립트(postinstall 등)를 실행하지 않는다(공급망 방어)
+RUN npm ci --ignore-scripts
 
 # ---------- 2단계: 빌드 ----------
 FROM node:22-alpine AS build

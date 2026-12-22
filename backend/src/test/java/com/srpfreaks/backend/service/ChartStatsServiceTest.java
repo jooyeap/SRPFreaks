@@ -2,6 +2,11 @@ package com.srpfreaks.backend.service;
 
 import com.srpfreaks.backend.common.error.ApiException;
 import com.srpfreaks.backend.common.error.ErrorCode;
+import com.srpfreaks.backend.dto.ChartStatsResponse;
+import com.srpfreaks.backend.dto.ChartStatsResponse.BandSummary;
+import com.srpfreaks.backend.dto.ChartStatsResponse.ChartBands;
+import com.srpfreaks.backend.dto.ChartStatsResponse.ChartDetail;
+import com.srpfreaks.backend.dto.ChartStatsResponse.ScatterPoint;
 import com.srpfreaks.backend.dto.ChartStatsResponse.DeviationRow;
 import com.srpfreaks.backend.dto.ChartStatsResponse.FolderDistributionPage;
 import com.srpfreaks.backend.dto.ChartStatsResponse.FolderRow;
@@ -22,10 +27,12 @@ import com.srpfreaks.backend.mapper.ChartAggregateRow;
 import com.srpfreaks.backend.mapper.ChartInfoRow;
 import com.srpfreaks.backend.mapper.ChartPlayerRow;
 import com.srpfreaks.backend.mapper.ChartStatsMapper;
+import com.srpfreaks.backend.mapper.DeviationAggregateRow;
 import com.srpfreaks.backend.mapper.FolderChartCountRow;
 import com.srpfreaks.backend.mapper.FolderRecordRow;
 import com.srpfreaks.backend.mapper.FolderUserRow;
 import com.srpfreaks.backend.repository.DifficultyTableRepository;
+import com.srpfreaks.backend.repository.PlayerTierRepository;
 import com.srpfreaks.backend.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -76,6 +83,7 @@ class ChartStatsServiceTest {
     @Mock ChartStatsMapper statsMapper;
     @Mock SkillService skillService;
     @Mock DifficultyTableRepository tableRepository;
+    @Mock PlayerTierRepository playerTierRepository;
 
     ChartStatsService service;
 
@@ -83,7 +91,7 @@ class ChartStatsServiceTest {
     void setUp() {
         // 2026-11-14 12:00 KST
         Clock clock = Clock.fixed(Instant.parse("2026-11-14T03:00:00Z"), ZoneOffset.UTC);
-        service = new ChartStatsService(userRepository, statsMapper, skillService, tableRepository, clock);
+        service = new ChartStatsService(userRepository, statsMapper, skillService, tableRepository, playerTierRepository, clock);
         user(ADMIN, Role.ADMIN, true);
         lenient().when(skillService.ratingConfig()).thenReturn(config());
         DifficultyTable table = DifficultyTable.create("SRN+ 서열표", null, NoteOption.SUPER_RANDOM_PLUS);
@@ -126,8 +134,27 @@ class ChartStatsServiceTest {
                 players, records, d(sum), recent);
     }
 
+    /**
+     * 기존 집계(인기·미정·폴더 곡선용)와 편차 전용 집계(D121)를 같은 데이터로 둘 다 준비한다. 편차 쪽은 기준 난이도가 있는 채보만(레이팅 후보),
+     * 모두 Guitar·단일이고 유저 값이 전부 같다고 본다(제곱합 = 합² / 인원, 곡 SE 0). 파트·속성·SE를 따로 정해야 하는 테스트는 deviationRows()로 덮어쓴다.
+     * 어느 쪽은 안 쓰는 테스트가 있어서 lenient다(어느 쿼리를 부르는지는 아래 verify 테스트가 따로 확인한다).
+     */
     private void aggregates(ChartAggregateRow... rows) {
-        when(statsMapper.findChartAggregates(eq(SRN_PLUS), eq(TABLE_ID), any(LocalDateTime.class))).thenReturn(List.of(rows));
+        lenient().when(statsMapper.findChartAggregates(eq(SRN_PLUS), eq(TABLE_ID), any(LocalDateTime.class))).thenReturn(List.of(rows));
+        deviationRows(java.util.Arrays.stream(rows).filter(r -> r.tier() != null)
+                .map(r -> new DeviationAggregateRow(r.songDifficultyId(), r.songId(), r.title(), r.part(), r.difficulty(), r.level(), r.tier(),
+                        "단일", r.players(), r.records(), r.sumRate(),
+                        r.sumRate().multiply(r.sumRate()).divide(BigDecimal.valueOf(r.players()), 6, java.math.RoundingMode.HALF_UP)))
+                .toArray(DeviationAggregateRow[]::new));
+    }
+
+    private void deviationRows(DeviationAggregateRow... rows) {
+        lenient().when(statsMapper.findDeviationAggregates(eq(SRN_PLUS), eq(TABLE_ID), eq("레이팅 제외"), any(LocalDateTime.class))).thenReturn(List.of(rows));
+    }
+
+    /** 편차 전용 집계 한 줄(파트·속성·합·제곱합을 직접 정한다). */
+    private static DeviationAggregateRow dagg(long id, String tier, String part, String pattern, int players, String sum, String sumSq) {
+        return new DeviationAggregateRow(id, 100 + id, "곡" + id, part, "MASTER", d("9.50"), d(tier), pattern, players, players, d(sum), d(sumSq));
     }
 
     /** 폴더 6.0: 채보 1~4는 플레이어 3명씩(평균 95·80·90·70), 5는 2명(표본 부족), 6은 미정. */
@@ -147,7 +174,7 @@ class ChartStatsServiceTest {
     void USER는_모든_조회에서_403이고_데이터를_읽지_않는다() {
         user(2L, Role.USER, true);
 
-        assertThatThrownBy(() -> service.deviation(2L, null, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.deviation(2L, null, null, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
         assertThatThrownBy(() -> service.popularity(2L, null, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
         assertThatThrownBy(() -> service.folders(2L, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
         assertThatThrownBy(() -> service.undecided(2L, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
@@ -160,9 +187,9 @@ class ChartStatsServiceTest {
     void 차단된_관리자와_없는_유저도_거절한다() {
         user(3L, Role.ADMIN, false);   // 역할이 ADMIN이어도 차단됐으면 토큰이 남아 있어도 읽을 수 없다
 
-        assertThatThrownBy(() -> service.deviation(3L, null, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
-        assertThatThrownBy(() -> service.deviation(99L, null, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
-        assertThatThrownBy(() -> service.deviation(null, null, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.deviation(3L, null, null, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.deviation(99L, null, null, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.deviation(null, null, null, 0, 20)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
         verifyNoInteractions(statsMapper);
     }
 
@@ -171,20 +198,24 @@ class ChartStatsServiceTest {
         user(4L, Role.ROOT, true);
         aggregates();
 
-        assertThat(service.deviation(4L, null, 0, 20).content()).isEmpty();
+        assertThat(service.deviation(4L, null, null, 0, 20).content()).isEmpty();
     }
 
     // ---- 정렬 화이트리스트
 
     @Test
     void 허용_밖의_정렬_값은_400이다() {
-        assertThatThrownBy(() -> service.deviation(ADMIN, "deviation; DROP TABLE users", 0, 20))
+        assertThatThrownBy(() -> service.deviation(ADMIN, "deviation; DROP TABLE users", null, 0, 20))
                 .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_ERROR);
-        assertThatThrownBy(() -> service.deviation(ADMIN, "records", 0, 20))
+        assertThatThrownBy(() -> service.deviation(ADMIN, "records", null, 0, 20))
                 .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_ERROR);
         assertThatThrownBy(() -> service.popularity(ADMIN, "30d", 0, 20))
                 .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_ERROR);
         assertThatThrownBy(() -> service.players(ADMIN, 1L, "nickname", 0, 20))
+                .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_ERROR);
+        assertThatThrownBy(() -> service.deviation(ADMIN, null, "PART", 0, 20))
+                .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_ERROR);
+        assertThatThrownBy(() -> service.deviation(ADMIN, "avg", "all; DROP TABLE users", 0, 20))
                 .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_ERROR);
         verifyNoInteractions(statsMapper);   // 잘못된 값이면 DB를 읽기 전에 거절한다
     }
@@ -195,7 +226,7 @@ class ChartStatsServiceTest {
     void 편차는_자기_곡을_뺀_폴더_평균과의_차이이고_편차_큰_순으로_나온다() {
         sampleFolder();
 
-        Page<DeviationRow> page = service.deviation(ADMIN, "deviation", 0, 20);
+        Page<DeviationRow> page = service.deviation(ADMIN, "deviation", null, 0, 20);
 
         // 직접 계산(폴더 6.0, 표본 충분 곡: 1=95, 2=80, 3=90, 4=70)
         //  채보 4: 다른 곡 평균 (95+80+90)/3 = 88.333333 -> 편차 70 - 88.333333 = -18.33
@@ -222,7 +253,7 @@ class ChartStatsServiceTest {
     void 평균_정렬은_평균_높은_순이고_표본_부족은_맨_아래다() {
         sampleFolder();
 
-        Page<DeviationRow> page = service.deviation(ADMIN, "avg", 0, 20);
+        Page<DeviationRow> page = service.deviation(ADMIN, "avg", null, 0, 20);
 
         assertThat(page.content()).extracting(r -> r.chart().songDifficultyId()).containsExactly(1L, 3L, 2L, 4L, 5L);
     }
@@ -231,7 +262,7 @@ class ChartStatsServiceTest {
     void 플레이어_정렬은_플레이어_많은_순_같으면_기록_많은_순이다() {
         sampleFolder();
 
-        Page<DeviationRow> page = service.deviation(ADMIN, "players", 0, 20);
+        Page<DeviationRow> page = service.deviation(ADMIN, "players", null, 0, 20);
 
         // 3명인 1~4는 기록 건수(9 > 7 > 6 > 5) 순, 2명인 5가 마지막
         assertThat(page.content()).extracting(r -> r.chart().songDifficultyId()).containsExactly(2L, 3L, 4L, 1L, 5L);
@@ -241,14 +272,14 @@ class ChartStatsServiceTest {
     void 정렬을_주지_않으면_편차_큰_순이다() {
         sampleFolder();
 
-        assertThat(service.deviation(ADMIN, null, 0, 20).content().get(0).chart().songDifficultyId()).isEqualTo(4L);
+        assertThat(service.deviation(ADMIN, null, null, 0, 20).content().get(0).chart().songDifficultyId()).isEqualTo(4L);
     }
 
     @Test
     void 폴더에_비교할_곡이_2개뿐이면_폴더_평균과_편차가_null이다() {
         aggregates(agg(1, "7.0", 3, 5, "285", 0), agg(2, "7.0", 3, 5, "240", 0), agg(3, "7.0", 3, 5, "270", 0));
 
-        Page<DeviationRow> page = service.deviation(ADMIN, "deviation", 0, 20);
+        Page<DeviationRow> page = service.deviation(ADMIN, "deviation", null, 0, 20);
 
         assertThat(page.content()).hasSize(3);
         assertThat(page.content()).allSatisfy(r -> {
@@ -262,7 +293,7 @@ class ChartStatsServiceTest {
     void 페이지네이션은_정렬된_전체에서_자르고_전체_개수를_알려_준다() {
         sampleFolder();
 
-        Page<DeviationRow> second = service.deviation(ADMIN, "avg", 1, 2);
+        Page<DeviationRow> second = service.deviation(ADMIN, "avg", null, 1, 2);
 
         assertThat(second.page()).isEqualTo(1);
         assertThat(second.size()).isEqualTo(2);
@@ -270,21 +301,147 @@ class ChartStatsServiceTest {
         assertThat(second.totalPages()).isEqualTo(3);
         assertThat(second.content()).extracting(r -> r.chart().songDifficultyId()).containsExactly(2L, 4L);
         // 범위 밖 쪽은 빈 목록, 크기는 1~100으로 맞춘다
-        assertThat(service.deviation(ADMIN, "avg", 9, 2).content()).isEmpty();
-        assertThat(service.deviation(ADMIN, "avg", 0, 1000).size()).isEqualTo(ChartStatsService.MAX_PAGE_SIZE);
-        assertThat(service.deviation(ADMIN, "avg", -3, 0).page()).isZero();
+        assertThat(service.deviation(ADMIN, "avg", null, 9, 2).content()).isEmpty();
+        assertThat(service.deviation(ADMIN, "avg", null, 0, 1000).size()).isEqualTo(ChartStatsService.MAX_PAGE_SIZE);
+        assertThat(service.deviation(ADMIN, "avg", null, -3, 0).page()).isZero();
     }
 
     @Test
     void 응답에_집계_기준이_들어_있다() {
         sampleFolder();
 
-        var meta = service.deviation(ADMIN, null, 0, 20).meta();
+        var meta = service.deviation(ADMIN, null, null, 0, 20).meta();
 
         assertThat(meta.publicUsers()).isEqualTo(12);
         assertThat(meta.minPlayers()).isEqualTo(3);
         assertThat(meta.minFolderCharts()).isEqualTo(3);
         assertThat(meta.recentDays()).isEqualTo(7);
+    }
+
+    // ---- 편차 D121: 기준(basis)·SE·모집단
+
+    @Test
+    void basis에_따라_폴더_평균과_비교_채보_수가_달라진다() {
+        // 폴더 6.0: 채보 1~6의 평균은 모두 3명 기준 값(합/3). 채보 99가 보고 있는 채보(Guitar·단일, 90)
+        deviationRows(
+                dagg(99, "6.0", "GUITAR", "단일", 3, "270", "24300"),   // 평균 90
+                dagg(1, "6.0", "GUITAR", "단일", 3, "270", "24300"),    // 90
+                dagg(2, "6.0", "GUITAR", "단일", 3, "240", "19200"),    // 80
+                dagg(3, "6.0", "GUITAR", "이중", 3, "210", "14700"),    // 70
+                dagg(4, "6.0", "BASS", "단일", 3, "180", "10800"),      // 60
+                dagg(5, "6.0", "BASS", "이중", 3, "150", "7500"),       // 50
+                dagg(6, "6.0", "BASS", "이중", 3, "120", "4800"));      // 40
+
+        DeviationRow all = row(service.deviation(ADMIN, "players", "all", 0, 20), 99);
+        DeviationRow pattern = row(service.deviation(ADMIN, "players", "pattern", 0, 20), 99);
+        DeviationRow part = row(service.deviation(ADMIN, "players", "part", 0, 20), 99);
+        DeviationRow dflt = row(service.deviation(ADMIN, "players", null, 0, 20), 99);
+
+        // 직접 계산: all (90+80+70+60+50+40)/6 = 65 -> 편차 +25, pattern(단일: 1, 2, 4) (90+80+60)/3 = 76.67 -> +13.33, part(Guitar: 1, 2, 3) 80 -> +10
+        assertThat(all.basis()).isEqualTo("all");
+        assertThat(all.compareCharts()).isEqualTo(6);
+        assertThat(all.folderAvgRate()).isEqualByComparingTo("65.00");
+        assertThat(all.deviation()).isEqualByComparingTo("25.00");
+        assertThat(pattern.basis()).isEqualTo("pattern");
+        assertThat(pattern.compareCharts()).isEqualTo(3);
+        assertThat(pattern.folderAvgRate()).isEqualByComparingTo("76.67");
+        assertThat(pattern.deviation()).isEqualByComparingTo("13.33");
+        assertThat(part.basis()).isEqualTo("part");
+        assertThat(part.compareCharts()).isEqualTo(3);
+        assertThat(part.folderAvgRate()).isEqualByComparingTo("80.00");
+        assertThat(part.deviation()).isEqualByComparingTo("10.00");
+        assertThat(dflt.basis()).isEqualTo("all");                       // 비우면 all
+        assertThat(dflt.folderAvgRate()).isEqualByComparingTo("65.00");
+    }
+
+    @Test
+    void 비교_채보가_2개뿐이면_폴더_평균_편차_폴더_SE가_null이고_비교_채보_수는_2다() {
+        deviationRows(
+                dagg(99, "6.0", "GUITAR", "단일", 3, "270", "24300"),
+                dagg(1, "6.0", "GUITAR", "단일", 3, "270", "24300"),
+                dagg(2, "6.0", "GUITAR", "단일", 3, "240", "19200"),
+                dagg(3, "6.0", "BASS", "단일", 3, "210", "14700"));
+
+        DeviationRow part = row(service.deviation(ADMIN, "players", "part", 0, 20), 99);   // Guitar 비교 채보 1, 2만 -> 2개
+        DeviationRow all = row(service.deviation(ADMIN, "players", "all", 0, 20), 99);     // 1, 2, 3 -> 3개
+
+        assertThat(part.compareCharts()).isEqualTo(2);
+        assertThat(part.folderSampleCharts()).isZero();
+        assertThat(part.folderAvgRate()).isNull();
+        assertThat(part.deviation()).isNull();
+        assertThat(part.folderSe()).isNull();
+        assertThat(part.deviationSe()).isNull();
+        assertThat(part.songSe()).isNotNull();                  // 곡 SE는 폴더와 상관없이 3명이면 나온다
+        assertThat(all.compareCharts()).isEqualTo(3);
+        assertThat(all.folderAvgRate()).isEqualByComparingTo("80.00");   // (90+80+70)/3
+        assertThat(all.deviationSe()).isNotNull();
+    }
+
+    @Test
+    void 플레이어_2명_3명_경계에서_곡_평균과_곡_SE가_null_값으로_갈린다() {
+        deviationRows(
+                dagg(1, "6.0", "GUITAR", "단일", 2, "184", "16936"),    // 2명: 90, 94
+                dagg(2, "6.0", "GUITAR", "단일", 3, "282", "26540"),    // 3명: 90, 94, 98
+                dagg(3, "6.0", "GUITAR", "단일", 3, "240", "19200"),
+                dagg(4, "6.0", "GUITAR", "단일", 3, "210", "14700"),
+                dagg(5, "6.0", "GUITAR", "단일", 3, "180", "10800"));
+
+        Page<DeviationRow> page = service.deviation(ADMIN, "players", "all", 0, 20);
+
+        DeviationRow two = row(page, 1);
+        DeviationRow three = row(page, 2);
+        assertThat(two.avgRate()).isNull();
+        assertThat(two.songSe()).isNull();
+        assertThat(two.deviation()).isNull();
+        assertThat(two.deviationSe()).isNull();
+        // 직접 계산: 값 [90, 94, 98] 평균 94, 표본 SD 4, 곡 SE = 4/√3 = 2.31
+        assertThat(three.avgRate()).isEqualByComparingTo("94.00");
+        assertThat(three.songSe()).isEqualByComparingTo("2.31");
+    }
+
+    @Test
+    void 곡_SE_폴더_SE_편차_오차폭이_응답에_나온다() {
+        // 보고 있는 채보 99: 값 [90, 94, 98] -> 평균 94, 곡 SE 2.309401
+        // 비교 채보 1, 2, 3의 평균값이 [90, 94, 98]이 되게 한다 -> 폴더 평균 94, 폴더 SE 2.309401, 편차 0, 오차폭 √(2 × 5.333333) = 3.265986 -> 3.27
+        deviationRows(
+                dagg(99, "6.0", "GUITAR", "단일", 3, "282", "26540"),
+                dagg(1, "6.0", "GUITAR", "단일", 3, "270", "24300"),    // 평균 90
+                dagg(2, "6.0", "GUITAR", "단일", 3, "282", "26540"),    // 평균 94
+                dagg(3, "6.0", "GUITAR", "단일", 3, "294", "28820"));   // 평균 98
+
+        DeviationRow r = row(service.deviation(ADMIN, "players", "all", 0, 20), 99);
+
+        assertThat(r.songSe()).isEqualByComparingTo("2.31");
+        assertThat(r.folderSe()).isEqualByComparingTo("2.31");
+        assertThat(r.deviation()).isEqualByComparingTo("0.00");
+        assertThat(r.deviationSe()).isEqualByComparingTo("3.27");
+    }
+
+    @Test
+    void 편차는_레이팅_후보_집계만_읽고_인기_미정은_기존_집계만_읽는다() {
+        sampleFolder();
+
+        service.deviation(ADMIN, null, null, 0, 20);
+        verify(statsMapper).findDeviationAggregates(eq(SRN_PLUS), eq(TABLE_ID), eq("레이팅 제외"), any(LocalDateTime.class));
+        verify(statsMapper, never()).findChartAggregates(anyString(), anyLong(), any());
+
+        service.popularity(ADMIN, "all", 0, 20);
+        service.undecided(ADMIN, 0, 20);
+        // 인기·미정은 이전 그대로 기존 집계(조건 없음) 한 번씩만 읽고, 편차 집계는 더 읽지 않는다
+        verify(statsMapper, times(2)).findChartAggregates(eq(SRN_PLUS), eq(TABLE_ID), any(LocalDateTime.class));
+        verify(statsMapper, times(1)).findDeviationAggregates(anyString(), anyLong(), anyString(), any());
+    }
+
+    @Test
+    void 서열표가_없으면_편차_목록이_비고_편차_집계를_읽지_않는다() {
+        when(tableRepository.findFirstByNoteOptionAndStatusOrderByIdAsc(NoteOption.SUPER_RANDOM_PLUS, TableStatus.ACTIVE)).thenReturn(Optional.empty());
+
+        assertThat(service.deviation(ADMIN, null, null, 0, 20).content()).isEmpty();
+        verify(statsMapper, never()).findDeviationAggregates(any(), any(), any(), any());
+    }
+
+    private static DeviationRow row(Page<DeviationRow> page, long chartId) {
+        return page.content().stream().filter(r -> r.chart().songDifficultyId() == chartId).findFirst().orElseThrow();
     }
 
     // ---- 인기 / 미정 / 폴더
@@ -315,11 +472,11 @@ class ChartStatsServiceTest {
         // 2026-11-14 12:00 KST -> 11-08 00:00 KST = 11-07 15:00 UTC
         assertThat(service.sinceUtc()).isEqualTo(LocalDateTime.of(2026, 11, 7, 15, 0));
         // 서울 날짜가 바뀌는 경계: 2026-11-13 23:50 KST(= 14:50 UTC)는 아직 13일이라 11-07 00:00 KST = 11-06 15:00 UTC
-        ChartStatsService before = new ChartStatsService(userRepository, statsMapper, skillService, tableRepository,
+        ChartStatsService before = new ChartStatsService(userRepository, statsMapper, skillService, tableRepository, playerTierRepository,
                 Clock.fixed(Instant.parse("2026-11-13T14:50:00Z"), ZoneOffset.UTC));
         assertThat(before.sinceUtc()).isEqualTo(LocalDateTime.of(2026, 11, 6, 15, 0));
         // 00:10 KST(= 15:10 UTC)는 벌써 14일
-        ChartStatsService after = new ChartStatsService(userRepository, statsMapper, skillService, tableRepository,
+        ChartStatsService after = new ChartStatsService(userRepository, statsMapper, skillService, tableRepository, playerTierRepository,
                 Clock.fixed(Instant.parse("2026-11-13T15:10:00Z"), ZoneOffset.UTC));
         assertThat(after.sinceUtc()).isEqualTo(LocalDateTime.of(2026, 11, 7, 15, 0));
     }
@@ -427,6 +584,20 @@ class ChartStatsServiceTest {
         assertThat(s.avgRate()).isNull();
         assertThat(s.folderAvgRate()).isNull();
         assertThat(s.chart().tier()).isNull();
+    }
+
+    @Test
+    void 요약은_레이팅_후보가_아닌_채보의_편차를_내지_않는다() {
+        sampleFolder();
+        chartInfo(8, "6.0");   // 폴더 6.0에 있지만 편차 집계(레이팅 후보)에는 없는 채보: 속성이 레이팅 제외 등
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(8L), any())).thenReturn(List.of(
+                player(10, "100.00", 1), player(11, "90.00", 1), player(12, "95.00", 1)));
+
+        Summary s = service.summary(ADMIN, 8L);
+
+        assertThat(s.avgRate()).isEqualByComparingTo("95.00");
+        assertThat(s.folderAvgRate()).isEqualByComparingTo("83.75");   // 폴더 평균은 후보 채보 1~4로 낸다: (95 + 80 + 90 + 70) / 4 (채보 5는 2명이라 빠진다)
+        assertThat(s.deviation()).isNull();                           // 자기가 후보가 아니라 서로 다른 모집단을 빼지 않는다
     }
 
     @Test
@@ -772,5 +943,437 @@ class ChartStatsServiceTest {
                     .isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
         }
         verifyNoInteractions(statsMapper);
+    }
+
+    // ---- 곡 상세 (D123)
+
+    /** 폴더 6.0의 채보 1~4(플레이어 3명씩, 평균 95·80·90·70)가 레이팅 후보. 채보 1은 Guitar·단일이고 채보 2는 Bass·이중, 3·4는 Guitar·단일. */
+    private void detailFolder() {
+        deviationRows(
+                dagg(1, "6.0", "GUITAR", "단일", 3, "285", "27125"),   // 합·제곱합은 폴더 평균(평균 = 합 ÷ 3)에만 쓰인다. 보고 있는 채보(1)의 곡 SE는 유저 줄에서 따로 낸다
+                dagg(2, "6.0", "BASS", "이중", 3, "240", "19200"),
+                dagg(3, "6.0", "GUITAR", "단일", 3, "270", "24300"),
+                dagg(4, "6.0", "GUITAR", "단일", 3, "210", "14700"),
+                dagg(9, "6.0", "BASS", "단일", 3, "300", "30000"));    // 평균 100
+    }
+
+    @Test
+    void 곡_상세는_요약_숫자에_사분위와_구간_개수와_SE를_더해_내려_준다() {
+        detailFolder();
+        chartInfo(1, "6.0");
+        // 유저별 최고 [100, 96, 94, 92, 88, 85]: n=6
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(List.of(
+                player(10, "100.00", 2), player(11, "96.00", 1), player(12, "94.00", 1), player(13, "92.00", 1),
+                player(14, "88.00", 1), player(15, "85.00", 1)));
+
+        ChartDetail d = service.detail(ADMIN, 1L, null);
+
+        // 평균 555/6 = 92.5, 중앙값 (92 + 94)/2 = 93, 사분위: 정렬 [85, 88, 92, 94, 96, 100] 아래 [85, 88, 92] -> 88, 위 [94, 96, 100] -> 96
+        assertThat(d.players()).isEqualTo(6);
+        assertThat(d.records()).isEqualTo(7);
+        assertThat(d.avgRate()).isEqualByComparingTo("92.50");
+        assertThat(d.medianRate()).isEqualByComparingTo("93.00");
+        assertThat(d.q1Rate()).isEqualByComparingTo("88.00");
+        assertThat(d.q3Rate()).isEqualByComparingTo("96.00");
+        // 구간: 80 미만 0, S(80~87.49) [85] 1, S+(87.5~94.99) [88, 92, 94] 3, SS [96] 1, MAX [100] 1
+        assertThat(d.bins()).isEqualTo(new ChartStatsResponse.Bins(0, 1, 3, 1, 1));
+        // 표본 SD: 편차 제곱합 = 7.5² + 3.5² + 1.5² + 0.5² + 4.5² + 7.5² = 56.25 + 12.25 + 2.25 + 0.25 + 20.25 + 56.25 = 147.5, /5 = 29.5, √29.5 ≈ 5.4314, SE ≈ 5.4314/√6 ≈ 2.2174
+        assertThat(d.songSe()).isEqualByComparingTo("2.22");
+        assertThat(d.basis()).isEqualTo("all");
+        assertThat(d.lowSample()).isFalse();
+        assertThat(d.levelPeers()).isNull();
+        assertThat(d.pattern()).isEqualTo("단일");
+        // 폴더 평균 (자기 제외 2·3·4·9 = 80, 90, 70, 100) = 85, 편차 +7.5
+        assertThat(d.folderAvgRate()).isEqualByComparingTo("85.00");
+        assertThat(d.deviation()).isEqualByComparingTo("7.50");
+        assertThat(d.compareCharts()).isEqualTo(4);
+        assertThat(d.folderSe()).isNotNull();
+        assertThat(d.deviationSe()).isNotNull();
+    }
+
+    @Test
+    void 곡_상세_사분위는_플레이어_4명이면_null이고_구간_개수는_나온다() {
+        detailFolder();
+        chartInfo(1, "6.0");
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(List.of(
+                player(10, "100.00", 1), player(11, "96.00", 1), player(12, "94.00", 1), player(13, "70.00", 1)));
+
+        ChartDetail d = service.detail(ADMIN, 1L, null);
+
+        assertThat(d.players()).isEqualTo(4);
+        assertThat(d.q1Rate()).isNull();
+        assertThat(d.q3Rate()).isNull();
+        assertThat(d.bins()).isEqualTo(new ChartStatsResponse.Bins(1, 0, 1, 1, 1));
+        assertThat(d.lowSample()).isTrue();   // 5명 미만
+    }
+
+    @Test
+    void 곡_상세_플레이어_3명은_숫자와_구간_개수가_나오고_2명은_모두_null이다() {
+        detailFolder();
+        chartInfo(1, "6.0");
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(List.of(
+                player(10, "70.00", 1), player(11, "75.00", 1), player(12, "82.00", 1)));
+
+        ChartDetail three = service.detail(ADMIN, 1L, null);
+
+        assertThat(three.avgRate()).isNotNull();
+        assertThat(three.medianRate()).isEqualByComparingTo("75.00");
+        assertThat(three.songSe()).isNotNull();
+        assertThat(three.bins()).isEqualTo(new ChartStatsResponse.Bins(2, 1, 0, 0, 0));   // 시안 ⑥ 모양: ~80: 2 · S: 1
+        assertThat(three.q1Rate()).isNull();
+
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(List.of(player(10, "70.00", 1), player(11, "75.00", 1)));
+
+        ChartDetail two = service.detail(ADMIN, 1L, null);
+
+        assertThat(two.players()).isEqualTo(2);
+        assertThat(two.avgRate()).isNull();
+        assertThat(two.medianRate()).isNull();
+        assertThat(two.songSe()).isNull();
+        assertThat(two.bins()).isNull();
+        assertThat(two.deviation()).isNull();
+    }
+
+    @Test
+    void 곡_상세는_basis에_따라_폴더_평균과_비교_채보_수가_달라진다() {
+        detailFolder();
+        chartInfo(1, "6.0");
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(List.of(
+                player(10, "90.00", 1), player(11, "90.00", 1), player(12, "90.00", 1)));
+
+        // 전체: 2·3·4·9 = (80 + 90 + 70 + 100) / 4 = 85
+        ChartDetail all = service.detail(ADMIN, 1L, "all");
+        assertThat(all.folderAvgRate()).isEqualByComparingTo("85.00");
+        assertThat(all.compareCharts()).isEqualTo(4);
+        // 같은 속성(단일): 3·4·9 = (90 + 70 + 100) / 3 = 86.67
+        ChartDetail pattern = service.detail(ADMIN, 1L, "pattern");
+        assertThat(pattern.basis()).isEqualTo("pattern");
+        assertThat(pattern.folderAvgRate()).isEqualByComparingTo("86.67");
+        assertThat(pattern.compareCharts()).isEqualTo(3);
+        // 같은 파트(Guitar): 3·4 두 개뿐이라 3개 미만 -> 평균 null, 비교 채보 수는 실제 수 2
+        ChartDetail part = service.detail(ADMIN, 1L, "part");
+        assertThat(part.basis()).isEqualTo("part");
+        assertThat(part.folderAvgRate()).isNull();
+        assertThat(part.deviation()).isNull();
+        assertThat(part.compareCharts()).isEqualTo(2);
+        assertThat(part.folderSe()).isNull();
+    }
+
+    @Test
+    void 곡_상세의_밖의_basis는_400이고_아무것도_읽지_않는다() {
+        for (String bad : new String[] {"ALL", "x", "part; DROP"}) {
+            assertThatThrownBy(() -> service.detail(ADMIN, 1L, bad)).isInstanceOf(ApiException.class)
+                    .extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_ERROR);
+        }
+        verify(statsMapper, never()).findChartInfo(anyLong(), any());
+        verify(statsMapper, never()).findPlayerRows(any(), anyLong(), any());
+    }
+
+    @Test
+    void 곡_상세는_USER와_차단된_계정에는_403이고_없는_채보는_404다() {
+        user(2L, Role.USER, true);
+        user(3L, Role.ADMIN, false);
+        for (long actor : new long[] {2L, 3L, 99L}) {
+            assertThatThrownBy(() -> service.detail(actor, 1L, null)).isInstanceOf(ApiException.class)
+                    .extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+        }
+        verifyNoInteractions(statsMapper);
+
+        aggregates();
+        when(statsMapper.findChartInfo(77L, TABLE_ID)).thenReturn(null);
+        assertThatThrownBy(() -> service.detail(ADMIN, 77L, null)).isInstanceOf(ApiException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    void 미정_곡_상세는_편차_대신_같은_레벨_확정_채보_요약을_낸다() {
+        aggregates();
+        chartInfo(7, null);   // 레벨 9.50, 기준 난이도 없음
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(7L), any())).thenReturn(List.of(
+                player(10, "90.00", 1), player(11, "80.00", 1), player(12, "70.00", 1)));
+        when(statsMapper.findLevelPeerTiers(TABLE_ID, d("9.50"), 7L)).thenReturn(List.of(d("6.9"), d("6.2"), d("6.5")));
+
+        ChartDetail d = service.detail(ADMIN, 7L, null);
+
+        assertThat(d.chart().tier()).isNull();
+        assertThat(d.folderAvgRate()).isNull();
+        assertThat(d.deviation()).isNull();
+        assertThat(d.deviationSe()).isNull();
+        assertThat(d.levelPeers().count()).isEqualTo(3);
+        assertThat(d.levelPeers().min()).isEqualByComparingTo("6.2");
+        assertThat(d.levelPeers().median()).isEqualByComparingTo("6.5");
+        assertThat(d.levelPeers().max()).isEqualByComparingTo("6.9");
+        assertThat(d.avgRate()).isEqualByComparingTo("80.00");
+    }
+
+    @Test
+    void 미정_곡의_같은_레벨_확정_채보가_2개면_levelPeers가_null이고_기준_난이도_있는_곡은_읽지_않는다() {
+        aggregates();
+        chartInfo(7, null);
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(7L), any())).thenReturn(List.of());
+        when(statsMapper.findLevelPeerTiers(TABLE_ID, d("9.50"), 7L)).thenReturn(List.of(d("6.2"), d("6.9")));
+
+        assertThat(service.detail(ADMIN, 7L, null).levelPeers()).isNull();
+
+        chartInfo(1, "6.0");
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(List.of());
+        service.detail(ADMIN, 1L, null);
+        verify(statsMapper, never()).findLevelPeerTiers(any(), any(), eq(1L));   // 기준 난이도가 있는 곡은 같은 레벨 요약을 내지 않는다
+    }
+
+    @Test
+    void 곡_상세는_응답에_유저_값_필드가_없다() {
+        // 개별 유저 값(닉네임·유저 id·유저별 달성률)이 응답에 새지 않게: 필드 이름을 검사한다
+        for (java.lang.reflect.RecordComponent c : ChartDetail.class.getRecordComponents()) {
+            assertThat(c.getName()).doesNotContainIgnoringCase("user").doesNotContainIgnoringCase("nickname").doesNotContainIgnoringCase("email");
+        }
+        for (java.lang.reflect.RecordComponent c : ChartStatsResponse.Bins.class.getRecordComponents()) {
+            assertThat(c.getType()).isEqualTo(int.class);   // 개수뿐
+        }
+    }
+
+    // ---- bin 필터 (D123)
+
+    @Test
+    void bin을_주면_그_달성률_구간의_플레이어만_나온다() {
+        chartInfo(1, "6.0");
+        aggregates();
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(List.of(
+                player(10, "79.99", 1), player(11, "80.00", 1), player(12, "87.49", 1), player(13, "87.50", 1),
+                player(14, "94.99", 1), player(15, "95.00", 1), player(16, "99.99", 1), player(17, "100.00", 1)));
+        ratedBatchByUserId();
+
+        assertThat(service.players(ADMIN, 1L, null, "lt80", 0, 20).content()).extracting(PlayerRow::userId).containsExactly(10L);
+        assertThat(service.players(ADMIN, 1L, null, "s", 0, 20).content()).extracting(PlayerRow::userId).containsExactly(12L, 11L);
+        assertThat(service.players(ADMIN, 1L, null, "sp", 0, 20).content()).extracting(PlayerRow::userId).containsExactly(14L, 13L);
+        assertThat(service.players(ADMIN, 1L, null, "ss", 0, 20).content()).extracting(PlayerRow::userId).containsExactly(16L, 15L);
+        Page<PlayerRow> max = service.players(ADMIN, 1L, null, "max", 0, 20);
+        assertThat(max.content()).extracting(PlayerRow::userId).containsExactly(17L);
+        assertThat(max.totalElements()).isEqualTo(1);
+        // 비우면 전체
+        assertThat(service.players(ADMIN, 1L, null, null, 0, 20).totalElements()).isEqualTo(8);
+        assertThat(service.players(ADMIN, 1L, null, "", 0, 20).totalElements()).isEqualTo(8);
+    }
+
+    @Test
+    void 밖의_bin은_400이고_DB를_읽지_않는다() {
+        for (String bad : new String[] {"LT80", "S+", "x", "1; DROP"}) {
+            assertThatThrownBy(() -> service.players(ADMIN, 1L, null, bad, 0, 20)).isInstanceOf(ApiException.class)
+                    .extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_ERROR);
+        }
+        verify(statsMapper, never()).findPlayerRows(any(), anyLong(), any());
+    }
+
+    // ---- band 필터·구간별 요약·산점도 (D124)
+
+    /** 구간표(시드와 같은 24단계)를 준비한다. */
+    private void tiers() {
+        lenient().when(playerTierRepository.findAllByOrderBySortOrderAsc()).thenReturn(PlayerBandTest.seededTiers());
+    }
+
+    /** ratedBatch가 유저 id마다 정해진 총점을 돌려준다(정해지지 않은 id는 총점 0, 레이팅 없음). */
+    @SuppressWarnings("unchecked")
+    private void ratedTotals(Map<Long, String> totals) {
+        lenient().when(skillService.ratedBatch(anyCollection())).thenAnswer(inv -> {
+            Map<Long, SkillService.RatedSkill> map = new LinkedHashMap<>();
+            for (Long id : (Collection<Long>) inv.getArgument(0)) {
+                map.put(id, rated(totals.getOrDefault(id, "0"), "t" + id));
+            }
+            return map;
+        });
+    }
+
+    /** 총점 경계 4명: 6,999.99(저) / 7,000.00(중) / 9,999.99(중) / 10,000.00(고). 달성률은 id 순서대로 낮아진다. */
+    private void boundaryPlayers() {
+        chartInfo(1, "6.0");
+        tiers();
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(List.of(
+                player(1, "99.00", 1), player(2, "97.00", 1), player(3, "95.00", 1), player(4, "81.00", 1)));
+        ratedTotals(Map.of(1L, "10000.00", 2L, "9999.99", 3L, "7000.00", 4L, "6999.99"));
+    }
+
+    @Test
+    void band을_주면_그_총점_구간의_플레이어만_나오고_경계_총점이_갈린다() {
+        boundaryPlayers();
+
+        assertThat(service.players(ADMIN, 1L, null, null, "low", 0, 20).content()).extracting(PlayerRow::userId).containsExactly(4L);
+        assertThat(service.players(ADMIN, 1L, null, null, "mid", 0, 20).content()).extracting(PlayerRow::userId).containsExactly(2L, 3L);
+        Page<PlayerRow> high = service.players(ADMIN, 1L, null, null, "high", 0, 20);
+        assertThat(high.content()).extracting(PlayerRow::userId).containsExactly(1L);
+        assertThat(high.totalElements()).isEqualTo(1);
+        // 비우면 전체
+        assertThat(service.players(ADMIN, 1L, null, null, null, 0, 20).totalElements()).isEqualTo(4);
+        assertThat(service.players(ADMIN, 1L, null, null, "", 0, 20).totalElements()).isEqualTo(4);
+    }
+
+    @Test
+    void band과_bin을_같이_주면_교집합이다() {
+        boundaryPlayers();
+
+        // 중 구간(2, 3번) 중 SS(95~99.99)는 둘 다, S(80~87.49)는 없다. 고 구간(1번, 99.00)은 SS
+        assertThat(service.players(ADMIN, 1L, null, "ss", "mid", 0, 20).content()).extracting(PlayerRow::userId).containsExactly(2L, 3L);
+        assertThat(service.players(ADMIN, 1L, null, "s", "mid", 0, 20).content()).isEmpty();
+        assertThat(service.players(ADMIN, 1L, null, "ss", "high", 0, 20).content()).extracting(PlayerRow::userId).containsExactly(1L);
+        assertThat(service.players(ADMIN, 1L, null, "ss", "low", 0, 20).content()).isEmpty();   // 저 구간(4번)은 81.00 = S
+        assertThat(service.players(ADMIN, 1L, null, "s", "low", 0, 20).content()).extracting(PlayerRow::userId).containsExactly(4L);
+    }
+
+    @Test
+    void band을_줘도_총점_조회는_후보_쿼리_한_번이다() {
+        boundaryPlayers();
+
+        service.players(ADMIN, 1L, "rate", null, "mid", 0, 20);
+        service.players(ADMIN, 1L, "score", null, "mid", 0, 20);
+
+        verify(skillService, times(2)).ratedBatch(anyCollection());   // 호출마다 한 번(구간 걸러내기 + 정렬 + 페이지 표시가 같은 맵을 쓴다)
+    }
+
+    @Test
+    void 밖의_band은_400이고_DB를_읽지_않는다() {
+        for (String bad : new String[] {"LOW", "all", "1; DROP", "mid,high"}) {
+            assertThatThrownBy(() -> service.players(ADMIN, 1L, null, null, bad, 0, 20)).isInstanceOf(ApiException.class)
+                    .extracting("errorCode").isEqualTo(ErrorCode.VALIDATION_ERROR);
+        }
+        verify(statsMapper, never()).findPlayerRows(any(), anyLong(), any());
+    }
+
+    @Test
+    void 구간별_요약_경계_총점으로_저_중_고에_나뉘고_평균_중앙값은_손계산과_같다() {
+        chartInfo(1, "6.0");
+        tiers();
+        // 저 2명(6,999.99 / 0) -> 표본 부족, 중 3명(7,000 / 8,000 / 9,999.99): 90, 92, 94 -> 평균 92, 중앙 92, 고 4명(10,000 이상): 96, 97, 98, 99 -> 평균 97.5, 중앙 97.5
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(List.of(
+                player(1, "70.00", 1), player(2, "80.00", 1),
+                player(3, "90.00", 1), player(4, "92.00", 1), player(5, "94.00", 1),
+                player(6, "96.00", 1), player(7, "97.00", 1), player(8, "98.00", 1), player(9, "99.00", 1)));
+        ratedTotals(Map.of(1L, "6999.99", 2L, "0", 3L, "7000.00", 4L, "8000.00", 5L, "9999.99",
+                6L, "10000.00", 7L, "10500.00", 8L, "11000.00", 9L, "11500.00"));
+
+        ChartBands result = service.bands(ADMIN, 1L);
+
+        assertThat(result.players()).isEqualTo(9);
+        assertThat(result.bands()).extracting(BandSummary::band).containsExactly("low", "mid", "high");
+        BandSummary low = result.bands().get(0);
+        assertThat(low.players()).isEqualTo(2);
+        assertThat(low.avgRate()).isNull();
+        assertThat(low.medianRate()).isNull();
+        assertThat(low.minRate()).isNull();                        // 최저·최고도 3명 미만이면 숨긴다
+        assertThat(low.maxRate()).isNull();
+        BandSummary mid = result.bands().get(1);
+        assertThat(mid.players()).isEqualTo(3);                    // n=3은 값이 나온다
+        assertThat(mid.avgRate()).isEqualByComparingTo("92.00");
+        assertThat(mid.medianRate()).isEqualByComparingTo("92.00");
+        assertThat(mid.minRate()).isEqualByComparingTo("90.00");
+        assertThat(mid.maxRate()).isEqualByComparingTo("94.00");
+        BandSummary high = result.bands().get(2);
+        assertThat(high.players()).isEqualTo(4);
+        assertThat(high.avgRate()).isEqualByComparingTo("97.50");
+        assertThat(high.medianRate()).isEqualByComparingTo("97.50");   // 짝수 명: 가운데 97, 98의 평균
+        assertThat(high.minRate()).isEqualByComparingTo("96.00");
+        assertThat(high.maxRate()).isEqualByComparingTo("99.00");
+        assertThat(result.points()).isNull();                      // 9명 < 18명
+        assertThat(result.scatterMinPlayers()).isEqualTo(18);
+    }
+
+    @Test
+    void 구간_인원이_0명이어도_세_줄이_나오고_값은_null이다() {
+        chartInfo(1, "6.0");
+        tiers();
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(List.of());
+
+        ChartBands result = service.bands(ADMIN, 1L);
+
+        assertThat(result.players()).isZero();
+        assertThat(result.bands()).hasSize(3).allSatisfy(b -> {
+            assertThat(b.players()).isZero();
+            assertThat(b.avgRate()).isNull();
+            assertThat(b.medianRate()).isNull();
+            assertThat(b.minRate()).isNull();
+            assertThat(b.maxRate()).isNull();
+        });
+        assertThat(result.points()).isNull();
+        verify(skillService, never()).ratedBatch(anyCollection());   // 플레이어가 없으면 총점 쿼리도 나가지 않는다
+    }
+
+    private void players(int count) {
+        chartInfo(1, "6.0");
+        tiers();
+        List<ChartPlayerRow> rows = new ArrayList<>();
+        Map<Long, String> totals = new LinkedHashMap<>();
+        for (long i = 1; i <= count; i++) {
+            rows.add(player(i, "80.00", 1));
+            totals.put(i, (6000 + i * 100) + ".50");
+        }
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(rows);
+        ratedTotals(totals);
+    }
+
+    @Test
+    void 산점도_점은_플레이어_17명이면_없고_18명이면_있다() {
+        players(17);
+        assertThat(service.bands(ADMIN, 1L).points()).isNull();
+
+        players(18);
+        List<ScatterPoint> points = service.bands(ADMIN, 1L).points();
+        assertThat(points).hasSize(18);
+        assertThat(points.get(0).score()).isEqualByComparingTo("6100.50");   // 총점 오름차순, 소수 둘째 자리
+        assertThat(points.get(0).rate()).isEqualByComparingTo("80.00");
+    }
+
+    @Test
+    void 산점도_점의_순서는_유저_id_순서가_아니라_값_순서다() {
+        chartInfo(1, "6.0");
+        tiers();
+        when(statsMapper.findPlayerRows(eq(SRN_PLUS), eq(1L), any())).thenReturn(
+                java.util.stream.LongStream.rangeClosed(1, 18).mapToObj(i -> player(i, "90.00", 1)).toList());
+        Map<Long, String> totals = new LinkedHashMap<>();
+        for (long i = 1; i <= 18; i++) {
+            totals.put(i, (19 - i) + "00.00");   // id가 클수록 총점이 낮다
+        }
+        ratedTotals(totals);
+
+        List<ScatterPoint> points = service.bands(ADMIN, 1L).points();
+
+        assertThat(points).extracting(ScatterPoint::score).isSorted();
+        assertThat(points.get(0).score()).isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    void 구간_요약_응답에는_식별_필드가_없다() {
+        for (Class<?> type : new Class<?>[] {ChartBands.class, BandSummary.class, ScatterPoint.class}) {
+            assertThat(java.util.Arrays.stream(type.getRecordComponents()).map(c -> c.getName().toLowerCase(java.util.Locale.ROOT)))
+                    .noneMatch(n -> n.contains("nick") || n.contains("user") || n.contains("id") || n.contains("tier") || n.contains("email")
+                            || n.contains("role") || n.contains("google") || n.contains("sub"));
+        }
+        assertThat(java.util.Arrays.stream(ScatterPoint.class.getRecordComponents()).map(java.lang.reflect.RecordComponent::getName))
+                .containsExactly("score", "rate");
+        assertThat(java.util.Arrays.stream(ChartBands.class.getRecordComponents()).map(java.lang.reflect.RecordComponent::getName))
+                .containsExactly("players", "scatterMinPlayers", "bands", "points");
+    }
+
+    @Test
+    void 구간_요약은_구간을_골라도_새로_계산해_내보내지_않는다_파라미터가_없고_늘_전체_기준이다() throws NoSuchMethodException {
+        // 구간(band) 선택은 players() 목록에만 있고 bands()는 곡 id 하나만 받는다: 필터한 구간의 평균·SE가 나갈 길이 없다
+        assertThat(ChartStatsService.class.getMethod("bands", Long.class, Long.class).getParameterCount()).isEqualTo(2);
+    }
+
+    @Test
+    void 구간_요약의_권한과_404() {
+        user(2L, Role.USER, true);
+        assertThatThrownBy(() -> service.bands(2L, 1L)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.bands(null, 1L)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.FORBIDDEN);
+        verify(statsMapper, never()).findPlayerRows(any(), anyLong(), any());
+
+        when(statsMapper.findChartInfo(77L, TABLE_ID)).thenReturn(null);
+        assertThatThrownBy(() -> service.bands(ADMIN, 77L)).isInstanceOf(ApiException.class).extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+    }
+
+    @Test
+    void 구간_요약을_부르면_기존_상세_응답_필드는_그대로다() {
+        // /detail은 건드리지 않았다: ChartDetail 필드 이름이 D123 그대로인지 한 번 고정한다
+        assertThat(java.util.Arrays.stream(ChartDetail.class.getRecordComponents()).map(java.lang.reflect.RecordComponent::getName))
+                .containsExactly("chart", "pattern", "players", "records", "avgRate", "medianRate", "q1Rate", "q3Rate", "folderAvgRate",
+                        "deviation", "folderSampleCharts", "compareCharts", "basis", "songSe", "folderSe", "deviationSe", "bins", "levelPeers",
+                        "lowSample", "meta");
     }
 }
