@@ -721,6 +721,17 @@
     "editRateAria": "{rate} 기록 수정"
   },
   "MyPage": {
+    "patternTitle": "속성별 달성률",
+    "patternSub": "내 평균 · 기록 있는 채보",
+    "patternAxis": "{pattern} · {count}곡",
+    "patternAria": "속성별 달성률 레이더: {summary}",
+    "patternAxisText": "{pattern} {count}곡 평균 {average}",
+    "patternAxisNone": "{pattern} 기록 없음",
+    "patternPlayed": "{count}곡 플레이",
+    "patternFew": "아직 적어요",
+    "patternHint": "{pattern}은 아직 {count}곡만 쳤어요. 다양한 속성에도 도전해 보세요.",
+    "patternLoading": "속성별 달성률을 불러오는 중입니다.",
+    "patternFailed": "속성별 달성률을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
     "backToStats": "통계로",
     "sortLabel": "정렬",
     "noTables": "사용할 수 있는 서열표가 아직 없습니다.",
