@@ -6,6 +6,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { BACK_BUTTON_CLASS, BackArrow } from "@/components/BackArrow";
 import { Pager } from "@/components/Pager";
+import { BandChips, BandsCard } from "@/components/admin/ChartStatsBands";
 import { Histogram, RangeBar, RangeLegend, SmallBins } from "@/components/admin/ChartStatsDetailParts";
 import { ChartStatsHelpSheet } from "@/components/admin/ChartStatsHelpSheet";
 import { ListState, StatCell, TableHead } from "@/components/admin/ChartStatsParts";
@@ -15,10 +16,12 @@ import { patternLabel } from "@/lib/chart-labels";
 import {
   bestRateText,
   chartStatsKeys,
+  fetchChartBands,
   fetchChartDetail,
   fetchChartPlayers,
   PLAYER_SORTS,
   tierText,
+  type BandKey,
   type ChartStatsDetail,
   type DeviationBasis,
   type PlayerSort,
@@ -40,17 +43,22 @@ const PLAYER_COLUMNS = "lg:grid-cols-[minmax(0,1fr)_120px_104px_104px_88px_112px
  * 판정은 하지 않는다. 숫자와 모양만 있고, 서버는 개별 유저 값을 구간 개수 말고는 주지 않는다.
  *
  * basis(비교 기준)는 주소 쿼리가 저장소다: 위(페이지)가 읽어 내려 주고, 바꾸면 onBasisChange로 올려 주소를 바꾼다.
+ * band(플레이어 구간, D124)도 같다(onBandChange). 요약 카드 `플레이어 구간별`은 곡 전체 기준 한 번만 읽고(구간을 골라도 같은 값), 구간 칩은 목록과 산점도의 강조만 바꾼다.
  */
 export function ChartStatsDetailView({
   viewerId,
   chartId,
   basis = "all",
   onBasisChange,
+  band = null,
+  onBandChange,
 }: {
   viewerId: number;
   chartId: number;
   basis?: DeviationBasis;
   onBasisChange?: (next: DeviationBasis) => void;
+  band?: BandKey | null;
+  onBandChange?: (next: BandKey | null) => void;
 }) {
   const t = useTranslations("ChartStats");
   const detail = useQuery({
@@ -59,9 +67,27 @@ export function ChartStatsDetailView({
     placeholderData: keepPreviousData,
   });
   const data = detail.data;
+  // 구간 요약은 기존 /detail과 따로 부른다(곡 전체 기준 한 번뿐, 구간을 골라도 다시 부르지 않는다). 못 받아도 나머지 화면은 그대로 쓴다.
+  const bands = useQuery({
+    queryKey: chartStatsKeys.bands(viewerId, chartId),
+    queryFn: ({ signal }) => fetchChartBands(chartId, signal),
+  });
   // 구간 선택은 히스토그램과 아래 목록이 같이 쓴다. 곡이 바뀌면(주소) 화면이 새로 만들어지므로 따로 비우지 않는다.
   const [bin, setBin] = useState<RateBinKey | null>(null);
   const [playersOpen, setPlayersOpen] = useState(false);
+  // 구간(band)은 주소 쿼리가 저장소다. 주소를 바꾸는 쪽(onBandChange)이 없으면(단독으로 쓸 때) 화면이 들고 있는다.
+  const [localBand, setLocalBand] = useState<BandKey | null>(null);
+  const bandValue = onBandChange ? band : localBand;
+  const changeBand = (next: BandKey | null) => {
+    if (onBandChange) {
+      onBandChange(next);
+    } else {
+      setLocalBand(next);
+    }
+    if (next !== null) {
+      setPlayersOpen(true);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -94,14 +120,18 @@ export function ChartStatsDetailView({
                 }
               }}
             />
+            {bands.data && bands.data.players > 0 ? <BandsCard data={bands.data} selected={bandValue} minPlayers={data.meta.minPlayers} /> : null}
             <Entrances
               viewerId={viewerId}
               data={data}
               bin={bin}
+              band={bandValue}
+              bandPlayers={bands.data ? bands.data.bands.find((row) => row.band === bandValue)?.players ?? null : null}
+              onBand={changeBand}
               playersOpen={playersOpen}
               onTogglePlayers={() => setPlayersOpen((open) => !open)}
             />
-            {playersOpen ? <PlayersSection key={bin ?? "all"} viewerId={viewerId} chartId={chartId} bin={bin} /> : null}
+            {playersOpen ? <PlayersSection key={`${bin ?? "all"}-${bandValue ?? "all"}`} viewerId={viewerId} chartId={chartId} bin={bin} band={bandValue} /> : null}
           </>
         ) : null}
       </ListState>
@@ -272,12 +302,19 @@ function Entrances({
   viewerId,
   data,
   bin,
+  band,
+  bandPlayers,
+  onBand,
   playersOpen,
   onTogglePlayers,
 }: {
   viewerId: number;
   data: ChartStatsDetail;
   bin: RateBinKey | null;
+  band: BandKey | null;
+  /** 고른 구간의 플레이어 수(서버 요약의 값, 아직 모르면 null) */
+  bandPlayers: number | null;
+  onBand: (next: BandKey | null) => void;
   playersOpen: boolean;
   onTogglePlayers: () => void;
 }) {
@@ -291,7 +328,10 @@ function Entrances({
   });
   const last = history.data?.content.find((row) => row.songDifficultyId === chart.songDifficultyId)?.changedAt;
   const lastDate = last ? formatPlayedDate(last).slice(5) : null;
-  const playersCount = bin !== null && data.bins ? data.bins[bin] : data.players;
+  // 입구의 인원: 구간 하나만 골랐으면 그 구간의 수(서버가 준 값을 그대로 쓴다). 달성률 구간과 플레이어 구간을 같이 고르면 교집합 인원을 따로 계산하지 않으므로 인원 없이 조건만 쓴다.
+  const bothFilters = bin !== null && band !== null;
+  const playersCount = band !== null ? bandPlayers : bin !== null && data.bins ? data.bins[bin] : data.players;
+  const filterText = [bin !== null ? binText(bin) : null, band !== null ? bandName(t, band) : null].filter((part) => part !== null);
   const editHref = `/songs/${chart.songId}?chart=${chart.songDifficultyId}`;
 
   return (
@@ -305,11 +345,12 @@ function Entrances({
           className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-[13px] text-fg"
         >
           <span>
-            <b>{t("playersEntry", { n: playersCount })}</b>
-            {bin !== null ? ` ${t("playersEntryBin", { bin: binText(bin) })}` : ""}
+            <b>{bothFilters || playersCount === null ? t("playersEntryNoCount") : t("playersEntry", { n: playersCount })}</b>
+            {filterText.length > 0 ? ` ${t("playersEntryBin", { bin: filterText.join(" · ") })}` : ""}
           </span>
           <span className="text-fg-dim">{playersOpen ? t("entryClose") : t("entryOpen")}</span>
         </button>
+        <BandChips value={band} onChange={onBand} />
         <EntryLink href={editHref} border label={history.isSuccess ? (lastDate ? t("historyEntry", { date: lastDate }) : t("historyNone")) : t("historyLoading")} dim />
         <EntryLink href={editHref} border label={undecided ? t("decideInTable") : t("editInTable")} strong />
       </div>
@@ -366,14 +407,14 @@ function Peer({ label, value }: { label: string; value: string }) {
   );
 }
 
-function PlayersSection({ viewerId, chartId, bin }: { viewerId: number; chartId: number; bin: RateBinKey | null }) {
+function PlayersSection({ viewerId, chartId, bin, band }: { viewerId: number; chartId: number; bin: RateBinKey | null; band: BandKey | null }) {
   const t = useTranslations("ChartStats");
   const [sort, setSort] = useState<PlayerSort>("rate");
   const [page, setPage] = useState(0);
   useScrollTopOnChange(page);
   const query = useQuery({
-    queryKey: chartStatsKeys.players(viewerId, chartId, sort, page, bin),
-    queryFn: ({ signal }) => fetchChartPlayers(chartId, sort, page, signal, bin),
+    queryKey: chartStatsKeys.players(viewerId, chartId, sort, page, bin, band),
+    queryFn: ({ signal }) => fetchChartPlayers(chartId, sort, page, signal, bin, band),
     placeholderData: keepPreviousData,
   });
   const sortText: Record<PlayerSort, string> = { rate: t("sortRate"), score: t("sortScore"), plays: t("sortPlays") };
@@ -381,7 +422,7 @@ function PlayersSection({ viewerId, chartId, bin }: { viewerId: number; chartId:
 
   return (
     <section aria-label={t("playersTitle")} className="flex flex-col gap-3">
-      <h2 className="text-sm font-bold text-fg">{bin === null ? t("playersTitle") : t("playersTitleBin", { bin: binText(bin) })}</h2>
+      <h2 className="text-sm font-bold text-fg">{bin === null && band === null ? t("playersTitle") : t("playersTitleBin", { bin: [bin !== null ? binText(bin) : null, band !== null ? bandName(t, band) : null].filter((part) => part !== null).join(" · ") })}</h2>
       <Segment
         label={t("sortAria")}
         items={PLAYER_SORTS.map((value) => ({ value, text: sortText[value] }))}
@@ -426,4 +467,9 @@ function PlayersSection({ viewerId, chartId, bin }: { viewerId: number; chartId:
       </ListState>
     </section>
   );
+}
+
+/** 구간 이름(저·중·고). */
+function bandName(t: ReturnType<typeof useTranslations>, band: BandKey): string {
+  return t(band === "low" ? "bandLow" : band === "mid" ? "bandMid" : "bandHigh");
 }
