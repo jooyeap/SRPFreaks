@@ -15,13 +15,13 @@ import { TIER_CHIP_SIZES, type TierChipSpec, tierChipDarkens, tierChipHighlight,
  * 카드는 사이트 테마와 상관없이 다크 고정이다.
  */
 
-const BG = "#0f1218";
+export const BG = "#0f1218";
 /** 곡 타일 바탕(다크 고정). 타일 안 글자색 대비는 이 값 기준이다 */
 export const CARD_PANEL = "#171c26";
-const LINE = "#2a3142";
-const TEXT = "#eef0f6";
-const TEXT_SUB = "#c5cbda";
-const TEXT_MUTED = "#a0a9bc";
+export const LINE = "#2a3142";
+export const TEXT = "#eef0f6";
+export const TEXT_SUB = "#c5cbda";
+export const TEXT_MUTED = "#a0a9bc";
 const DIFF_TEXT = "#12151c";
 
 export interface CardFonts {
@@ -124,7 +124,7 @@ function stopsGradient(ctx: Ctx, stops: readonly string[], x: number, y: number,
  * 아래 그림자 -> 면 -> (가로 면이면 어두운 덧칠) -> 위쪽 흰 하이라이트 -> 테두리 + 안쪽 흰 테두리(없으면 얇은 흰 테두리) -> 이름 글자.
  * 빛(번짐)은 없다. 선 굵기·그림자는 글자 크기 14px(큰 배지) 기준 값에 fs/14을 곱해 키운다.
  */
-function drawTierChip(ctx: Ctx, spec: TierChipSpec, name: string, x: number, y: number, w: number, h: number, fs: number, f: CardFonts): void {
+export function drawTierChip(ctx: Ctx, spec: TierChipSpec, name: string, x: number, y: number, w: number, h: number, fs: number, f: CardFonts): void {
   const k = fs / TIER_CHIP_SIZES.lg.fs;
   // 육각의 뾰족한 끝 크기: 사이트 SVG와 같이 칩 높이의 0.42배, 최대 9px(큰 배지 기준)
   const notch = Math.min(9 * k, h * 0.42);
@@ -257,7 +257,7 @@ function drawHeader(ctx: Ctx, m: CardModel, f: CardFonts): void {
 export const CARD_JACKET = 64;
 /** 가로 5열(좁은 타일)의 재킷 크기 */
 export const CARD_JACKET_COMPACT = 56;
-const JACKET_COLOR = "#3b4660";
+export const JACKET_COLOR = "#3b4660";
 
 /** 카드에 쓸 재킷 이미지를 미리 불러온다(같은 출처라 캔버스에 그려도 내려받기가 막히지 않는다). 못 불러온 것은 빠진다 */
 export async function loadCardJackets(model: CardModel): Promise<Map<string, HTMLImageElement>> {

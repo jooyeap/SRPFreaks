@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { apiFetch } from "@/lib/api";
 
 /**
@@ -96,6 +96,15 @@ export function useJacketsLoader(): void {
 /** 운영 설정이 켜져 있는지(설정 화면에서 `재킷 표시` 칸을 보일지 정한다). */
 export function useJacketsEnabled(): boolean {
   return useJacketData()?.enabled === true;
+}
+
+/**
+ * 사이트 설정(`ui.show_song_images`)만 보고 곡별 주소를 찾는 함수. 꺼져 있으면 undefined다.
+ * 공유 이미지(D130)는 개인 설정 `재킷 표시`와 따로 스위치를 두므로, 개인 설정과 상관없이 주소가 필요하다.
+ */
+export function useSiteJacketUrlOf(): ((songId: number) => string | null) | undefined {
+  const data = useJacketData();
+  return useMemo(() => (data?.enabled === true ? (songId: number) => data.jackets[String(songId)] ?? null : undefined), [data]);
 }
 
 /**
