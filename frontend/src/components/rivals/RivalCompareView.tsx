@@ -177,7 +177,7 @@ export function RivalCompareView({
 
       {view === "rating" ? (
         <section aria-label={t("viewRating")} className="flex flex-col gap-3">
-          <CatchUpSection viewerId={viewerId} rows={[...data.single, ...data.other]} jackets={jackets} />
+          <CatchUpSection viewerId={viewerId} nickname={data.nickname} rows={[...data.single, ...data.other]} jackets={jackets} />
           <Segment<Group>
             label={t("groupAria")}
             items={[{ value: "single", text: t("groupSingle") }, { value: "other", text: t("groupOther") }]}

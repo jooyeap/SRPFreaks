@@ -1,28 +1,41 @@
 "use client";
 
-import { RateDiffChip } from "@/components/rivals/RateDiffChip";
+import Link from "next/link";
 import { SetlistAddCell } from "@/components/rivals/SetlistAddCell";
-import { ChartLine } from "@/components/table/ChartLine";
+import { SongJacket } from "@/components/SongJacket";
+import { ChartBadge } from "@/components/table/Badges";
 import type { RivalRatingRow } from "@/lib/api-types";
+import { formatRate } from "@/lib/format";
+import { HIT_TITLE } from "@/lib/hit-area";
 import type { useJackets } from "@/lib/jackets";
-import { catchUpRows } from "@/lib/rivals";
+import { catchUpRows, formatRateShortfall, rateGapBar, rateGapSummary, RATE_GAP_NEAR_PERCENT } from "@/lib/rivals";
+import { nextStageGap } from "@/lib/stage";
 import { useTranslations } from "next-intl";
 
 /**
- * 따라잡을 곡(D66): 라이벌 비교 화면의 레이팅 목록 위에, 내가 뒤진 곡 중 차이가 작은 순으로 최대 3곡을 보여 준다.
- * 둘 다 기록이 있는 곡만 센다(상대 목록 줄 중 내 점수가 있는 것). 뒤진 곡이 하나도 없으면 구역 전체를 그리지 않는다.
- * 선택·정렬은 `catchUpRows`(lib/rivals.ts)가 한다. 뒤졌는지와 차이 크기는 줄의 칩과 같은 달성률 차(%p)로 정한다(D67 개정). 서버 변경은 없다.
+ * 달성률 격차(2026-12-22, 옛 이름 `따라잡을 곡` D66): 라이벌 비교 화면의 레이팅 목록 위에,
+ * 내가 뒤진 곡 중 격차가 작은 순으로 최대 3곡을 보여 준다. 이름은 구역 제목만 바뀌었다(메뉴·탭 이름은 그대로).
  *
- * 줄은 공통 줄(ChartLine, D64) + 오른쪽 열(위에서부터 차이 칩 `−1.85`(주황, 부호가 글자) / `담기`·`담김`).
- * 담기는 한 곡씩이다(한꺼번에 담기 버튼은 없다, D36). 담김 여부와 30곡 한도는 세트리스트 추천 줄과 같은 방식으로 정한다:
- * 세트리스트 전체 응답(최대 30줄, 쿼리 키가 같아 요청은 하나)에서 이 채보가 있는지로 본다. 담긴 곡의 `담김`은 눌리지 않는다(빼기는 세트리스트 탭에서).
+ * 선택·정렬은 예전 그대로 `catchUpRows`(lib/rivals.ts)가 한다. 둘 다 기록이 있고 내가 뒤진 곡만 센다.
+ * 뒤진 곡이 하나도 없으면 구역 전체를 그리지 않는다. 서버 변경은 없고 응답의 `myRate`/`rate`만 쓴다.
+ *
+ * 줄 하나는 위에서부터 세 단으로 쌓는다(가로가 좁은 360px에서 넘치지 않게 한 단씩 나눴다).
+ *   1) 곡명 + 파트·난이도 알약 | 오른쪽 큰 숫자 `2.60% 부족`
+ *   2) 막대: 상대 달성률 기준 (상대−5)~(상대+1) 구간으로 확대한 트랙에 나(● 채운 점)와 상대(○ 빈 점)를 찍고 사이를 채운다.
+ *      점 모양이 달라 색만으로 구분하지 않는다. 바로 아래 글자(`● 나 94.00%` / `○ 상대 94.90%`)가 같은 값을 말해 준다.
+ *   3) 왼쪽 `S+ → SS까지 0.10%`(다음 단계까지 남은 값, `nextStageGap`) | 오른쪽 `담기`/`담김` 버튼.
+ *
+ * 오른쪽 아래 버튼은 이 구역이 원래 쓰던 `SetlistAddCell`(세트리스트 담기)을 그대로 둔다. 한 곡씩 담고 한꺼번에 담기는 없다(D36).
  */
 export function CatchUpSection({
   viewerId,
+  nickname,
   rows,
   jackets,
 }: {
   viewerId: number;
+  /** 요약 문구의 `{상대}` */
+  nickname: string;
   rows: readonly RivalRatingRow[];
   jackets: ReturnType<typeof useJackets>;
 }) {
@@ -31,34 +44,87 @@ export function CatchUpSection({
 
   if (picked.length === 0) return null;
 
+  const summary = rateGapSummary(rows);
+  const near = RATE_GAP_NEAR_PERCENT;
+
   return (
-    <section aria-label={t("Rival.catchUpTitle")} className="flex flex-col gap-2">
+    <section aria-label={t("Rival.rateGapTitle")} className="flex flex-col gap-2">
       <div>
-        <h2 className="text-sm font-bold text-fg">{t("Rival.catchUpTitle")}</h2>
-        <p className="text-xs text-fg-dim">{t("Rival.catchUpDesc", { n: picked.length })}</p>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-bold text-fg">{t("Rival.rateGapTitle")}</h2>
+          <span className="shrink-0 text-xs text-fg-dim">{t("Rival.rateGapOrder")}</span>
+        </div>
+        <p className="mt-1 break-keep text-xs text-fg-dim">
+          {summary.averageTenths === null
+            ? t("Rival.rateGapSummaryNone", { nickname, near })
+            : t("Rival.rateGapSummary", { nickname, near, count: summary.count, average: `${(summary.averageTenths / 10).toFixed(1)}%` })}
+        </p>
       </div>
-      <ul aria-label={t("Rival.catchUpTitle")} className="overflow-hidden rounded-2xl border border-line bg-card">
+      <ul aria-label={t("Rival.rateGapTitle")} className="overflow-hidden rounded-2xl border border-line bg-card">
         {picked.map((row) => {
+          const shortfall = formatRateShortfall(row.myRate, row.rate);
+          const bar = rateGapBar(row.myRate, row.rate);
+          const next = nextStageGap(row.myRate);
           return (
-            <ChartLine
-              key={row.songDifficultyId}
-              className="border-t border-row-line first:border-t-0"
-              jacket={jackets.visible ? { url: jackets.urlOf(row.songId) } : null}
-              pattern={row.pattern}
-              tier={row.tier}
-              title={row.title}
-              href={`/songs/${row.songId}?chart=${row.songDifficultyId}`}
-              part={row.part}
-              difficulty={row.difficulty}
-              level={row.level}
-              // 오른쪽: 차이 칩 위, `담기`/`담김` 아래. 보이는 높이 26px, ::after로 눌리는 영역만 사방 6px 넓힌다. `담김`은 초록 테두리 + 초록 글자(글자로도 구분된다)
-              aside={
-                <div className="flex w-[72px] shrink-0 flex-col items-end gap-1.5">
-                  <RateDiffChip myRate={row.myRate} rate={row.rate} />
+            <li key={row.songDifficultyId} className="flex flex-col gap-2 border-t border-row-line px-4 py-3 first:border-t-0">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-2">
+                  {jackets.visible ? <SongJacket url={jackets.urlOf(row.songId)} title={row.title} className="size-10 shrink-0 rounded-lg" /> : null}
+                  <div className="min-w-0">
+                    <Link href={`/songs/${row.songId}?chart=${row.songDifficultyId}`} className={`block text-sm leading-[18px] text-fg hover:underline ${HIT_TITLE}`}>
+                      <span className="block truncate">{row.title}</span>
+                    </Link>
+                    <span className="mt-1 flex items-center overflow-hidden">
+                      <ChartBadge part={row.part} difficulty={row.difficulty} level={row.level} compact />
+                    </span>
+                  </div>
+                </div>
+                {shortfall ? (
+                  <p className="shrink-0 whitespace-nowrap text-right" data-testid="rate-shortfall">
+                    <span className="font-num text-xl font-bold leading-6 text-fg">{shortfall}</span>{" "}
+                    <span className="text-xs font-bold text-weak-text">{t("Rival.rateGapShort")}</span>
+                  </p>
+                ) : null}
+              </div>
+
+              {bar ? (
+                <div className="px-2" aria-hidden="true">
+                  <div className="relative h-4" data-testid="rate-gap-bar">
+                    <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-line" />
+                    <div
+                      className="absolute top-1/2 h-1.5 -translate-y-1/2 bg-check-line"
+                      style={{ left: `${bar.minePct}%`, width: `${bar.theirsPct - bar.minePct}%` }}
+                    />
+                    <span data-testid="dot-mine" className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg" style={{ left: `${bar.minePct}%` }} />
+                    <span
+                      data-testid="dot-theirs"
+                      className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-fg bg-card"
+                      style={{ left: `${bar.theirsPct}%` }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-2 text-xs text-fg-sub">
+                <span className="min-w-0 truncate font-num">
+                  <span aria-hidden="true">● </span>
+                  {t("Rival.rateGapMine", { rate: formatRate(row.myRate) })}
+                </span>
+                <span className="min-w-0 truncate font-num">
+                  <span aria-hidden="true">○ </span>
+                  {t("Rival.rateGapTheirs", { rate: formatRate(row.rate) })}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 flex-1 text-xs text-fg-dim">
+                  {next ? t("Rival.rateGapNext", { from: next.from, to: next.to, gap: `${(next.remainingHundredths / 100).toFixed(2)}%` }) : null}
+                </p>
+                <div className="w-[72px] shrink-0">
                   <SetlistAddCell viewerId={viewerId} songDifficultyId={row.songDifficultyId} title={row.title} />
                 </div>
-              }
-            />
+              </div>
+            </li>
           );
         })}
       </ul>

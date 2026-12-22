@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RivalRatingRow } from "@/lib/api-types";
-import { badgeText, catchUpRows, fetchRivalBundleSongs, notificationKeys, formatRateDiff, formatRateGap, formatScoreDiff, relativeMinutes, signed } from "@/lib/rivals";
+import { badgeText, catchUpRows, fetchRivalBundleSongs, notificationKeys, formatRateDiff, formatRateGap, formatRateShortfall, formatScoreDiff, rateGapBar, rateGapSummary, relativeMinutes, signed } from "@/lib/rivals";
 
 describe("라이벌 표시 도우미", () => {
   it("배지는 0이면 없고 9를 넘으면 9+다", () => {
@@ -131,5 +131,52 @@ describe("라이벌 묶음 알림 곡 목록 API (D86)", () => {
     expect(notificationKeys.bundle(1, 5)).not.toEqual(notificationKeys.bundle(2, 5));
     expect(notificationKeys.bundle(1, 5)).not.toEqual(notificationKeys.bundle(1, 6));
     expect(notificationKeys.bundle(1, 5).slice(0, 1)).toEqual(notificationKeys.all);
+  });
+});
+
+describe("달성률 격차 도우미 (2026-12-22)", () => {
+  const mk = (id: number, rate: number, myRate: number | null): RivalRatingRow => ({
+    rank: id, songDifficultyId: id, songId: id, title: `S${id}`, part: "GUITAR", difficulty: "MASTER", level: 9, tier: 5, pattern: "단일",
+    rate, stage: "SS", score: 100, myRate, myScore: null, diff: null,
+  });
+
+  it("formatRateShortfall: 뒤졌을 때만 부호 없는 `N.NN%`(단위 %)", () => {
+    expect(formatRateShortfall(91.2, 93.8)).toBe("2.60%");
+    expect(formatRateShortfall(94, 94.9)).toBe("0.90%");
+    expect(formatRateShortfall(93.8, 91.2)).toBeNull(); // 앞섬
+    expect(formatRateShortfall(90, 90)).toBeNull(); // 동점
+    expect(formatRateShortfall(null, 90)).toBeNull(); // 내 기록 없음
+  });
+
+  it("rateGapBar: 상대는 5/6 자리, 나는 격차/6만큼 왼쪽", () => {
+    // 상대 94.90 → 트랙 89.90~95.90. 나 94.00 → (94.00−89.90)/6 = 68.33%, 상대 = 5/6 = 83.33%
+    const bar = rateGapBar(94, 94.9);
+    expect(bar?.theirsPct).toBeCloseTo(83.33, 2);
+    expect(bar?.minePct).toBeCloseTo(68.33, 2);
+  });
+
+  it("rateGapBar: 격차 5% 이상이면 나는 0%에 붙고, 내 기록이 없으면 null", () => {
+    expect(rateGapBar(80, 90)?.minePct).toBe(0);
+    expect(rateGapBar(85, 90)?.minePct).toBe(0); // 격차 정확히 5.00 → 트랙 왼쪽 끝
+    expect(rateGapBar(null, 90)).toBeNull();
+  });
+
+  it("rateGapBar: 앞선 쪽(상대보다 높음)도 트랙 안(최대 +1%)에서 100%까지만", () => {
+    expect(rateGapBar(99, 90)?.minePct).toBe(100);
+    expect(rateGapBar(91, 90)?.minePct).toBeCloseTo(100, 5);
+  });
+
+  it("rateGapSummary: 격차 3.00% 이내(경계 포함)인 뒤진 곡의 수와 평균(소수 첫째 자리)", () => {
+    // 격차 0.90, 1.60, 2.60, 3.00은 이내, 3.01·앞섬·동점·기록 없음은 제외
+    const rows = [mk(1, 94.9, 94), mk(2, 90.1, 88.5), mk(3, 93.8, 91.2), mk(4, 90, 87), mk(5, 90, 86.99), mk(6, 90, 95), mk(7, 90, 90), mk(8, 90, null)];
+    // 평균 격차 = (0.90 + 1.60 + 2.60 + 3.00) / 4 = 2.025 → 소수 첫째 자리 2.0% (0.1 단위 정수 20)
+    const summary = rateGapSummary(rows);
+    expect(summary.count).toBe(4);
+    expect(summary.averageTenths).toBe(20);
+  });
+
+  it("rateGapSummary: 해당 곡이 없으면 count 0, 평균 null", () => {
+    expect(rateGapSummary([mk(1, 90, 85)])).toEqual({ count: 0, averageTenths: null });
+    expect(rateGapSummary([])).toEqual({ count: 0, averageTenths: null });
   });
 });
