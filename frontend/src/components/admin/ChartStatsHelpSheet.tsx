@@ -59,7 +59,22 @@ export function ChartStatsHelpButton({ open, onToggle, controls }: { open: boole
   );
 }
 
-export function ChartStatsHelpSheet({ id, onClose, meta }: { id: string; onClose: () => void; meta: { minPlayers: number; minFolderCharts: number } }) {
+/** 시트의 항목 이름. `focus`로 하나를 주면 그 항목이 맨 위로 온다(화면마다 `?`가 자기 숫자의 설명을 먼저 보이게, D123). */
+export type HelpItemKey = "bar" | "box" | "median" | "folder" | "n" | "low" | "basis";
+
+const ITEM_ORDER: readonly HelpItemKey[] = ["bar", "box", "median", "folder", "n", "low", "basis"];
+
+export function ChartStatsHelpSheet({
+  id,
+  onClose,
+  meta,
+  focus,
+}: {
+  id: string;
+  onClose: () => void;
+  meta: { minPlayers: number; minFolderCharts: number };
+  focus?: HelpItemKey;
+}) {
   const t = useTranslations("ChartStats");
   const titleId = useId();
 
@@ -72,6 +87,64 @@ export function ChartStatsHelpSheet({ id, onClose, meta }: { id: string; onClose
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
+
+  const items: Record<HelpItemKey, ReactNode> = {
+    bar: (
+      <Item key="bar" symbols={<Sym kind="bar" />} title={t("sheetBarTitle")}>
+        {t("sheetBarBody")}
+      </Item>
+    ),
+    box: (
+      <Item key="box" symbols={<Sym kind="box" />} title={t("sheetBoxTitle")}>
+        {t("sheetBoxBody")}
+      </Item>
+    ),
+    median: (
+      <Item
+        key="median"
+        symbols={<Sym kind="median" />}
+        title={
+          <>
+            {t("sheetMedianTitle")} <Sym kind="mean" />
+            {t("sheetMeanTitle")}
+          </>
+        }
+      >
+        {t("sheetMedianBody")}
+      </Item>
+    ),
+    folder: (
+      <Item key="folder" symbols={<Sym kind="fold" />} title={t("sheetFolderTitle")}>
+        {t("sheetFolderBody")}
+      </Item>
+    ),
+    n: (
+      <Item key="n" title={t("sheetNTitle")}>
+        {t("sheetNBody")}
+      </Item>
+    ),
+    low: (
+      <Item
+        key="low"
+        symbols={
+          <>
+            <Sym kind="dbox" />
+            <Sym kind="dbar" />
+            <Sym kind="dot" />
+          </>
+        }
+        title={t("sheetLowTitle")}
+      >
+        {t("sheetLowBody")}
+      </Item>
+    ),
+    basis: (
+      <Item key="basis" title={t("helpTitle")}>
+        {t("helpBody", { min: meta.minPlayers, minFolder: meta.minFolderCharts })}
+      </Item>
+    ),
+  };
+  const order = focus ? [focus, ...ITEM_ORDER.filter((key) => key !== focus)] : ITEM_ORDER;
 
   return (
     <section id={id} aria-labelledby={titleId} className="rounded-xl border border-line bg-card p-3">
@@ -86,42 +159,7 @@ export function ChartStatsHelpSheet({ id, onClose, meta }: { id: string; onClose
           <span aria-hidden="true">✕</span>
         </button>
       </h2>
-      <dl>
-        <Item symbols={<Sym kind="bar" />} title={t("sheetBarTitle")}>
-          {t("sheetBarBody")}
-        </Item>
-        <Item symbols={<Sym kind="box" />} title={t("sheetBoxTitle")}>
-          {t("sheetBoxBody")}
-        </Item>
-        <Item
-          symbols={<Sym kind="median" />}
-          title={
-            <>
-              {t("sheetMedianTitle")} <Sym kind="mean" />
-              {t("sheetMeanTitle")}
-            </>
-          }
-        >
-          {t("sheetMedianBody")}
-        </Item>
-        <Item symbols={<Sym kind="fold" />} title={t("sheetFolderTitle")}>
-          {t("sheetFolderBody")}
-        </Item>
-        <Item title={t("sheetNTitle")}>{t("sheetNBody")}</Item>
-        <Item
-          symbols={
-            <>
-              <Sym kind="dbox" />
-              <Sym kind="dbar" />
-              <Sym kind="dot" />
-            </>
-          }
-          title={t("sheetLowTitle")}
-        >
-          {t("sheetLowBody")}
-        </Item>
-        <Item title={t("helpTitle")}>{t("helpBody", { min: meta.minPlayers, minFolder: meta.minFolderCharts })}</Item>
-      </dl>
+      <dl>{order.map((key) => items[key])}</dl>
       <p className="mt-3 rounded-lg border border-line bg-table-head p-2 text-xs text-fg-dim">{t("sheetWarn")}</p>
     </section>
   );

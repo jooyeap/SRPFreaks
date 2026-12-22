@@ -1,5 +1,6 @@
 package com.srpfreaks.backend.controller;
 
+import com.srpfreaks.backend.dto.ChartStatsResponse.ChartDetail;
 import com.srpfreaks.backend.dto.ChartStatsResponse.ChartListPage;
 import com.srpfreaks.backend.dto.ChartStatsResponse.DeviationRow;
 import com.srpfreaks.backend.dto.ChartStatsResponse.FolderDistributionPage;
@@ -132,13 +133,25 @@ public class ChartStatsAdminController {
         return chartStatsService.summary(actor.id(), songDifficultyId);
     }
 
-    /** 채보별 공개 유저 목록. sort = rate(최고 달성률, 기본) / score(총점) / plays(이 곡 횟수). */
+    /**
+     * 곡 상세(D123): 요약 + 사분위·구간 개수·±SE·미정 곡의 같은 레벨 확정 채보 요약. basis = all(기본)|pattern|part(D121), 밖의 값은 400.
+     * 기존 /summary는 곡 상세 카드가 쓰므로 그대로 둔다.
+     */
+    @GetMapping("/charts/{songDifficultyId}/detail")
+    public ChartDetail detail(@AuthenticationPrincipal AuthenticatedUser actor,
+                              @PathVariable Long songDifficultyId,
+                              @RequestParam(required = false) String basis) {
+        return chartStatsService.detail(actor.id(), songDifficultyId, basis);
+    }
+
+    /** 채보별 공개 유저 목록. sort = rate(최고 달성률, 기본) / score(총점) / plays(이 곡 횟수). bin(D123) = lt80|s|sp|ss|max(그 달성률 구간만, 밖의 값은 400). */
     @GetMapping("/charts/{songDifficultyId}/players")
     public Page<PlayerRow> players(@AuthenticationPrincipal AuthenticatedUser actor,
                                    @PathVariable Long songDifficultyId,
                                    @RequestParam(required = false) String sort,
+                                   @RequestParam(required = false) String bin,
                                    @RequestParam(defaultValue = "0") int page,
                                    @RequestParam(defaultValue = "" + ChartStatsService.DEFAULT_PAGE_SIZE) int size) {
-        return chartStatsService.players(actor.id(), songDifficultyId, sort, page, size);
+        return chartStatsService.players(actor.id(), songDifficultyId, sort, bin, page, size);
     }
 }

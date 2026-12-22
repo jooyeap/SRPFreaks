@@ -795,4 +795,51 @@ class ChartStatsMapperTest {
         assertThat(rows.get(0).tier()).isNull();
         assertThat(rows.get(0).pattern()).isNull();
     }
+
+    // ---- 미정 곡 상세: 같은 레벨 서열표 확정 채보 (D123)
+
+    /** 레벨을 직접 정하는 채보. tier가 null이면 서열표에는 있지만 기준 난이도가 없다. tableOrNull이 null이면 서열표에 넣지 않는다. */
+    private SongDifficulty chartAtLevel(String level, String tier, boolean inTable) {
+        Song song = persist(Song.create("곡" + (++seq), null, "test", null));
+        SongDifficulty d = persist(SongDifficulty.create(song, InstrumentPart.GUITAR, DifficultyType.MASTER, new BigDecimal(level)));
+        if (inTable) {
+            DifficultyTableEntry e = DifficultyTableEntry.create(table, d);
+            e.changeTier(tier == null ? null : new BigDecimal(tier), false, null);
+            persist(e);
+        }
+        return d;
+    }
+
+    @Test
+    void 같은_레벨의_확정_채보_기준_난이도만_읽고_자기_자신과_다른_레벨_미정_삭제된_채보는_뺀다() {
+        SongDifficulty self = chartAtLevel("9.10", null, true);          // 보고 있는 미정 곡
+        chartAtLevel("9.10", "6.2", true);
+        chartAtLevel("9.10", "6.9", true);
+        chartAtLevel("9.10", "6.5", true);
+        chartAtLevel("9.10", null, true);                                 // 같은 레벨이지만 미정이라 빠진다
+        chartAtLevel("9.10", "6.0", false);                               // 서열표에 없는 채보(기준 난이도 없음)
+        chartAtLevel("9.15", "7.0", true);                                // 다른 레벨
+        SongDifficulty deleted = chartAtLevel("9.10", "5.0", true);
+        em.flush();
+        em.createNativeQuery("UPDATE song_difficulties SET is_deleted = TRUE WHERE song_difficulty_id = ?1")
+                .setParameter(1, deleted.getId()).executeUpdate();
+        em.clear();
+        sqlSession.clearCache();
+
+        List<BigDecimal> tiers = mapper.findLevelPeerTiers(table.getId(), new BigDecimal("9.10"), self.getId());
+
+        assertThat(tiers).hasSize(3);
+        assertThat(tiers).extracting(t -> t.setScale(1)).containsExactlyInAnyOrder(new BigDecimal("6.2"), new BigDecimal("6.9"), new BigDecimal("6.5"));
+    }
+
+    @Test
+    void 서열표가_없으면_같은_레벨_확정_채보가_없다() {
+        SongDifficulty self = chartAtLevel("9.10", null, true);
+        chartAtLevel("9.10", "6.2", true);
+        em.flush();
+        em.clear();
+        sqlSession.clearCache();
+
+        assertThat(mapper.findLevelPeerTiers(null, new BigDecimal("9.10"), self.getId())).isEmpty();
+    }
 }

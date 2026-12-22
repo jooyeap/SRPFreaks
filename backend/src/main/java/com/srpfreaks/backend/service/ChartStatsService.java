@@ -2,7 +2,10 @@ package com.srpfreaks.backend.service;
 
 import com.srpfreaks.backend.common.error.ApiException;
 import com.srpfreaks.backend.common.error.ErrorCode;
+import com.srpfreaks.backend.dto.ChartStatsResponse.Bins;
 import com.srpfreaks.backend.dto.ChartStatsResponse.Chart;
+import com.srpfreaks.backend.dto.ChartStatsResponse.ChartDetail;
+import com.srpfreaks.backend.dto.ChartStatsResponse.LevelPeers;
 import com.srpfreaks.backend.dto.ChartStatsResponse.DeviationRow;
 import com.srpfreaks.backend.dto.ChartStatsResponse.DistCell;
 import com.srpfreaks.backend.dto.ChartStatsResponse.DistFolder;
@@ -39,6 +42,8 @@ import com.srpfreaks.backend.repository.UserRepository;
 import com.srpfreaks.backend.service.ChartStatsCalculator.ChartAvg;
 import com.srpfreaks.backend.service.ChartStatsCalculator.CompareChart;
 import com.srpfreaks.backend.service.ChartStatsCalculator.FolderCompare;
+import com.srpfreaks.backend.service.ChartStatsCalculator.LevelPeerStats;
+import com.srpfreaks.backend.service.ChartStatsCalculator.Quartiles;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -304,18 +309,76 @@ public class ChartStatsService {
     }
 
     /**
+     * 곡 상세(D123, 시안 ③④⑥): 요약에 사분위·구간 개수·±SE·미정 곡의 같은 레벨 확정 채보 요약을 더한다. 없거나 삭제된 채보는 404.
+     * basis(D121) = 폴더 평균을 낼 비교 채보(all/pattern/part), 밖의 값은 400(DB를 읽기 전에 거른다).
+     * 폴더 평균·편차는 요약(summary)·편차 목록과 같은 모집단(레이팅 후보)이고, 이 채보 자신이 후보가 아니면 편차는 null이다.
+     * 곡 SE는 유저별 최고 달성률의 합·제곱합으로 낸다(목록과 같은 {@link ChartStatsCalculator#songSe}). 개별 유저 값은 응답에 넣지 않고 개수·요약 숫자만 내보낸다.
+     * 미정 곡(기준 난이도 없음)은 폴더·편차 대신 levelPeers(같은 레벨 서열표 확정 채보의 개수·최소·중앙·최대)를 낸다. 추천값·평균 환산은 하지 않는다.
+     */
+    public ChartDetail detail(Long actorId, Long songDifficultyId, String basis) {
+        requireAdmin(actorId);
+        CompareBasis compareBasis = CompareBasis.parse(basis);
+        DeviationLoaded loaded = loadDeviation();
+        ChartInfoRow info = statsMapper.findChartInfo(songDifficultyId, loaded.tableId());
+        if (info == null) {
+            throw new ApiException(ErrorCode.NOT_FOUND);
+        }
+        List<ChartPlayerRow> players = statsMapper.findPlayerRows(loaded.noteOption(), songDifficultyId, loaded.since());
+        List<BigDecimal> rates = players.stream().map(ChartPlayerRow::bestRate).toList();
+        BigDecimal sum = rates.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal sumSq = rates.stream().map(r -> r.multiply(r)).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal avg = ChartStatsCalculator.average(sum, players.size());
+        BigDecimal median = ChartStatsCalculator.median(rates);
+        BigDecimal songSe = ChartStatsCalculator.songSe(sum, sumSq, players.size());
+        Quartiles quartiles = ChartStatsCalculator.quartiles(rates);
+        int[] counts = ChartStatsCalculator.binCounts(rates);
+        Bins bins = counts == null ? null : new Bins(counts[0], counts[1], counts[2], counts[3], counts[4]);
+
+        DeviationAggregateRow self = loaded.rows().stream().filter(r -> r.songDifficultyId().equals(songDifficultyId)).findFirst().orElse(null);
+        String pattern = self == null ? null : self.pattern();
+        FolderCompare folder = new FolderCompare(0, null, null);
+        LevelPeers levelPeers = null;
+        if (info.tier() != null) {
+            folder = ChartStatsCalculator.folderCompare(songDifficultyId, info.part(), pattern, compareBasis, loaded.folder(info.tier()));
+        } else if (loaded.tableId() != null) {
+            LevelPeerStats peers = ChartStatsCalculator.levelPeers(statsMapper.findLevelPeerTiers(loaded.tableId(), info.level(), songDifficultyId));
+            levelPeers = peers == null ? null : new LevelPeers(peers.count(), peers.min(), peers.median(), peers.max());
+        }
+        BigDecimal deviation = self != null ? ChartStatsCalculator.deviation(avg, folder.avg()) : null;
+        BigDecimal deviationSe = self != null ? ChartStatsCalculator.deviationSe(songSe, folder.se()) : null;
+        long records = players.stream().mapToLong(ChartPlayerRow::playCount).sum();
+        return new ChartDetail(chart(info), pattern, players.size(), records, ChartStatsCalculator.display(avg), ChartStatsCalculator.display(median),
+                quartiles == null ? null : ChartStatsCalculator.display(quartiles.q1()), quartiles == null ? null : ChartStatsCalculator.display(quartiles.q3()),
+                ChartStatsCalculator.display(folder.avg()), ChartStatsCalculator.display(deviation), folder.avg() == null ? 0 : folder.compareCharts(),
+                folder.compareCharts(), compareBasis.key(), ChartStatsCalculator.display(songSe), ChartStatsCalculator.display(folder.se()),
+                ChartStatsCalculator.display(deviationSe), bins, levelPeers, players.size() < ChartStatsListService.LOW_SAMPLE_PLAYERS, loaded.meta());
+    }
+
+    /**
      * 채보별 공개 유저 목록. 정렬: rate = 최고 달성률 높은 순(기본), score = 레이팅 총점 높은 순, plays = 이 곡 저장 횟수 많은 순. 같으면 user_id 순.
      * 총점·티어는 후보 쿼리 한 번(ratedBatch)으로 구한다: 총점 정렬이면 이 채보의 공개 유저 전원, 아니면 이번 페이지의 유저만.
      */
     public Page<PlayerRow> players(Long actorId, Long songDifficultyId, String sort, int page, int size) {
+        return players(actorId, songDifficultyId, sort, null, page, size);
+    }
+
+    /**
+     * 위와 같고, bin(D123) = lt80|s|sp|ss|max 중 하나면 그 달성률 구간(히스토그램 막대)의 플레이어만 낸다. 비우면 전체, 밖의 값은 400이다.
+     * 응답의 개인 필드는 구간을 걸러도 그대로(닉네임·티어·총점·최고 달성률·횟수·마지막 플레이)이고 이메일·역할·Google ID는 없다.
+     */
+    public Page<PlayerRow> players(Long actorId, Long songDifficultyId, String sort, String bin, int page, int size) {
         requireAdmin(actorId);
         String key = sort == null || sort.isBlank() ? "rate" : sort;
         requireAllowed(key, PLAYER_SORTS);
+        RateBin binFilter = bin == null || bin.isBlank() ? null : RateBin.parse(bin);
         Loaded loaded = load();
         if (statsMapper.findChartInfo(songDifficultyId, loaded.tableId()) == null) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }
         List<ChartPlayerRow> all = new ArrayList<>(statsMapper.findPlayerRows(loaded.noteOption(), songDifficultyId, loaded.since()));
+        if (binFilter != null) {
+            all.removeIf(r -> RateBin.of(r.bestRate()) != binFilter);   // 구간은 서버가 같은 규칙(RateBin)으로 거른다: 화면이 경계를 다시 계산하지 않는다
+        }
         int pageSize = pageSize(size);
         int pageIndex = Math.max(page, 0);
         Comparator<ChartPlayerRow> byUser = Comparator.comparing(ChartPlayerRow::userId);

@@ -150,6 +150,47 @@ export interface ChartStatsSummary {
   meta: ChartStatsMeta;
 }
 
+/** 히스토그램 구간 키(서버 RateBin과 같다): 80 미만 / S 80~87.49 / S+ 87.50~94.99 / SS 95~99.99 / MAX 100.00. */
+export type RateBinKey = "lt80" | "s" | "sp" | "ss" | "max";
+
+/** 구간 개수. 개수뿐이고 개별 유저 값은 오지 않는다. */
+export type RateBins = Record<RateBinKey, number>;
+
+/** 미정 곡 상세: 같은 레벨 값을 가진 서열표 확정 채보의 개수·최소·중앙·최대(기준 난이도). 사실 정보뿐이다. */
+export interface LevelPeers {
+  count: number;
+  min: number;
+  median: number;
+  max: number;
+}
+
+/**
+ * 곡 상세 응답(D123, 서버 ChartStatsResponse.ChartDetail). 개별 유저 값은 없다.
+ * null = 표본 부족(평균·중앙값·SE·구간 개수는 3명 미만, 사분위는 5명 미만, 폴더 평균·편차는 비교 채보 3개 미만이거나 미정).
+ */
+export interface ChartStatsDetail {
+  chart: StatsChart;
+  pattern: string | null;
+  players: number;
+  records: number;
+  avgRate: number | null;
+  medianRate: number | null;
+  q1Rate: number | null;
+  q3Rate: number | null;
+  folderAvgRate: number | null;
+  deviation: number | null;
+  folderSampleCharts: number;
+  compareCharts: number;
+  basis: DeviationBasis;
+  songSe: number | null;
+  folderSe: number | null;
+  deviationSe: number | null;
+  bins: RateBins | null;
+  levelPeers: LevelPeers | null;
+  lowSample: boolean;
+  meta: ChartStatsMeta;
+}
+
 export interface StatsPlayerRow {
   userId: number;
   nickname: string;
@@ -188,8 +229,11 @@ export const chartStatsKeys = {
     ["admin", "chart-stats", "folder-user-records", viewerId, folder, unit, userId, page] as const,
   undecided: (viewerId: number, page: number) => ["admin", "chart-stats", "undecided", viewerId, page] as const,
   summary: (viewerId: number, chartId: number) => ["admin", "chart-stats", "summary", viewerId, chartId] as const,
-  players: (viewerId: number, chartId: number, sort: PlayerSort, page: number) =>
-    ["admin", "chart-stats", "players", viewerId, chartId, sort, page] as const,
+  players: (viewerId: number, chartId: number, sort: PlayerSort, page: number, bin: RateBinKey | null = null) =>
+    ["admin", "chart-stats", "players", viewerId, chartId, sort, page, bin] as const,
+  detail: (viewerId: number, chartId: number, basis: DeviationBasis) => ["admin", "chart-stats", "detail", viewerId, chartId, basis] as const,
+  /** 곡 상세의 `변경 이력 · 마지막 MM-DD`용(D45 데이터). 곡 상세 화면의 무한 목록(songs/{id}/tier-history)과 모양이 달라 키를 따로 쓴다. */
+  tierHistory: (viewerId: number, songId: number) => ["admin", "chart-stats", "tier-history", viewerId, songId] as const,
 };
 
 const BASE = "/admin/chart-stats";
@@ -228,16 +272,23 @@ export function fetchChartSummary(chartId: number, signal?: AbortSignal): Promis
   return apiFetch<ChartStatsSummary>(`${BASE}/charts/${chartId}/summary`, { signal });
 }
 
+/** bin(D123) = 히스토그램 구간(lt80|s|sp|ss|max). 비우면 전체. */
 export function fetchChartPlayers(
   chartId: number,
   sort: PlayerSort,
   page: number,
   signal?: AbortSignal,
+  bin: RateBinKey | null = null,
 ): Promise<ChartStatsPage<StatsPlayerRow>> {
   return apiFetch<ChartStatsPage<StatsPlayerRow>>(`${BASE}/charts/${chartId}/players`, {
-    query: { sort, page, size: CHART_STATS_PAGE_SIZE },
+    query: { sort, page, size: CHART_STATS_PAGE_SIZE, bin: bin ?? undefined },
     signal,
   });
+}
+
+/** 곡 상세(D123). basis는 폴더 평균의 비교 기준이고 all이면 보내지 않는다(서버 기본값). */
+export function fetchChartDetail(chartId: number, basis: DeviationBasis, signal?: AbortSignal): Promise<ChartStatsDetail> {
+  return apiFetch<ChartStatsDetail>(`${BASE}/charts/${chartId}/detail`, { query: { basis: basis === "all" ? undefined : basis }, signal });
 }
 
 // ---- 표시 도우미 ------------------------------------------------------------------------------------
@@ -271,9 +322,9 @@ export function chartKindText(chart: Pick<StatsChart, "part" | "difficulty" | "l
   return `${partLabel(chart.part)} | ${difficultyLabel(chart.difficulty)} ${chart.level.toFixed(2)}`;
 }
 
-/** 채보 상세 화면 주소 */
-export function chartStatsHref(chartId: number): string {
-  return `/admin/chart-stats/${chartId}`;
+/** 채보 상세 화면 주소. basis(D123)가 all이 아니면 주소 쿼리에 실어 비교 기준을 이어 간다. */
+export function chartStatsHref(chartId: number, basis: DeviationBasis = "all"): string {
+  return basis === "all" ? `/admin/chart-stats/${chartId}` : `/admin/chart-stats/${chartId}?basis=${basis}`;
 }
 
 /** 이 채보의 달성률(유저 줄): 100.00은 MAX, 그 외 둘째 자리. 유저 한 명의 값이라 다른 화면과 같은 규칙이다. */

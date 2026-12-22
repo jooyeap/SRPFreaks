@@ -84,6 +84,13 @@ describe("ChartStatsListTab (곡 목록, D122)", () => {
     return within(list).getAllByTestId("list-row");
   }
 
+  it("비교 기준을 바꿔 둔 목록의 줄 링크는 곡 상세 주소에 basis를 이어 준다(D123)", async () => {
+    renderTab("basis=part");
+    const first = (await rows())[0];
+
+    expect(within(first).getByRole("link", { name: "Nature 유저별 상세 보기" })).toHaveAttribute("href", "/admin/chart-stats/1?basis=part");
+  });
+
   it("줄은 곡명 / 파트·난이도 칩·속성·기준 / 편차 막대·값 / n·평균·±SE 세 줄이다", async () => {
     renderTab();
     const first = (await rows())[0];

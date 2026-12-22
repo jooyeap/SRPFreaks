@@ -260,4 +260,80 @@ class ChartStatsCalculatorTest {
         assertThatThrownBy(() -> CompareBasis.parse("PART")).isInstanceOf(com.srpfreaks.backend.common.error.ApiException.class);
         assertThatThrownBy(() -> CompareBasis.parse("x; DROP")).isInstanceOf(com.srpfreaks.backend.common.error.ApiException.class);
     }
+
+    // ---- 사분위·구간 개수·같은 레벨 요약 (D123)
+
+    private static List<BigDecimal> rates(String... values) {
+        return java.util.Arrays.stream(values).map(BigDecimal::new).toList();
+    }
+
+    @Test
+    void 사분위는_플레이어_5명_미만이면_null이다() {
+        assertThat(ChartStatsCalculator.quartiles(rates("90", "92", "94", "96"))).isNull();   // n=4
+        assertThat(ChartStatsCalculator.quartiles(rates())).isNull();
+    }
+
+    @Test
+    void 사분위_n이_5면_가운데_값을_뺀_아래_위_절반의_중앙값이다() {
+        // [90, 92, 94, 96, 98]: 중앙 94, 아래 [90, 92] -> 91, 위 [96, 98] -> 97
+        ChartStatsCalculator.Quartiles q = ChartStatsCalculator.quartiles(rates("98", "90", "94", "92", "96"));   // 순서가 섞여 들어와도 정렬한다
+
+        assertThat(q.q1()).isEqualByComparingTo("91");
+        assertThat(q.q3()).isEqualByComparingTo("97");
+    }
+
+    @Test
+    void 사분위_n이_6이면_반으로_가른_절반의_중앙값이다() {
+        // [88, 90, 92, 94, 96, 98]: 아래 [88, 90, 92] -> 90, 위 [94, 96, 98] -> 96
+        ChartStatsCalculator.Quartiles q = ChartStatsCalculator.quartiles(rates("88", "90", "92", "94", "96", "98"));
+
+        assertThat(q.q1()).isEqualByComparingTo("90");
+        assertThat(q.q3()).isEqualByComparingTo("96");
+    }
+
+    @Test
+    void 사분위_n이_8이면_절반이_짝수_개라_가운데_두_값의_평균이다() {
+        // [80, 82, 84, 86, 88, 90, 92, 94]: 아래 [80, 82, 84, 86] -> 83, 위 [88, 90, 92, 94] -> 91
+        ChartStatsCalculator.Quartiles q = ChartStatsCalculator.quartiles(rates("80", "82", "84", "86", "88", "90", "92", "94"));
+
+        assertThat(q.q1()).isEqualByComparingTo("83");
+        assertThat(q.q3()).isEqualByComparingTo("91");
+    }
+
+    @Test
+    void 구간_개수는_플레이어_3명_미만이면_null이고_3명이면_나온다() {
+        assertThat(ChartStatsCalculator.binCounts(rates("70", "85"))).isNull();                 // n=2
+        // n=3: 시안 ⑥ 예시 (~80: 2, S: 1)
+        assertThat(ChartStatsCalculator.binCounts(rates("70.00", "79.99", "80.00"))).containsExactly(2, 1, 0, 0, 0);
+    }
+
+    @Test
+    void 구간_개수는_다섯_구간에_나누어_세고_합이_인원과_같다() {
+        int[] counts = ChartStatsCalculator.binCounts(rates("10", "79.99", "80", "87.49", "87.50", "94.99", "95", "99.99", "100.00", "100.00"));
+
+        assertThat(counts).containsExactly(2, 2, 2, 2, 2);
+        assertThat(java.util.Arrays.stream(counts).sum()).isEqualTo(10);
+    }
+
+    @Test
+    void 같은_레벨_확정_채보가_3개_미만이면_null이다() {
+        assertThat(ChartStatsCalculator.levelPeers(rates("6.2", "6.9"))).isNull();
+        assertThat(ChartStatsCalculator.levelPeers(rates())).isNull();
+    }
+
+    @Test
+    void 같은_레벨_확정_채보_3개는_개수_최소_중앙_최대를_낸다() {
+        ChartStatsCalculator.LevelPeerStats stats = ChartStatsCalculator.levelPeers(rates("6.9", "6.2", "6.5"));
+
+        assertThat(stats.count()).isEqualTo(3);
+        assertThat(stats.min()).isEqualByComparingTo("6.2");
+        assertThat(stats.median()).isEqualByComparingTo("6.5");
+        assertThat(stats.max()).isEqualByComparingTo("6.9");
+    }
+
+    @Test
+    void 같은_레벨_확정_채보가_짝수_개면_중앙은_가운데_두_값의_평균이다() {
+        // [6.2, 6.4, 6.5, 6.9] -> (6.4 + 6.5) / 2 = 6.45
+        assertThat(ChartStatsCalculator.levelPeers(rates("6.5", "6.9", "6.2", "6.4")).median()).isEqualByComparingTo("6.45");
+    }
 }

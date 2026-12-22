@@ -87,6 +87,27 @@ public final class ChartStatsResponse {
                           BigDecimal folderAvgRate, BigDecimal deviation, int folderSampleCharts, Meta meta) {
     }
 
+    /**
+     * 곡 상세(D123). 곡 요약(Summary)에 신뢰 줄·범위 막대·히스토그램이 쓰는 값을 더한 응답이다(Summary는 곡 상세 카드가 쓰므로 그대로 둔다).
+     * pattern = 서열표 속성 글자(없으면 null). basis = 쓴 비교 기준, compareCharts = 비교에 쓸 수 있었던 채보 수(3개 미만이어도 실제 수),
+     * songSe·folderSe·deviationSe = D121 정의(표본이 모자라면 null). q1Rate·q3Rate = 사분위(플레이어 5명 미만이면 null),
+     * bins = 히스토그램 구간 개수(플레이어 3명 미만이면 null), levelPeers = 미정 곡만(같은 레벨 서열표 확정 채보가 3개 미만이면 null),
+     * lowSample = 플레이어 5명 미만. **개별 유저 값은 없다**(개수·요약 숫자뿐). 판정 값도 없다.
+     */
+    public record ChartDetail(Chart chart, String pattern, int players, long records, BigDecimal avgRate, BigDecimal medianRate,
+                              BigDecimal q1Rate, BigDecimal q3Rate, BigDecimal folderAvgRate, BigDecimal deviation, int folderSampleCharts,
+                              int compareCharts, String basis, BigDecimal songSe, BigDecimal folderSe, BigDecimal deviationSe,
+                              Bins bins, LevelPeers levelPeers, boolean lowSample, Meta meta) {
+    }
+
+    /** 히스토그램 구간 개수: lt80 = 80 미만, s = 80~87.49, sp = 87.50~94.99, ss = 95~99.99, max = 100.00(달성 단계 규칙과 같은 경계, RateBin). */
+    public record Bins(int lt80, int s, int sp, int ss, int max) {
+    }
+
+    /** 미정 곡 상세: 같은 레벨 값을 가진 서열표 확정 채보(기준 난이도 있음)의 개수·최소·중앙·최대(0.1 단위 기준 난이도, 중앙은 짝수 개일 때 소수 둘째 자리). 사실 정보뿐이다. */
+    public record LevelPeers(int count, BigDecimal min, BigDecimal median, BigDecimal max) {
+    }
+
     /** 채보별 공개 유저 한 줄. 총점·티어는 그 유저의 레이팅(유저 목록 D26과 같은 계산)이다. */
     public record PlayerRow(Long userId, String nickname, PlayerTierResponse tier, BigDecimal totalScore, BigDecimal bestRate,
                             long playCount, Instant lastPlayedAt) {
