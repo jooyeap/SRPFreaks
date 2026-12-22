@@ -186,7 +186,7 @@ export type GaugeModel =
       hi: number;
       /** 이 저장으로 경계를 넘는가(티어가 오름) */
       crossed: boolean;
-      /** 왼쪽 라벨 = 저장 전 티어 이름, 눈금 라벨 = 다음 티어 이름(넘으면 새 티어 이름) */
+      /** 왼쪽 라벨 = 저장 전 티어 이름, 눈금 라벨 = 눈금(hi)이 가리키는 경계의 티어 이름(= 저장 전 티어의 다음 티어). 두 단계 이상 넘어도 도착 티어가 아니라 이 경계의 이름이다 */
       leftName: string;
       nextName: string;
     }
@@ -207,7 +207,9 @@ export function gaugeModel(tierBefore: SheetTierInfo, tierAfter: SheetTierInfo):
     hi: tierBefore.nextMinScore,
     crossed,
     leftName: tierBefore.displayName,
-    nextName: crossed ? tierAfter.displayName : tierBefore.nextDisplayName,
+    // 눈금 숫자(hi)가 항상 저장 전 티어의 다음 경계라서 이름도 그 경계의 티어로 맞춘다. 한 단계만 넘으면 도착 티어와 같아 전과 같고,
+    // 두 단계 이상 넘으면(가져오기처럼 여러 곡이 한꺼번에 반영될 때) 도착 티어 이름이 붙어 숫자와 어긋나던 것을 바로잡는다
+    nextName: tierBefore.nextDisplayName,
   };
 }
 

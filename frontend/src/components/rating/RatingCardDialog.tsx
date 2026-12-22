@@ -8,7 +8,7 @@ import { buildCardModel, CARD_LAYOUTS, cardFileName, type CardLayout } from "@/l
 import { renderRatingCard } from "@/lib/rating-card-draw";
 import { useJackets } from "@/lib/jackets";
 import { useHistoryClose } from "@/lib/use-history-close";
-import { useExitPresence, type ExitPresence } from "@/lib/use-exit-presence";
+import { useExitPresence, type ExitPresence, ownEvent } from "@/lib/use-exit-presence";
 
 /**
  * 레이팅 카드 이미지 저장 (D44). 버튼을 누르면 창이 열리고, 브라우저 캔버스로 PNG를 만들어 미리 보여 준다. 서버로 아무것도 보내지 않는다.
@@ -125,7 +125,7 @@ function RatingCardDialog({
     <dialog
       ref={ref}
       aria-labelledby="rating-card-title"
-      onClose={onClose}
+      onClose={ownEvent(onClose)}
       {...dialogProps}
       onClick={(event) => {
         if (event.target === ref.current) onClose();

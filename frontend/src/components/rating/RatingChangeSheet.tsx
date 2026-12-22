@@ -23,7 +23,7 @@ import {
   type UntilLine,
 } from "@/lib/rating-sheet";
 import { tierChipLabel } from "@/lib/tier-chip";
-import { prefersReducedMotion } from "@/lib/use-exit-presence";
+import { prefersReducedMotion, ownEvent } from "@/lib/use-exit-presence";
 import { useHistoryClose } from "@/lib/use-history-close";
 
 /**
@@ -193,7 +193,7 @@ export function RatingSheetShell({
       aria-label={t("aria")}
       className="rs-dialog"
       style={vars}
-      onClose={onClose}
+      onClose={ownEvent(onClose)}
       onClick={(event) => {
         // 시트 바깥(::backdrop·여백) 클릭: 시트 패널 밖이면 닫는다
         if (!(event.target instanceof Node)) return;

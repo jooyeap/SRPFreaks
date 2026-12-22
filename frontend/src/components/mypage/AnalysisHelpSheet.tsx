@@ -6,7 +6,7 @@ import { BarFill } from "@/components/BarFill";
 import { RATED_CHART_COUNT } from "@/lib/chart-tier";
 import { scalePercent } from "@/lib/weakness";
 import { useHistoryClose } from "@/lib/use-history-close";
-import { useExitPresence } from "@/lib/use-exit-presence";
+import { useExitPresence, ownEvent } from "@/lib/use-exit-presence";
 
 /** 항목 번호 1~8. 제목·본문 키는 `AnalysisHelp.i{번호}Title` / `i{번호}Body`. */
 /** 항목 2 그림의 표본 평균(설명용, 실제 값이 아니다). */
@@ -99,7 +99,7 @@ export function AnalysisHelpSheet({ minCharts, minBandUsers }: { minCharts: numb
       <dialog
         ref={ref}
         aria-labelledby={titleId}
-        onClose={() => setOpen(false)}
+        onClose={ownEvent(() => setOpen(false))}
         {...exit.dialogProps}
         className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90vh] w-full max-w-none overflow-y-auto rounded-t-[20px] border border-line bg-card px-5 pb-5 pt-2.5 text-fg backdrop:bg-black/60 md:inset-0 md:m-auto md:max-w-md md:rounded-xl"
       >
