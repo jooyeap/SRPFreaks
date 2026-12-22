@@ -45,6 +45,8 @@ jobs:
         run: bash scripts/deploy/check-ci.test.sh
       - name: 배포 전 마이그레이션 변경 확인 스크립트
         run: bash scripts/deploy/migration-diff.test.sh
+      - name: 배포 ref → 40자리 커밋 SHA 확인·서버 이동 스크립트
+        run: bash scripts/deploy/checkout-sha.test.sh
       - name: nginx 경로 규칙(배포 중 안내 화면)
         run: bash scripts/deploy/nginx-config.test.sh
 
