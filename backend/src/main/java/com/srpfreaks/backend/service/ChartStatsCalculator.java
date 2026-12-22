@@ -1,6 +1,7 @@
 package com.srpfreaks.backend.service;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,8 @@ public final class ChartStatsCalculator {
     public static final int MIN_FOLDER_CHARTS = 3;
 
     private static final int SCALE = 6;
+    /** 제곱근 계산 정밀도(유효 자릿수). 결과는 SCALE로 맞춘다. */
+    private static final MathContext SQRT = new MathContext(30, RoundingMode.HALF_UP);
 
     private ChartStatsCalculator() {
     }
@@ -31,6 +34,17 @@ public final class ChartStatsCalculator {
 
     /** 폴더(같은 기준 난이도) 한 줄. avg는 표본이 충분한 채보가 {@link #MIN_FOLDER_CHARTS}개 이상일 때만 있다. delta는 이전 표본 충분 폴더 대비 증감. */
     public record FolderStat(BigDecimal tier, int chartCount, int sampledCharts, BigDecimal avg, BigDecimal delta) {
+    }
+
+    /**
+     * 편차(D121)용 폴더 비교 채보 한 개. part(GUITAR/BASS)·pattern(속성 라벨)은 비교 기준(basis)을 거르는 데만 쓰고, avg가 null이면 표본 부족이라 비교에서 빠진다.
+     * 이 채보들은 전부 레이팅 후보(ChartStatsMapper.findDeviationAggregates)라서 곡 평균과 폴더 평균이 같은 모집단이다.
+     */
+    public record CompareChart(Long chartId, BigDecimal tier, String part, String pattern, BigDecimal avg) {
+    }
+
+    /** 폴더 비교 결과. compareCharts = 비교에 쓸 수 있는 채보 수(3개 미만이어도 실제 수를 알려 준다), avg·se는 compareCharts가 {@link #MIN_FOLDER_CHARTS} 이상일 때만 있다. */
+    public record FolderCompare(int compareCharts, BigDecimal avg, BigDecimal se) {
     }
 
     /** 유저별 최고 달성률의 평균. 플레이어가 {@link #MIN_PLAYERS}명 미만이면 null. sum은 유저별 최고 달성률의 합이다. */
@@ -68,6 +82,69 @@ public final class ChartStatsCalculator {
         }
         return others.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
                 .divide(BigDecimal.valueOf(others.size()), SCALE, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 편차(D121)의 폴더 비교: 같은 폴더(sameFolder)에서 basis에 맞는 "다른" 채보들(self와 표본 부족 채보는 뺀다)의 평균값을 다시 평균한다(채보마다 같은 비중).
+     * basis=ALL은 폴더 전체, PATTERN은 self와 같은 속성, PART는 self와 같은 파트만 남긴다.
+     * 폴더 SE = 비교 채보 평균값들의 표본 SD ÷ √(비교 채보 수). 비교 채보가 {@link #MIN_FOLDER_CHARTS}개 미만이면 평균·SE 모두 null이다.
+     */
+    public static FolderCompare folderCompare(Long selfId, String selfPart, String selfPattern, CompareBasis basis, List<CompareChart> sameFolder) {
+        List<BigDecimal> others = sameFolder.stream()
+                .filter(c -> !c.chartId().equals(selfId) && c.avg() != null)
+                .filter(c -> switch (basis) {
+                    case ALL -> true;
+                    case PATTERN -> selfPattern != null && selfPattern.equals(c.pattern());
+                    case PART -> selfPart != null && selfPart.equals(c.part());
+                })
+                .map(CompareChart::avg)
+                .toList();
+        if (others.size() < MIN_FOLDER_CHARTS) {
+            return new FolderCompare(others.size(), null, null);
+        }
+        BigDecimal avg = others.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(others.size()), SCALE, RoundingMode.HALF_UP);
+        BigDecimal sd = sampleSd(others);
+        BigDecimal se = sd.divide(sqrt(BigDecimal.valueOf(others.size())), SCALE, RoundingMode.HALF_UP);
+        return new FolderCompare(others.size(), avg, se);
+    }
+
+    /** 표본 표준편차(n-1로 나눈다). 값이 2개 미만이면 null. 평균을 먼저 내고 편차 제곱을 더하는 방식이라 합·제곱합 방식보다 오차가 작다. */
+    public static BigDecimal sampleSd(List<BigDecimal> values) {
+        int n = values.size();
+        if (n < 2) {
+            return null;
+        }
+        BigDecimal mean = values.stream().reduce(BigDecimal.ZERO, BigDecimal::add).divide(BigDecimal.valueOf(n), 20, RoundingMode.HALF_UP);
+        BigDecimal squares = values.stream().map(v -> v.subtract(mean).pow(2)).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return sqrt(squares.divide(BigDecimal.valueOf(n - 1L), 20, RoundingMode.HALF_UP)).setScale(SCALE, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 곡 SE = 유저별 최고 달성률의 표본 SD ÷ √n. 플레이어가 {@link #MIN_PLAYERS}명 미만이면 null.
+     * 유저 목록을 따로 읽지 않으려고 쿼리가 준 합(sum)과 제곱합(sumSq)에서 낸다: 분산 = (제곱합 − 합²/n) / (n−1). DECIMAL 합이라 정확한 수로 계산하고,
+     * 부동소수 오차로 -0.0000001 같은 값이 나오지 않게 0 미만이면 0으로 맞춘다.
+     */
+    public static BigDecimal songSe(BigDecimal sum, BigDecimal sumSq, int players) {
+        if (players < MIN_PLAYERS || sum == null || sumSq == null) {
+            return null;
+        }
+        BigDecimal n = BigDecimal.valueOf(players);
+        BigDecimal variance = sumSq.subtract(sum.multiply(sum).divide(n, 20, RoundingMode.HALF_UP))
+                .divide(BigDecimal.valueOf(players - 1L), 20, RoundingMode.HALF_UP).max(BigDecimal.ZERO);
+        return sqrt(variance).divide(sqrt(n), SCALE, RoundingMode.HALF_UP);
+    }
+
+    /** 편차 오차폭 = √(곡 SE² + 폴더 SE²). 둘 중 하나라도 null이면 null. */
+    public static BigDecimal deviationSe(BigDecimal songSe, BigDecimal folderSe) {
+        if (songSe == null || folderSe == null) {
+            return null;
+        }
+        return sqrt(songSe.pow(2).add(folderSe.pow(2))).setScale(SCALE, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal sqrt(BigDecimal value) {
+        return value.signum() == 0 ? BigDecimal.ZERO : value.sqrt(SQRT);
     }
 
     /** 편차 = 곡 평균 - 폴더 평균(달성률 %p). 어느 한쪽이 없으면 null. */

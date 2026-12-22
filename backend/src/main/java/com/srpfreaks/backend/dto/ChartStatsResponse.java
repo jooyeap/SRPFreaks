@@ -36,9 +36,15 @@ public final class ChartStatsResponse {
                         BigDecimal level, BigDecimal tier) {
     }
 
-    /** 편차 목록 한 줄. deviation = avgRate - folderAvgRate(%p). folderSampleCharts = 폴더 평균에 쓴 비교 채보 수. */
+    /**
+     * 편차 목록 한 줄. deviation = avgRate - folderAvgRate(%p). folderSampleCharts = 폴더 평균에 쓴 비교 채보 수(폴더 표본 부족이면 0).
+     * D121: compareCharts = 비교에 쓸 수 있었던 채보 수(3개 미만이면 폴더 평균이 null이어도 실제 수), basis = 비교 기준(all/pattern/part),
+     * songSe = 유저별 최고 달성률의 표본 SD ÷ √n(플레이어 3명 이상일 때만), folderSe = 비교 채보 평균값의 표본 SD ÷ √비교 채보 수(3개 이상일 때만),
+     * deviationSe = √(songSe² + folderSe²)(둘 다 있을 때만). 값은 소수 둘째 자리로 반올림해 내려 준다. 판정 값은 없다.
+     */
     public record DeviationRow(Chart chart, int players, long records, BigDecimal avgRate, BigDecimal folderAvgRate,
-                               BigDecimal deviation, int folderSampleCharts) {
+                               BigDecimal deviation, int folderSampleCharts, int compareCharts, String basis,
+                               BigDecimal songSe, BigDecimal folderSe, BigDecimal deviationSe) {
     }
 
     /** 인기 목록 한 줄. records = 저장 횟수, players = 사람 수, recentRecords = 최근 7일 증가분(Asia/Seoul 달력 기준). */

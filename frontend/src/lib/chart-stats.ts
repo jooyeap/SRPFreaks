@@ -44,7 +44,19 @@ export interface DeviationRow {
   folderAvgRate: number | null;
   deviation: number | null;
   folderSampleCharts: number;
+  /**
+   * D121에서 서버가 내려 주는 값. 이 화면은 아직 쓰지 않아서(표시는 다음 PR) 모두 optional이다(옛 응답·테스트 데이터도 그대로 받는다).
+   * compareCharts = 비교에 쓸 수 있었던 채보 수, basis = 폴더 평균 비교 기준, songSe·folderSe·deviationSe = ±SE(표본이 모자라면 null).
+   */
+  compareCharts?: number;
+  basis?: DeviationBasis;
+  songSe?: number | null;
+  folderSe?: number | null;
+  deviationSe?: number | null;
 }
+
+/** 편차 폴더 평균의 비교 기준(D121): 같은 폴더의 다른 채보 전체 / 같은 속성 / 같은 파트. */
+export type DeviationBasis = "all" | "pattern" | "part";
 
 export interface PopularityRow {
   chart: StatsChart;

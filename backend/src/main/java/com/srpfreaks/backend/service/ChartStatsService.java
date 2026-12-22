@@ -30,12 +30,15 @@ import com.srpfreaks.backend.mapper.ChartAggregateRow;
 import com.srpfreaks.backend.mapper.ChartInfoRow;
 import com.srpfreaks.backend.mapper.ChartPlayerRow;
 import com.srpfreaks.backend.mapper.ChartStatsMapper;
+import com.srpfreaks.backend.mapper.DeviationAggregateRow;
 import com.srpfreaks.backend.mapper.FolderChartCountRow;
 import com.srpfreaks.backend.mapper.FolderRecordRow;
 import com.srpfreaks.backend.mapper.FolderUserRow;
 import com.srpfreaks.backend.repository.DifficultyTableRepository;
 import com.srpfreaks.backend.repository.UserRepository;
 import com.srpfreaks.backend.service.ChartStatsCalculator.ChartAvg;
+import com.srpfreaks.backend.service.ChartStatsCalculator.CompareChart;
+import com.srpfreaks.backend.service.ChartStatsCalculator.FolderCompare;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -97,27 +100,30 @@ public class ChartStatsService {
     // ---- 목록 --------------------------------------------------------------------------------------
 
     /**
-     * 편차 목록: 서열표 기준 난이도가 있는 채보. 편차 = 곡 평균 - 폴더 평균.
+     * 편차 목록: 레이팅 후보 채보(D121). 편차 = 곡 평균 - 폴더 평균.
+     * 곡 평균과 폴더 평균이 같은 모집단이 되도록 findDeviationAggregates(레이팅 후보 조건)만 쓴다. 그래서 속성이 없거나 '레이팅 제외'인 채보, 레이팅 반영이 꺼진 채보는
+     * 이 목록에 나오지 않는다(미정·인기 목록은 findChartAggregates 그대로라 영향이 없다).
+     * basis = 폴더 평균을 낼 비교 채보를 어떻게 고르나(all/pattern/part, {@link CompareBasis}). 밖의 값은 400.
      * 정렬 deviation = 편차의 절대값이 큰 순(폴더 평균에서 많이 벗어난 순, 부호는 화면에 +/-로 나온다), avg = 평균 높은 순, players = 플레이어 많은 순.
      * 표본 부족(값이 null)은 deviation·avg 정렬에서 맨 아래로 간다. 같으면 플레이어 수 → 채보 id 순이라 순서가 요청마다 바뀌지 않는다.
      */
-    public Page<DeviationRow> deviation(Long actorId, String sort, int page, int size) {
+    public Page<DeviationRow> deviation(Long actorId, String sort, String basis, int page, int size) {
         requireAdmin(actorId);
         String key = sort == null || sort.isBlank() ? "deviation" : sort;
         requireAllowed(key, DEVIATION_SORTS);
-        Loaded loaded = load();
+        CompareBasis compareBasis = CompareBasis.parse(basis);   // DB를 읽기 전에 화이트리스트로 거른다
+        DeviationLoaded loaded = loadDeviation();
         List<DeviationRow> rows = new ArrayList<>();
-        for (ChartAggregateRow row : loaded.rows()) {
-            if (row.tier() == null) {
-                continue;   // 미정은 편차를 낼 폴더가 없다(미정 목록에서 본다)
-            }
+        for (DeviationAggregateRow row : loaded.rows()) {
             BigDecimal avg = ChartStatsCalculator.average(row.sumRate(), row.players());
-            BigDecimal folderAvg = ChartStatsCalculator.folderAverage(row.songDifficultyId(), loaded.folder(row.tier()));
-            BigDecimal deviation = ChartStatsCalculator.deviation(avg, folderAvg);
-            int sample = folderAvg == null ? 0 : (int) loaded.folder(row.tier()).stream()
-                    .filter(c -> !c.chartId().equals(row.songDifficultyId()) && c.avg() != null).count();
+            FolderCompare folder = ChartStatsCalculator.folderCompare(row.songDifficultyId(), row.part(), row.pattern(), compareBasis, loaded.folder(row.tier()));
+            BigDecimal deviation = ChartStatsCalculator.deviation(avg, folder.avg());
+            BigDecimal songSe = ChartStatsCalculator.songSe(row.sumRate(), row.sumSqRate(), row.players());
             rows.add(new DeviationRow(chart(row), row.players(), row.records(), ChartStatsCalculator.display(avg),
-                    ChartStatsCalculator.display(folderAvg), ChartStatsCalculator.display(deviation), sample));
+                    ChartStatsCalculator.display(folder.avg()), ChartStatsCalculator.display(deviation),
+                    folder.avg() == null ? 0 : folder.compareCharts(), folder.compareCharts(), compareBasis.key(),
+                    ChartStatsCalculator.display(songSe), ChartStatsCalculator.display(folder.se()),
+                    ChartStatsCalculator.display(ChartStatsCalculator.deviationSe(songSe, folder.se()))));
         }
         Comparator<DeviationRow> byPlayers = Comparator.comparingInt(DeviationRow::players).reversed()
                 .thenComparing(r -> r.chart().songDifficultyId());
@@ -271,7 +277,8 @@ public class ChartStatsService {
     /** 채보 요약: 인원·기록 수·평균·중앙값·폴더 평균·편차. 곡 상세의 관리자 카드와 유저별 상세 화면이 같이 쓴다. 없거나 삭제된 채보는 404. */
     public Summary summary(Long actorId, Long songDifficultyId) {
         requireAdmin(actorId);
-        Loaded loaded = load();
+        // 폴더 평균·편차는 편차 목록과 같은 모집단(레이팅 후보, D121)·같은 기준(basis=all)으로 낸다. 목록과 요약의 숫자가 어긋나지 않게 한 곳의 정의를 쓴다.
+        DeviationLoaded loaded = loadDeviation();
         ChartInfoRow info = statsMapper.findChartInfo(songDifficultyId, loaded.tableId());
         if (info == null) {
             throw new ApiException(ErrorCode.NOT_FOUND);
@@ -284,14 +291,16 @@ public class ChartStatsService {
         BigDecimal folderAvg = null;
         int sample = 0;
         if (info.tier() != null) {
-            List<ChartAvg> folder = loaded.folder(info.tier());
-            folderAvg = ChartStatsCalculator.folderAverage(songDifficultyId, folder);
-            sample = folderAvg == null ? 0 : (int) folder.stream().filter(c -> !c.chartId().equals(songDifficultyId) && c.avg() != null).count();
+            FolderCompare folder = ChartStatsCalculator.folderCompare(songDifficultyId, null, null, CompareBasis.ALL, loaded.folder(info.tier()));
+            folderAvg = folder.avg();
+            sample = folderAvg == null ? 0 : folder.compareCharts();
         }
+        // 이 채보 자신이 레이팅 후보(편차 목록에 나오는 채보)일 때만 편차를 낸다: 후보가 아닌 채보의 평균(모든 기록)과 후보 폴더 평균을 빼면 서로 다른 모집단 비교가 된다.
+        boolean candidate = loaded.rows().stream().anyMatch(r -> r.songDifficultyId().equals(songDifficultyId));
+        BigDecimal deviation = candidate ? ChartStatsCalculator.deviation(avg, folderAvg) : null;
         long records = players.stream().mapToLong(ChartPlayerRow::playCount).sum();
         return new Summary(chart(info), players.size(), records, ChartStatsCalculator.display(avg), ChartStatsCalculator.display(median),
-                ChartStatsCalculator.display(folderAvg), ChartStatsCalculator.display(ChartStatsCalculator.deviation(avg, folderAvg)),
-                sample, loaded.meta());
+                ChartStatsCalculator.display(folderAvg), ChartStatsCalculator.display(deviation), sample, loaded.meta());
     }
 
     /**
@@ -346,21 +355,50 @@ public class ChartStatsService {
     }
 
     private Loaded load() {
-        // 기록 옵션과 서열표는 레이팅과 같은 설정(SRN+, D25)을 쓴다. 한 곳에서만 정한다.
-        NoteOption option = skillService.ratingConfig().noteOption();
-        String noteOption = option.name();
-        Long tableId = difficultyTableRepository.findFirstByNoteOptionAndStatusOrderByIdAsc(option, TableStatus.ACTIVE)
-                .map(t -> t.getId()).orElse(null);
-        LocalDateTime since = sinceUtc();
-        List<ChartAggregateRow> rows = statsMapper.findChartAggregates(noteOption, tableId, since);
+        Base base = base();
+        List<ChartAggregateRow> rows = statsMapper.findChartAggregates(base.noteOption(), base.tableId(), base.since());
         List<ChartAvg> avgs = rows.stream()
                 .map(r -> new ChartAvg(r.songDifficultyId(), r.tier(), ChartStatsCalculator.average(r.sumRate(), r.players())))
                 .toList();
         Map<BigDecimal, List<ChartAvg>> folders = avgs.stream()
                 .filter(c -> c.tier() != null)
                 .collect(Collectors.groupingBy(c -> c.tier().setScale(1, RoundingMode.HALF_UP)));
-        Meta meta = new Meta(statsMapper.countPublicUsers(), ChartStatsCalculator.MIN_PLAYERS, ChartStatsCalculator.MIN_FOLDER_CHARTS, RECENT_DAYS);
-        return new Loaded(noteOption, tableId, since, rows, avgs, folders, meta);
+        return new Loaded(base.noteOption(), base.tableId(), base.since(), rows, avgs, folders, meta());
+    }
+
+    /** 기록 옵션·서열표·최근 7일 기준. 읽기 묶음 두 가지(load, loadDeviation)가 같은 기준을 쓰도록 한 곳에서 정한다. */
+    private record Base(String noteOption, Long tableId, LocalDateTime since) {
+    }
+
+    private Base base() {
+        // 기록 옵션과 서열표는 레이팅과 같은 설정(SRN+, D25)을 쓴다. 한 곳에서만 정한다.
+        NoteOption option = skillService.ratingConfig().noteOption();
+        Long tableId = difficultyTableRepository.findFirstByNoteOptionAndStatusOrderByIdAsc(option, TableStatus.ACTIVE)
+                .map(t -> t.getId()).orElse(null);
+        return new Base(option.name(), tableId, sinceUtc());
+    }
+
+    private Meta meta() {
+        return new Meta(statsMapper.countPublicUsers(), ChartStatsCalculator.MIN_PLAYERS, ChartStatsCalculator.MIN_FOLDER_CHARTS, RECENT_DAYS);
+    }
+
+    /** 편차(D121) 전용 읽기 묶음: 레이팅 후보 채보의 집계 + 폴더별 비교 채보(파트·속성 포함). 서열표가 없으면 비어 있다. */
+    private record DeviationLoaded(String noteOption, Long tableId, LocalDateTime since, List<DeviationAggregateRow> rows,
+                                   Map<BigDecimal, List<CompareChart>> folders, Meta meta) {
+
+        List<CompareChart> folder(BigDecimal tier) {
+            return folders.getOrDefault(tier.setScale(1, RoundingMode.HALF_UP), List.of());
+        }
+    }
+
+    private DeviationLoaded loadDeviation() {
+        Base base = base();
+        List<DeviationAggregateRow> rows = base.tableId() == null ? List.of()
+                : statsMapper.findDeviationAggregates(base.noteOption(), base.tableId(), PatternType.EXCLUDED.getLabel(), base.since());
+        Map<BigDecimal, List<CompareChart>> folders = rows.stream()
+                .map(r -> new CompareChart(r.songDifficultyId(), r.tier(), r.part(), r.pattern(), ChartStatsCalculator.average(r.sumRate(), r.players())))
+                .collect(Collectors.groupingBy(c -> c.tier().setScale(1, RoundingMode.HALF_UP)));
+        return new DeviationLoaded(base.noteOption(), base.tableId(), base.since(), rows, folders, meta());
     }
 
     /** 최근 7일의 시작: Asia/Seoul 달력으로 오늘 포함 7일 전(= 6일 전)의 0시를 UTC 시각으로 바꾼 값. created_at은 UTC로 저장돼 있다. */
@@ -421,6 +459,11 @@ public class ChartStatsService {
     }
 
     private static Chart chart(ChartAggregateRow r) {
+        return new Chart(r.songDifficultyId(), r.songId(), r.title(), InstrumentPart.valueOf(r.part()), DifficultyType.valueOf(r.difficulty()),
+                r.level(), r.tier());
+    }
+
+    private static Chart chart(DeviationAggregateRow r) {
         return new Chart(r.songDifficultyId(), r.songId(), r.title(), InstrumentPart.valueOf(r.part()), DifficultyType.valueOf(r.difficulty()),
                 r.level(), r.tier());
     }
