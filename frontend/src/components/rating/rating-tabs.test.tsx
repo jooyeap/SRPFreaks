@@ -67,11 +67,11 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("탭 `레이팅 | 후보곡 | 저장 내역`이 상태 줄·도구 칩 아래에 있고, 처음에는 레이팅 목록이 보인다", async () => {
+  it("탭 `레이팅 | 후보곡 | 저장 내역 | 플레이 결산`이 상태 줄·도구 칩 아래에 있고, 처음에는 레이팅 목록이 보인다", async () => {
     renderView();
     const list = await screen.findByRole("tablist", { name: "레이팅 보기" });
     const tabs = within(list).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["레이팅", "후보곡", "저장 내역"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["레이팅", "후보곡", "저장 내역", "플레이 결산"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     expect(list).toHaveClass("flex", "gap-0.5", "rounded-xl", "border", "border-line", "bg-card", "p-0.5");
     expect(tabs[0]).toHaveClass("min-h-10", "flex-1", "rounded-lg", "px-1", "text-[13px]", "bg-chip-on-bg", "text-chip-on-fg", "font-bold");
@@ -85,6 +85,15 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
     expect(chip.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // 열기 전에는 후보곡을 받지 않는다
     expect(calls("/candidates")).toHaveLength(0);
+  });
+
+  it("플레이 결산 탭(D126): 이 기기에 저장된 기록 안내가 보이고 서버에는 따로 요청하지 않는다", async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole("tab", { name: "플레이 결산" }));
+    expect(await screen.findByText("이 기기에 저장된 기록입니다. 브라우저 데이터를 지우거나 기기를 바꾸면 보이지 않습니다.")).toBeInTheDocument();
+    expect(screen.getByRole("tabpanel", { name: "플레이 결산" })).toBeInTheDocument();
+    expect(calls("/records")).toHaveLength(0);
+    expect(calls("/play")).toHaveLength(0);
   });
 
   it("후보곡 탭: 접지 않고 그룹 두 개를 바로 보이고, 순위 범위는 API 값으로 만들며, 줄마다 순위와 `진입선까지 N점`이 있다", async () => {
@@ -161,7 +170,7 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
 
   it("키보드: 선택된 탭만 Tab으로 들어가고, 좌우 화살표·Home·End로 옮기면 바로 선택되고 포커스가 따라간다", async () => {
     renderView();
-    const [list, candidatesTab, history] = await screen.findAllByRole("tab");
+    const [list, candidatesTab, history, playResult] = await screen.findAllByRole("tab");
     expect(list).toHaveAttribute("tabindex", "0");
     expect(candidatesTab).toHaveAttribute("tabindex", "-1");
     list.focus();
@@ -170,14 +179,16 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
     expect(candidatesTab).toHaveFocus();
     expect(candidatesTab).toHaveAttribute("tabindex", "0");
     expect(list).toHaveAttribute("tabindex", "-1");
-    fireEvent.keyDown(candidatesTab, { key: "End" });
+    fireEvent.keyDown(candidatesTab, { key: "ArrowRight" });
     await waitFor(() => expect(history).toHaveAttribute("aria-selected", "true"));
-    expect(history).toHaveFocus();
-    fireEvent.keyDown(history, { key: "ArrowRight" }); // 끝에서 오른쪽은 처음으로
+    fireEvent.keyDown(history, { key: "End" });
+    await waitFor(() => expect(playResult).toHaveAttribute("aria-selected", "true"));
+    expect(playResult).toHaveFocus();
+    fireEvent.keyDown(playResult, { key: "ArrowRight" }); // 끝에서 오른쪽은 처음으로
     await waitFor(() => expect(list).toHaveAttribute("aria-selected", "true"));
     fireEvent.keyDown(list, { key: "ArrowLeft" }); // 처음에서 왼쪽은 끝으로
-    await waitFor(() => expect(history).toHaveAttribute("aria-selected", "true"));
-    fireEvent.keyDown(history, { key: "Home" });
+    await waitFor(() => expect(playResult).toHaveAttribute("aria-selected", "true"));
+    fireEvent.keyDown(playResult, { key: "Home" });
     await waitFor(() => expect(list).toHaveAttribute("aria-selected", "true"));
     expect(list).toHaveFocus();
   });

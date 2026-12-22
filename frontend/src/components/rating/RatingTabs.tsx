@@ -3,13 +3,14 @@
 import { useRef, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 
-/** 마이페이지 레이팅 화면 탭(시안 Me3, D112): `레이팅 | 후보곡 | 저장 내역`. 선택은 화면 안 상태일 뿐 주소·기기에 저장하지 않는다. */
-export type RatingTabKey = "list" | "candidates" | "history";
+/** 마이페이지 레이팅 화면 탭(시안 Me3, D112): `레이팅 | 후보곡 | 저장 내역 | 플레이 결산`(플레이 결산은 D126). 선택은 화면 안 상태일 뿐 주소·기기에 저장하지 않는다. */
+export type RatingTabKey = "list" | "candidates" | "history" | "playResult";
 
-const TABS: readonly { key: RatingTabKey; labelKey: "Rating.tabList" | "Rating.tabCandidates" | "Rating.tabHistory" }[] = [
+const TABS: readonly { key: RatingTabKey; labelKey: "Rating.tabList" | "Rating.tabCandidates" | "Rating.tabHistory" | "Rating.tabPlayResult" }[] = [
   { key: "list", labelKey: "Rating.tabList" },
   { key: "candidates", labelKey: "Rating.tabCandidates" },
   { key: "history", labelKey: "Rating.tabHistory" },
+  { key: "playResult", labelKey: "Rating.tabPlayResult" },
 ];
 
 export const RATING_PANEL_ID = "rating-tabpanel";

@@ -6,6 +6,7 @@ import { apiFetch, setAuthLostHandler } from "@/lib/api";
 import type { AuthResponse } from "@/lib/api-types";
 import { clearAccessToken, getAccessToken } from "@/lib/auth-token";
 import { loadGoogleIdentity } from "@/lib/google";
+import { PLAY_RESULT_KEY_PREFIX } from "@/lib/play-result-store";
 
 // 실제 구글 스크립트를 불러오지 않도록 가짜로 바꾼다
 const disableAutoSelect = vi.fn();
@@ -125,6 +126,20 @@ describe("AuthProvider", () => {
     fireEvent.click(await screen.findByRole("button", { name: "로그아웃" }));
     await waitFor(() => expect(screen.getByRole("link", { name: "로그인" })).toBeInTheDocument());
     expect(getAccessToken()).toBeNull();
+  });
+
+  it("로그아웃하면 플레이 결산(D126)이 이 기기에 둔 시작 스냅샷·결산 기록을 지운다(탈퇴도 logout을 거친다)", async () => {
+    localStorage.setItem(`${PLAY_RESULT_KEY_PREFIX}start.1`, "{}");
+    localStorage.setItem(`${PLAY_RESULT_KEY_PREFIX}log.1`, "[]");
+    localStorage.setItem("srp.showJackets", "1"); // 다른 기능의 키는 그대로
+    fetchMock.mockResolvedValueOnce(json(AUTH)); // 시작 복구
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 })); // 로그아웃 호출
+    render(<AuthProvider><AuthControls /></AuthProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "로그아웃" }));
+    await waitFor(() => expect(screen.getByRole("link", { name: "로그인" })).toBeInTheDocument());
+    expect(localStorage.getItem(`${PLAY_RESULT_KEY_PREFIX}start.1`)).toBeNull();
+    expect(localStorage.getItem(`${PLAY_RESULT_KEY_PREFIX}log.1`)).toBeNull();
+    expect(localStorage.getItem("srp.showJackets")).toBe("1");
   });
 
   it("로그아웃하면 구글 자동 로그인 선택도 끈다 (공용 PC에서 이전 계정으로 바로 로그인되지 않게)", async () => {

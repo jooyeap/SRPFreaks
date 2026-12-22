@@ -14,6 +14,7 @@ import { PlayersPreview } from "@/components/home/PlayersPreview";
 import { ProgressCard, type ProgressPanel } from "@/components/home/ProgressCard";
 import { RatingSummary } from "@/components/rating/RatingSummary";
 import { HomeSnapshotLine } from "@/components/home/HomeSnapshotLine";
+import { PlayResultStart } from "@/components/play-result/PlayResultStart";
 import {
   allGroupsKey,
   fetchAllTierGroups,
@@ -134,6 +135,7 @@ export function HomeDashboard({ userId, name }: { userId: number; name: string }
       )}
       {/* 레이팅 기록 한 줄(점수가 바뀌었을 때만 보인다). 레이팅을 불러온 뒤에만 그린다 */}
       {skill.data ? <HomeSnapshotLine userId={userId} /> : null}
+      <PlayResultStart userId={userId} />
 
       {/* 폴더 히어로 + 이웃 폴더 칩(시안 개선 B): 내 평균 난이도를 알고 그 폴더가 있을 때만 */}
       {groups.data ? <HomeFolderHero groups={decidedGroups(groups.data)} average={playLevel.data?.status === "READY" ? playLevel.data.tier : null} /> : null}
