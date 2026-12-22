@@ -11,7 +11,7 @@ import { SongJumpCandidates } from "@/components/songs/SongJumpCandidates";
 import { SongSearchBox } from "@/components/songs/SongSearchBox";
 import { SongSuggestions } from "@/components/songs/SongSuggestions";
 import { CANDIDATES_SIZE, fetchChartCandidates } from "@/lib/song-list";
-import { useExitPresence } from "@/lib/use-exit-presence";
+import { useExitPresence, ownEvent } from "@/lib/use-exit-presence";
 import { useHistoryClose } from "@/lib/use-history-close";
 
 /** 오버레이 안 검색 입력칸의 id. 열리면 여기로 포커스를 준다 */
@@ -106,7 +106,7 @@ function SearchOverlay({ open, userId, onClose, onNavigate }: { open: boolean; u
     <dialog
       ref={ref}
       aria-label={t("Home.searchTitle")}
-      onClose={onClose}
+      onClose={ownEvent(onClose)}
       {...exit.dialogProps}
       // type="search" 입력칸은 글자가 있을 때 Esc를 "지우기"로 먼저 쓰고 창은 닫지 않는다(브라우저 기본 동작). 검색 오버레이에서는
       // Esc 한 번에 닫혀야 하므로 keydown에서 직접 닫는다. preventDefault로 입력칸 지우기와 cancel 이벤트의 이중 처리를 막는다.

@@ -62,6 +62,38 @@ describe("날짜와 메모 검사", () => {
   });
 });
 
+describe("수정 요청의 플레이 시각·플랫폼 보존", () => {
+  const existing = { playedAt: "2026-10-04T05:30:12.345Z", platform: "ARCADE" }; // 서울 2026-10-04 14:30
+  const sameDay = "2026-10-04";
+
+  it("날짜를 그대로 두면 원래 playedAt과 platform을 그대로 보낸다", () => {
+    const body = toRecordRequest(1, values({ playedDate: sameDay, memo: "메모만 수정" }), existing);
+    expect(body.playedAt).toBe(existing.playedAt);
+    expect(body.platform).toBe("ARCADE");
+  });
+
+  it("날짜를 바꾸면 그날 서울 0시를 보내고 platform은 유지한다", () => {
+    const body = toRecordRequest(1, values({ playedDate: "2026-10-03" }), existing);
+    expect(body.playedAt).toBe("2026-10-02T15:00:00.000Z");
+    expect(body.platform).toBe("ARCADE");
+  });
+
+  it("기존 platform이 null이면 null을 보낸다", () => {
+    expect(toRecordRequest(1, values({ playedDate: sameDay }), { ...existing, platform: null }).platform).toBeNull();
+  });
+
+  it("기존 playedAt이 없으면(null) 날짜 칸 값으로 서울 0시를 보낸다", () => {
+    const body = toRecordRequest(1, values({ playedDate: TODAY }), { playedAt: null, platform: null });
+    expect(body.playedAt).toBe("2026-10-04T15:00:00.000Z");
+  });
+
+  it("새 기록(existing 없음)은 서울 0시이고 platform 키를 보내지 않는다", () => {
+    const body = toRecordRequest(1, values({ playedDate: sameDay }));
+    expect(body.playedAt).toBe("2026-10-03T15:00:00.000Z");
+    expect("platform" in body).toBe(false);
+  });
+});
+
 describe("요청 변환", () => {
   it("서울 날짜를 서울 0시의 UTC 시각으로 바꾼다", () => {
     expect(seoulDateToInstant("2026-10-05")).toBe("2026-10-04T15:00:00.000Z");

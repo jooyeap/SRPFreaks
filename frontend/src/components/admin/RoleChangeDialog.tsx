@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import type { Role } from "@/lib/api-types";
 import { ASSIGNABLE_ROLES, roleLabel } from "@/lib/admin";
 import { useHistoryClose } from "@/lib/use-history-close";
-import { useExitPresence } from "@/lib/use-exit-presence";
+import { useExitPresence, ownEvent } from "@/lib/use-exit-presence";
 
 /**
  * 역할 변경 작은 창 (데스크톱 사용자 표, D79). 브라우저 기본 <dialog>(showModal)를 쓴다(ConfirmDialog와 같은 방식).
@@ -61,7 +61,7 @@ export function RoleChangeDialog({
     <dialog
       ref={ref}
       aria-labelledby="role-dialog-title"
-      onClose={onCancel}
+      onClose={ownEvent(onCancel)}
       {...exit.dialogProps}
       onClick={(event) => {
         if (event.target === ref.current && !pending) {

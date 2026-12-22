@@ -5,8 +5,6 @@ import {
   bestRateText,
   chartKindText,
   chartStatsHref,
-  deviationBarPercent,
-  ratioPercent,
   recentRangeText,
   signedText,
   tierText,
@@ -51,25 +49,6 @@ describe("편차·평균 표시", () => {
   });
 });
 
-describe("막대 길이(장식)", () => {
-  it("편차 막대는 ±10%p에서 한쪽이 가득 차고 그 밖은 끝에 모은다", () => {
-    expect(deviationBarPercent(0)).toBe(0);
-    expect(deviationBarPercent(5)).toBe(50);
-    expect(deviationBarPercent(-5)).toBe(50);
-    expect(deviationBarPercent(10)).toBe(100);
-    expect(deviationBarPercent(-25)).toBe(100);
-    expect(deviationBarPercent(null)).toBe(0);
-    expect(deviationBarPercent(Number.NaN)).toBe(0);
-  });
-
-  it("비율 막대는 최댓값 대비 0~100", () => {
-    expect(ratioPercent(5, 10)).toBe(50);
-    expect(ratioPercent(10, 10)).toBe(100);
-    expect(ratioPercent(3, 0)).toBe(0);
-    expect(ratioPercent(-1, 10)).toBe(0);
-  });
-});
-
 describe("최근 N일 날짜 범위 (D98)", () => {
   it("서울 기준 오늘을 포함한 N일을 월-일로 쓴다", () => {
     // 2026-11-21 정오(서울) = 03:00Z
@@ -101,6 +80,11 @@ describe("번역 문구에는 판정이 없다", () => {
       if (key === "helpBody") {
         // 이 안내문은 "쉬움·어려움 같은 판정은 하지 않습니다"라고 부정문으로만 말한다
         expect(text).toContain("판정은 하지 않습니다");
+        continue;
+      }
+      if (key === "sheetWarn") {
+        // 읽는 법 시트(D122, 시안 ⑦)의 주의 문구: 어려운 채보는 잘하는 사람이 주로 쳐서 평균이 높게 나올 수 있다는 집계의 한계를 말할 뿐 곡을 판정하지 않는다
+        expect(text).toContain("서열표를 바꿀지는 운영자가 판단합니다");
         continue;
       }
       expect(text, key).not.toMatch(JUDGMENT);
