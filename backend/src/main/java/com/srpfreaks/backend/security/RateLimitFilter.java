@@ -39,7 +39,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith(pathPrefix);
+        // 디코딩된 경로로 비교한다(RequestPaths 참고). 원본 URI로 비교하면 인코딩된 글자가 섞인 요청이 제한을 건너뛴다
+        return !RequestPaths.decodedPath(request).startsWith(pathPrefix);
     }
 
     @Override
