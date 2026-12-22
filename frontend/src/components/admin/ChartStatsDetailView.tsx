@@ -26,6 +26,7 @@ import {
   type DeviationBasis,
   type PlayerSort,
   type RateBinKey,
+  type StatsChart,
 } from "@/lib/chart-stats";
 import { binText, levelPeersTexts, rateNumberText } from "@/lib/chart-stats-detail";
 import { LIST_BASES, listDeviationText, listSeText } from "@/lib/chart-stats-list";
@@ -43,6 +44,8 @@ const PLAYER_COLUMNS = "lg:grid-cols-[minmax(0,1fr)_120px_104px_104px_88px_112px
  * 판정은 하지 않는다. 숫자와 모양만 있고, 서버는 개별 유저 값을 구간 개수 말고는 주지 않는다.
  *
  * basis(비교 기준)는 주소 쿼리가 저장소다: 위(페이지)가 읽어 내려 주고, 바꾸면 onBasisChange로 올려 주소를 바꾼다.
+ * `embedded`(PC 목록+상세 나란히, 시안 ⑧, D125)는 같은 내용을 목록 오른쪽 칸에 넣는 모양이다: 뒤로 가기 링크 대신 헤더 오른쪽에 `서열표에서 수정` 버튼을 두고(입구 카드의 같은 줄은 뺀다),
+ * 좁은 칸이라 플레이어 목록은 표 대신 모바일의 쌓는 모양(stacked)을 쓴다. 보이는 정보는 모바일과 같다.
  * band(플레이어 구간, D124)도 같다(onBandChange). 요약 카드 `플레이어 구간별`은 곡 전체 기준 한 번만 읽고(구간을 골라도 같은 값), 구간 칩은 목록과 산점도의 강조만 바꾼다.
  */
 export function ChartStatsDetailView({
@@ -52,6 +55,7 @@ export function ChartStatsDetailView({
   onBasisChange,
   band = null,
   onBandChange,
+  embedded = false,
 }: {
   viewerId: number;
   chartId: number;
@@ -59,6 +63,8 @@ export function ChartStatsDetailView({
   onBasisChange?: (next: DeviationBasis) => void;
   band?: BandKey | null;
   onBandChange?: (next: BandKey | null) => void;
+  /** PC 오른쪽 칸에 넣는 모양(뒤로 가기 링크 없음, 헤더에 수정 버튼) */
+  embedded?: boolean;
 }) {
   const t = useTranslations("ChartStats");
   const detail = useQuery({
@@ -92,10 +98,12 @@ export function ChartStatsDetailView({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
-        <Link href="/admin/chart-stats" aria-label={t("detailBackAria")} title={t("detailBackAria")} className={BACK_BUTTON_CLASS}>
-          <BackArrow />
-        </Link>
-        {data ? <Header data={data} /> : <h1 className="text-xl font-semibold text-fg">{t("title")}</h1>}
+        {embedded ? null : (
+          <Link href="/admin/chart-stats" aria-label={t("detailBackAria")} title={t("detailBackAria")} className={BACK_BUTTON_CLASS}>
+            <BackArrow />
+          </Link>
+        )}
+        {data ? <Header data={data} embedded={embedded} /> : embedded ? null : <h1 className="text-xl font-semibold text-fg">{t("title")}</h1>}
       </div>
 
       <ListState
@@ -128,10 +136,11 @@ export function ChartStatsDetailView({
               band={bandValue}
               bandPlayers={bands.data ? bands.data.bands.find((row) => row.band === bandValue)?.players ?? null : null}
               onBand={changeBand}
+              embedded={embedded}
               playersOpen={playersOpen}
               onTogglePlayers={() => setPlayersOpen((open) => !open)}
             />
-            {playersOpen ? <PlayersSection key={`${bin ?? "all"}-${bandValue ?? "all"}`} viewerId={viewerId} chartId={chartId} bin={bin} band={bandValue} /> : null}
+            {playersOpen ? <PlayersSection key={`${bin ?? "all"}-${bandValue ?? "all"}`} viewerId={viewerId} chartId={chartId} bin={bin} band={bandValue} stacked={embedded} /> : null}
           </>
         ) : null}
       </ListState>
@@ -139,25 +148,41 @@ export function ChartStatsDetailView({
   );
 }
 
-/** 곡명 + 파트·난이도 칩 + 속성 태그(없으면 미정 태그) + 기준 난이도(미정이면 없음). */
-function Header({ data }: { data: ChartStatsDetail }) {
+/** 서열표에서 이 채보를 고치는(정하는) 곳: 곡 상세의 서열표 편집 화면. 입구 카드와 PC 헤더 버튼이 같이 쓴다. */
+function editHrefOf(chart: StatsChart): string {
+  return `/songs/${chart.songId}?chart=${chart.songDifficultyId}`;
+}
+
+/** 곡명 + 파트·난이도 칩 + 속성 태그(없으면 미정 태그) + 기준 난이도(미정이면 없음). PC(embedded)는 오른쪽에 `서열표에서 수정` 버튼(시안 ⑧). */
+function Header({ data, embedded }: { data: ChartStatsDetail; embedded: boolean }) {
   const t = useTranslations("ChartStats");
   const root = useTranslations();
   const chart = data.chart;
+  const Title = embedded ? "h2" : "h1";
   return (
-    <div className="min-w-0">
-      <h1 className="break-keep text-base font-semibold text-fg">{chart.title}</h1>
-      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-fg-dim">
-        <ChartBadge part={chart.part} difficulty={chart.difficulty} level={chart.level} />
-        {chart.tier === null ? (
-          <span className="rounded-[5px] border border-line px-1.5 text-[11px]">{t("undecided")}</span>
-        ) : (
-          <>
-            {data.pattern ? <span className="rounded-[5px] border border-line px-1.5 text-[11px]">{patternLabel(data.pattern, root)}</span> : null}
-            <span className="font-num">{t("rowTier", { tier: tierText(chart.tier) ?? "" })}</span>
-          </>
-        )}
+    <div className="flex items-start justify-between gap-2">
+      <div className="min-w-0">
+        <Title className="break-keep text-base font-semibold text-fg">{chart.title}</Title>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-fg-dim">
+          <ChartBadge part={chart.part} difficulty={chart.difficulty} level={chart.level} />
+          {chart.tier === null ? (
+            <span className="rounded-[5px] border border-line px-1.5 text-[11px]">{t("undecided")}</span>
+          ) : (
+            <>
+              {data.pattern ? <span className="rounded-[5px] border border-line px-1.5 text-[11px]">{patternLabel(data.pattern, root)}</span> : null}
+              <span className="font-num">{t("rowTier", { tier: tierText(chart.tier) ?? "" })}</span>
+            </>
+          )}
+        </div>
       </div>
+      {embedded ? (
+        <Link
+          href={editHrefOf(chart)}
+          className="flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg border border-fg px-2.5 text-xs text-fg hover:bg-table-head"
+        >
+          {chart.tier === null ? t("decideInTable") : t("editInTable")}
+        </Link>
+      ) : null}
     </div>
   );
 }
@@ -305,6 +330,7 @@ function Entrances({
   band,
   bandPlayers,
   onBand,
+  embedded,
   playersOpen,
   onTogglePlayers,
 }: {
@@ -315,6 +341,8 @@ function Entrances({
   /** 고른 구간의 플레이어 수(서버 요약의 값, 아직 모르면 null) */
   bandPlayers: number | null;
   onBand: (next: BandKey | null) => void;
+  /** PC 오른쪽 칸: `서열표에서 수정`은 헤더 버튼이 맡으므로 입구 카드에서 뺀다 */
+  embedded: boolean;
   playersOpen: boolean;
   onTogglePlayers: () => void;
 }) {
@@ -332,7 +360,7 @@ function Entrances({
   const bothFilters = bin !== null && band !== null;
   const playersCount = band !== null ? bandPlayers : bin !== null && data.bins ? data.bins[bin] : data.players;
   const filterText = [bin !== null ? binText(bin) : null, band !== null ? bandName(t, band) : null].filter((part) => part !== null);
-  const editHref = `/songs/${chart.songId}?chart=${chart.songDifficultyId}`;
+  const editHref = editHrefOf(chart);
 
   return (
     <>
@@ -352,7 +380,7 @@ function Entrances({
         </button>
         <BandChips value={band} onChange={onBand} />
         <EntryLink href={editHref} border label={history.isSuccess ? (lastDate ? t("historyEntry", { date: lastDate }) : t("historyNone")) : t("historyLoading")} dim />
-        <EntryLink href={editHref} border label={undecided ? t("decideInTable") : t("editInTable")} strong />
+        {embedded ? null : <EntryLink href={editHref} border label={undecided ? t("decideInTable") : t("editInTable")} strong />}
       </div>
     </>
   );
@@ -407,7 +435,20 @@ function Peer({ label, value }: { label: string; value: string }) {
   );
 }
 
-function PlayersSection({ viewerId, chartId, bin, band }: { viewerId: number; chartId: number; bin: RateBinKey | null; band: BandKey | null }) {
+function PlayersSection({
+  viewerId,
+  chartId,
+  bin,
+  band,
+  stacked,
+}: {
+  viewerId: number;
+  chartId: number;
+  bin: RateBinKey | null;
+  band: BandKey | null;
+  /** 좁은 칸(PC 오른쪽 상세): 표 머리·열 맞춤 없이 모바일처럼 쌓는다 */
+  stacked: boolean;
+}) {
   const t = useTranslations("ChartStats");
   const [sort, setSort] = useState<PlayerSort>("rate");
   const [page, setPage] = useState(0);
@@ -441,10 +482,10 @@ function PlayersSection({ viewerId, chartId, bin, band }: { viewerId: number; ch
         emptyText={t("playersEmpty")}
       >
         <div className="overflow-hidden rounded-2xl border border-line bg-card">
-          <TableHead columns={PLAYER_COLUMNS} labels={["", "", t("colBest"), t("colScore"), t("colPlays"), t("colLast")]} />
+          {stacked ? null : <TableHead columns={PLAYER_COLUMNS} labels={["", "", t("colBest"), t("colScore"), t("colPlays"), t("colLast")]} />}
           <ul aria-label={t("playersTitle")} className="divide-y divide-row-line">
             {rows.map((row) => (
-              <li key={row.userId} className={`flex flex-col gap-1.5 px-4 py-3 lg:grid lg:items-center lg:gap-3 ${PLAYER_COLUMNS}`}>
+              <li key={row.userId} className={`flex flex-col gap-1.5 px-4 py-3 ${stacked ? "" : `lg:grid lg:items-center lg:gap-3 ${PLAYER_COLUMNS}`}`}>
                 <Link
                   href={`/players/${row.userId}`}
                   aria-label={t("openPlayerAria", { nickname: row.nickname })}
@@ -452,12 +493,12 @@ function PlayersSection({ viewerId, chartId, bin, band }: { viewerId: number; ch
                 >
                   <span className="block truncate">{row.nickname}</span>
                 </Link>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 lg:contents">
+                <div className={`flex flex-wrap items-center gap-x-3 gap-y-0.5 ${stacked ? "" : "lg:contents"}`}>
                   <span>{row.tier ? <TierChip tier={row.tier} /> : <span className="text-fg-dim">–</span>}</span>
-                  <StatCell label={t("colBest")}>{bestRateText(row.bestRate)}</StatCell>
-                  <StatCell label={t("colScore")}>{formatScore(row.totalScore)}</StatCell>
-                  <StatCell label={t("colPlays")}>{t("recordsValue", { n: row.playCount })}</StatCell>
-                  <StatCell label={t("colLast")}>{formatPlayedDate(row.lastPlayedAt)}</StatCell>
+                  <StatCell label={t("colBest")} stacked={stacked}>{bestRateText(row.bestRate)}</StatCell>
+                  <StatCell label={t("colScore")} stacked={stacked}>{formatScore(row.totalScore)}</StatCell>
+                  <StatCell label={t("colPlays")} stacked={stacked}>{t("recordsValue", { n: row.playCount })}</StatCell>
+                  <StatCell label={t("colLast")} stacked={stacked}>{formatPlayedDate(row.lastPlayedAt)}</StatCell>
                 </div>
               </li>
             ))}

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChartStatsListTab } from "@/components/admin/ChartStatsListTab";
 import { ChartStatsView } from "@/components/admin/ChartStatsView";
 import type { ChartStatsMeta, StatsChart } from "@/lib/chart-stats";
-import { listStateToParams, parseListState, type ChartListPage, type ChartListRow } from "@/lib/chart-stats-list";
+import { listStateToParams, parseListState, type ChartListPage, type ChartListRow, type PaneState } from "@/lib/chart-stats-list";
 
 const META: ChartStatsMeta = { publicUsers: 41, minPlayers: 3, minFolderCharts: 3, recentDays: 7, generatedAt: "2026-12-22T04:40:00Z" };
 
@@ -45,6 +45,12 @@ describe("ChartStatsListTab (곡 목록, D122)", () => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockImplementation((input) => {
       const url = new URL(String(input), "http://localhost");
+      if (url.pathname.endsWith("/admin/chart-stats/folder-distribution")) {
+        const folder = (tier: number) => ({ tier, cells: [] });
+        return Promise.resolve(
+          json({ content: [folder(6.0), folder(6.1), folder(6.5), folder(6.9), folder(8.2)], page: 0, size: 100, totalElements: 5, totalPages: 1, users: [], meta: META }),
+        );
+      }
       if (!url.pathname.endsWith("/admin/chart-stats/charts")) return Promise.resolve(json({}, 404));
       // 미정만 고르면 서버가 편차 정렬을 기록순으로 바꿔 알려 준다
       const undecidedOnly = url.searchParams.get("tier") === "undecided" && (url.searchParams.get("sort") ?? "deviation") === "deviation";
@@ -63,7 +69,8 @@ describe("ChartStatsListTab (곡 목록, D122)", () => {
   function Harness({ initial, onMeta = () => undefined }: { initial: string; onMeta?: (meta: ChartStatsMeta) => void }) {
     const [state, setState] = useState(() => parseListState(new URLSearchParams(initial)));
     query = listStateToParams(state).toString();
-    return <ChartStatsListTab viewerId={1} state={state} onStateChange={setState} onMeta={onMeta} />;
+    const [pane, setPane] = useState<PaneState>({ chart: null, band: null });
+    return <ChartStatsListTab viewerId={1} state={state} onStateChange={setState} onMeta={onMeta} pane={pane} onPaneChange={setPane} />;
   }
 
   function renderTab(initial = "", onMeta?: (meta: ChartStatsMeta) => void) {
@@ -226,31 +233,61 @@ describe("ChartStatsListTab (곡 목록, D122)", () => {
     fireEvent.click(screen.getByRole("button", { name: /^필터/ }));
 
     fireEvent.click(screen.getByRole("button", { name: "같은 속성" }));
-    const min = screen.getByRole("textbox", { name: "최소" });
-    fireEvent.change(min, { target: { value: "6.5" } });
-    fireEvent.blur(min);
+    // 선택지는 서열표 폴더(폴더 분포 응답)의 0.5 단위 구간에서 만든다
+    const select = await screen.findByRole("combobox", { name: "기준 난이도 구간" });
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBeGreaterThan(1));
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["전체", "6.0~6.4", "6.5~6.9", "8.0~8.4"]);
+    fireEvent.change(select, { target: { value: "6.5" } });
 
-    await waitFor(() => expect(apiUrls().some((u) => u.searchParams.get("basis") === "pattern" && u.searchParams.get("tierMin") === "6.5")).toBe(true));
-    expect(query).toBe("tierMin=6.5&basis=pattern");
+    await waitFor(() => expect(apiUrls().some((u) => u.searchParams.get("basis") === "pattern" && u.searchParams.get("tierMin") === "6.5" && u.searchParams.get("tierMax") === "6.9")).toBe(true));
+    expect(query).toBe("tierMin=6.5&tierMax=6.9&basis=pattern");
     const chips = within(screen.getByRole("list", { name: "적용된 조건" }));
-    expect(chips.getByRole("button", { name: "기준 6.5~ 조건 해제" })).toBeInTheDocument();
+    expect(chips.getByRole("button", { name: "기준 6.5~6.9 조건 해제" })).toBeInTheDocument();
     expect(chips.getByRole("button", { name: "비교 기준: 같은 속성 조건 해제" })).toBeInTheDocument();
+    expect(select).toHaveValue("6.5");
+
+    // `전체`를 고르면 구간이 풀린다
+    fireEvent.change(select, { target: { value: "all" } });
+    await waitFor(() => expect(query).toBe("basis=pattern"));
   });
 
-  it("구간에 반영할 수 없는 값(0.1 단위가 아님, 최소 > 최대)은 되돌린다", async () => {
-    renderTab("tierMax=6.0");
+  it("선택지에 없는 옛 주소의 구간은 그 구간을 마지막 선택지로 보여 주고, 다른 구간을 고르기 전까지 유지한다", async () => {
+    renderTab("tierMin=6.5");
     await rows();
     fireEvent.click(screen.getByRole("button", { name: /^필터/ }));
-    const min = screen.getByRole("textbox", { name: "최소" });
 
-    fireEvent.change(min, { target: { value: "6.05" } });
-    fireEvent.blur(min);
-    expect(min).toHaveValue("");
-    fireEvent.change(min, { target: { value: "7.0" } });
-    fireEvent.blur(min);
+    const select = await screen.findByRole("combobox", { name: "기준 난이도 구간" });
+    expect(select).toHaveValue("custom");
+    expect(within(select).getByRole("option", { name: "기준 6.5~" })).toBeInTheDocument();
+    expect(query).toBe("tierMin=6.5");
+  });
 
-    expect(min).toHaveValue("");
-    expect(query).toBe("tierMax=6.0");
+  it("정렬이 기록·최근 7일일 때만 줄 끝에 값이 붙고, 기본 정렬에서는 붙지 않는다(시안 ①의 3줄 유지)", async () => {
+    renderTab();
+    const first = (await rows())[0];
+    expect(first.textContent).not.toContain("기록 40건");
+    expect(first.textContent).not.toContain("최근 7일");
+    expect(document.querySelector("[data-recent-range]")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "기록" }));
+    await waitFor(async () => expect((await rows())[0]).toHaveTextContent("n=18 · 평균 93.87 · ±1.9 · 기록 40건"));
+
+    fireEvent.click(screen.getByRole("button", { name: "최근 7일" }));
+    await waitFor(async () => expect((await rows())[0]).toHaveTextContent("· 최근 7일 +3건"));
+    // 정렬이 최근 7일일 때만 날짜 범위 안내 한 줄(D98)
+    await waitFor(() => expect(document.querySelector("[data-recent-range]")?.textContent).toMatch(/^최근 7일은 \d{2}-\d{2}~\d{2}-\d{2}입니다\(서울 기준, 오늘 포함\)\.$/));
+
+    fireEvent.click(screen.getByRole("button", { name: "평균" }));
+    await waitFor(() => expect(document.querySelector("[data-recent-range]")).toBeNull());
+  });
+
+  it("미정 필터에서는 정렬이 자동으로 기록순으로 바뀔 때도, 다른 정렬일 때도 기록 건수가 보인다", async () => {
+    renderTab("tier=undecided");
+    await waitFor(async () => expect((await rows())[0]).toHaveTextContent("기록 40건"));
+    expect(await screen.findByTestId("sort-switched")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "평균" }));
+    await waitFor(async () => expect((await rows())[0]).toHaveTextContent("기록 40건"));
   });
 
   it("정렬 칩과 방향을 바꾸면 서버에 그 값으로 묻고 주소에 남는다", async () => {

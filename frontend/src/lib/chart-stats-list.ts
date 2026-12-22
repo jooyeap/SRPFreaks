@@ -1,7 +1,9 @@
 import { apiFetch } from "@/lib/api";
 import { formatSeoulDateTime } from "@/lib/format";
 import { GRID_PATTERNS, type GridPattern } from "@/lib/pattern-grid";
-import type { ChartStatsMeta, DeviationBasis, StatsChart } from "@/lib/chart-stats";
+import { BAND_KEYS, type BandKey, type ChartStatsMeta, type DeviationBasis, type DistFolder, type StatsChart } from "@/lib/chart-stats";
+import { bucketLabel, bucketStart } from "@/lib/folder-distribution";
+import { parseId } from "@/lib/songs";
 
 /**
  * 서열표 분석 곡 목록(D122, ROOT·ADMIN) 응답·주소 쿼리·표시 규칙. 서버 ChartStatsResponse.ChartListRow/ChartListPage와 같다.
@@ -319,4 +321,72 @@ export function listBar(value: number | null): ListBar | null {
 export function trustTimeText(iso: string | undefined): string | null {
   const full = formatSeoulDateTime(iso);
   return /^\d{4}-(\d{2}-\d{2} \d{2}:\d{2})$/.exec(full)?.[1] ?? null;
+}
+
+// ---- 기록·최근 7일 값(인기 탭 흡수, D125) ------------------------------------------------------------
+
+/**
+ * 줄 맨 아래 줄 끝에 붙이는 값의 종류. 정렬이 `기록`이면 `기록 N건`, `최근 7일`이면 `최근 7일 +N건`이고, 서열표 기준 난이도 필터가 `미정`이면 정렬과 상관없이 기록 건수를 보인다
+ * (미정만 고르면 서버가 편차 정렬을 기록순으로 바꾸므로 같은 방식이다). 그 밖에는 붙이지 않는다(시안 ①의 기본 3줄 모양 유지).
+ * sort는 서버가 실제로 쓴 정렬(sortApplied)을 넘긴다.
+ */
+export function listExtraKind(sort: ListSort, tier: ListTier): "records" | "recent7" | null {
+  if (sort === "recent7") {
+    return "recent7";
+  }
+  return sort === "records" || tier === "undecided" ? "records" : null;
+}
+
+// ---- 주소의 상세 선택(PC 2열, D125) ------------------------------------------------------------------
+
+/** PC에서 오른쪽에 열린 상세. 조건과 같은 주소 쿼리에 `chart`(채보 id)와 `band`(플레이어 구간)로 실린다. 둘 다 화이트리스트·숫자 검사 후에만 읽는다. */
+export interface PaneState {
+  chart: number | null;
+  band: BandKey | null;
+}
+
+export function parsePane(params: URLSearchParams): PaneState {
+  const band = params.get("band");
+  return { chart: parseId(params.get("chart")), band: BAND_KEYS.find((key) => key === band) ?? null };
+}
+
+/** 조건 쿼리에 상세 선택을 덧붙인다(조건을 바꿔도 열린 상세가 닫히지 않게). 선택이 없으면 조건 쿼리 그대로다. */
+export function withPane(listQuery: string, pane: PaneState): string {
+  const params = new URLSearchParams(listQuery);
+  if (pane.chart !== null) {
+    params.set("chart", String(pane.chart));
+    if (pane.band !== null) {
+      params.set("band", pane.band);
+    }
+  }
+  return params.toString();
+}
+
+// ---- 기준 난이도 구간 선택지(서열표 폴더에서) -----------------------------------------------------------
+
+export interface RangeOption {
+  /** 구간 시작(0.5 단위). 선택하면 tierMin = start, tierMax = start + 0.4 */
+  start: number;
+  label: string;
+}
+
+/** 구간 한 칸의 끝: 0.5 묶음의 마지막 폴더(시작 + 0.4). 부동소수 오차를 피하려고 10배 정수로 계산한다. */
+export function rangeEnd(start: number): number {
+  return (Math.round(start * 10) + 4) / 10;
+}
+
+/** 서열표 폴더(폴더 분포 응답)에서 0.5 단위 구간 선택지를 만든다. 폴더가 있는 구간만, 낮은 쪽부터. 숫자를 코드에 적어 두지 않는다. */
+export function rangeOptions(folders: readonly Pick<DistFolder, "tier">[]): RangeOption[] {
+  const starts = new Set(folders.map((folder) => bucketStart(folder.tier, "0.5")));
+  return [...starts].sort((a, b) => a - b).map((start) => ({ start, label: bucketLabel(start, "0.5") }));
+}
+
+/** 지금 조건이 선택지 하나와 정확히 같으면 그 시작값(select의 값). 같지 않으면(옛 주소의 임의 구간) null. */
+export function matchRange(state: Pick<ListState, "tierMin" | "tierMax">, options: readonly RangeOption[]): number | null {
+  if (state.tierMin === null || state.tierMax === null) {
+    return null;
+  }
+  const min = state.tierMin;
+  const max = state.tierMax;
+  return options.find((option) => option.start === min && rangeEnd(option.start) === max)?.start ?? null;
 }

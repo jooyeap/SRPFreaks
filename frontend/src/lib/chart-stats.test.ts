@@ -5,8 +5,6 @@ import {
   bestRateText,
   chartKindText,
   chartStatsHref,
-  deviationBarPercent,
-  ratioPercent,
   recentRangeText,
   signedText,
   tierText,
@@ -48,25 +46,6 @@ describe("편차·평균 표시", () => {
 
   it("상세 화면 주소", () => {
     expect(chartStatsHref(12)).toBe("/admin/chart-stats/12");
-  });
-});
-
-describe("막대 길이(장식)", () => {
-  it("편차 막대는 ±10%p에서 한쪽이 가득 차고 그 밖은 끝에 모은다", () => {
-    expect(deviationBarPercent(0)).toBe(0);
-    expect(deviationBarPercent(5)).toBe(50);
-    expect(deviationBarPercent(-5)).toBe(50);
-    expect(deviationBarPercent(10)).toBe(100);
-    expect(deviationBarPercent(-25)).toBe(100);
-    expect(deviationBarPercent(null)).toBe(0);
-    expect(deviationBarPercent(Number.NaN)).toBe(0);
-  });
-
-  it("비율 막대는 최댓값 대비 0~100", () => {
-    expect(ratioPercent(5, 10)).toBe(50);
-    expect(ratioPercent(10, 10)).toBe(100);
-    expect(ratioPercent(3, 0)).toBe(0);
-    expect(ratioPercent(-1, 10)).toBe(0);
   });
 });
 

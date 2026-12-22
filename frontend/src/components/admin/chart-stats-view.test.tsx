@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChartStatsView } from "@/components/admin/ChartStatsView";
 import type { ChartListRow } from "@/lib/chart-stats-list";
-import type { ChartStatsMeta, DeviationRow, FolderDistributionPage, PopularityRow, StatsChart, UndecidedRow } from "@/lib/chart-stats";
+import type { ChartStatsMeta, FolderDistributionPage, StatsChart } from "@/lib/chart-stats";
 
 const META: ChartStatsMeta = { publicUsers: 12, minPlayers: 3, minFolderCharts: 3, recentDays: 7 };
 
@@ -14,18 +14,6 @@ function chart(id: number, title: string, tier: number | null = 6.0): StatsChart
 function page<T>(content: T[], over: Partial<{ page: number; totalPages: number }> = {}) {
   return { content, page: over.page ?? 0, size: 20, totalElements: content.length, totalPages: over.totalPages ?? 1, meta: META };
 }
-
-const DEVIATION: DeviationRow[] = [
-  { chart: chart(4, "곡 넷"), players: 3, records: 6, avgRate: 70, folderAvgRate: 88.33, deviation: -18.33, folderSampleCharts: 3 },
-  { chart: chart(1, "곡 하나"), players: 3, records: 5, avgRate: 95, folderAvgRate: 80, deviation: 15, folderSampleCharts: 3 },
-  { chart: chart(5, "곡 다섯"), players: 2, records: 20, avgRate: null, folderAvgRate: 83.75, deviation: null, folderSampleCharts: 4 },
-  { chart: chart(6, "곡 여섯", 7.0), players: 3, records: 4, avgRate: 88, folderAvgRate: null, deviation: null, folderSampleCharts: 0 },
-];
-
-const POPULARITY: PopularityRow[] = [
-  { chart: chart(5, "곡 다섯"), records: 20, players: 2, recentRecords: 4 },
-  { chart: chart(2, "곡 둘"), records: 9, players: 3, recentRecords: 0 },
-];
 
 const DIST_USERS: FolderDistributionPage["users"] = [
   { userId: 1, nickname: "알파", tier: { key: "RED", displayName: "Red", minScore: 6000, nextDisplayName: null, nextMinScore: null }, totalScore: 6100 },
@@ -77,8 +65,6 @@ const LIST_ROWS: ChartListRow[] = [
   },
 ];
 
-const UNDECIDED: UndecidedRow[] = [{ chart: chart(9, "곡 아홉", null), records: 11, players: 4 }];
-
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
@@ -94,21 +80,18 @@ describe("ChartStatsView (서열표 분석)", () => {
       if (url.includes("/admin/chart-stats/charts")) {
         return Promise.resolve(json({ ...page(LIST_ROWS), sortApplied: "deviation", dir: "desc", basis: "all", minPlayers: 3 }));
       }
-      if (url.includes("/admin/chart-stats/deviation")) return Promise.resolve(json(page(DEVIATION)));
-      if (url.includes("/admin/chart-stats/popularity")) return Promise.resolve(json(page(POPULARITY)));
       if (url.includes("/admin/chart-stats/folder-distribution")) return Promise.resolve(json(DIST));
-      if (url.includes("/admin/chart-stats/undecided")) return Promise.resolve(json(page(UNDECIDED)));
       return Promise.resolve(json({}, 404));
     });
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  /** 기본 탭은 곡 목록(D122)이라, 기존 탭(편차 등)을 보는 테스트는 먼저 그 탭을 연다. tab = null이면 열린 그대로 둔다. */
-  function renderView(tab: string | null = "편차") {
+  /** 기본 탭은 곡 목록(D122)이다. 다른 탭(폴더 분포)을 보려면 tab에 이름을 준다. 기본(null)은 열린 그대로 둔다. */
+  function renderView(tab: string | null = null, query?: string) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const result = render(
       <QueryClientProvider client={client}>
-        <ChartStatsView viewerId={1} />
+        <ChartStatsView viewerId={1} query={query} />
       </QueryClientProvider>,
     );
     if (tab !== null) {
@@ -120,90 +103,6 @@ describe("ChartStatsView (서열표 분석)", () => {
   function urls(): string[] {
     return fetchMock.mock.calls.map((call) => String(call[0]));
   }
-
-  it("편차 탭은 곡마다 평균·폴더 평균·편차를 부호가 있는 숫자로 보여 준다", async () => {
-    renderView();
-
-    const list = await screen.findByRole("list", { name: "곡 목록" });
-    const rows = within(list).getAllByRole("listitem");
-    expect(rows).toHaveLength(4);
-    expect(rows[0]).toHaveTextContent("곡 넷");
-    expect(rows[0]).toHaveTextContent("70.00%");
-    expect(rows[0]).toHaveTextContent("88.33%");
-    expect(rows[0]).toHaveTextContent("−18.33%p");
-    expect(rows[1]).toHaveTextContent("+15.00%p");
-    expect(rows[0]).toHaveTextContent("Guitar | MAS 9.50 · 6.0");
-  });
-
-  it("플레이어 3명 미만은 표본 부족, 폴더 비교가 부족하면 폴더 표본 부족이라고 보여 준다", async () => {
-    renderView();
-
-    const list = await screen.findByRole("list", { name: "곡 목록" });
-    const rows = within(list).getAllByRole("listitem");
-    // 곡 다섯: 플레이어 2명 → 평균 표본 부족(편차 없음)
-    expect(rows[2]).toHaveTextContent("표본 부족");
-    expect(rows[2]).toHaveTextContent("2명");
-    expect(rows[2]).toHaveTextContent("–");
-    // 곡 여섯: 평균은 있는데 폴더 평균이 없음
-    expect(rows[3]).toHaveTextContent("88.00%");
-    expect(rows[3]).toHaveTextContent("폴더 표본 부족");
-  });
-
-  it("곡 이름을 누르면 유저별 상세로 가고, 머리에 집계 기준(공개 프로필 N명)이 보인다", async () => {
-    renderView();
-
-    const link = await screen.findByRole("link", { name: "곡 넷 유저별 상세 보기" });
-    expect(link).toHaveAttribute("href", "/admin/chart-stats/4");
-    expect((await screen.findByTestId("trust-line")).textContent).toContain("공개 프로필 12명");
-  });
-
-  it("정렬 칩을 누르면 그 정렬로 서버에 다시 묻는다", async () => {
-    renderView();
-    await screen.findByRole("list", { name: "곡 목록" });
-    expect(urls().some((u) => u.includes("/deviation") && u.includes("sort=deviation"))).toBe(true);
-
-    fireEvent.click(screen.getByRole("button", { name: "평균 높은 순" }));
-    await waitFor(() => expect(urls().some((u) => u.includes("/deviation") && u.includes("sort=avg") && u.includes("page=0"))).toBe(true));
-
-    fireEvent.click(screen.getByRole("button", { name: "플레이어 순" }));
-    await waitFor(() => expect(urls().some((u) => u.includes("sort=players"))).toBe(true));
-    expect(screen.getByRole("button", { name: "플레이어 순" })).toHaveAttribute("aria-pressed", "true");
-  });
-
-  it("인기 탭: 기록 건수·플레이어 수·최근 7일 증가분이 나오고 기간을 바꿀 수 있다", async () => {
-    renderView();
-    fireEvent.click(await screen.findByRole("tab", { name: "인기" }));
-
-    const list = await screen.findByRole("list", { name: "곡 목록" });
-    const rows = within(list).getAllByRole("listitem");
-    expect(rows[0]).toHaveTextContent("곡 다섯");
-    expect(rows[0]).toHaveTextContent("20건");
-    expect(rows[0]).toHaveTextContent("2명");
-    expect(rows[0]).toHaveTextContent("+4건");
-
-    fireEvent.click(screen.getByRole("button", { name: "최근 7일" }));
-    await waitFor(() => expect(urls().some((u) => u.includes("/popularity") && u.includes("range=7d"))).toBe(true));
-  });
-
-  it("인기 탭: `최근 7일`이 어느 날짜인지 서울 기준 범위로 밝힌다 (D98)", async () => {
-    renderView();
-    fireEvent.click(await screen.findByRole("tab", { name: "인기" }));
-
-    const note = await waitFor(() => {
-      const found = document.querySelector("[data-recent-range]");
-      expect(found).not.toBeNull();
-      return found as HTMLElement;
-    });
-    expect(note.textContent).toMatch(/^최근 7일은 \d{2}-\d{2}~\d{2}-\d{2}입니다\(서울 기준, 오늘 포함\)\.$/);
-  });
-
-  it("편차 탭: 곡 이름이 그 채보의 상세로 가는 링크다", async () => {
-    renderView();
-
-    const list = await screen.findByRole("list", { name: "곡 목록" });
-    const link = within(list).getAllByRole("link")[0];
-    expect(link.getAttribute("href")).toMatch(/^\/admin\/chart-stats\/\d+$/);
-  });
 
   /** 폴더 분포 탭을 열고 0.1 단위·전체 구간·전체 티어로 맞춘다(기본값은 화면 폭과 데이터에 따라 달라서 테스트가 직접 고른다). */
   async function openDistribution() {
@@ -431,19 +330,6 @@ describe("ChartStatsView (서열표 분석)", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("미정 탭: 기준 난이도가 없는 곡과 기록 건수·플레이어 수", async () => {
-    renderView();
-    fireEvent.click(await screen.findByRole("tab", { name: "미정" }));
-
-    const list = await screen.findByRole("list", { name: "곡 목록" });
-    const rows = within(list).getAllByRole("listitem");
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("곡 아홉");
-    expect(rows[0]).toHaveTextContent("미정");
-    expect(rows[0]).toHaveTextContent("11건");
-    expect(rows[0]).toHaveTextContent("4명");
-  });
-
   it("「?」를 누르면 집계 기준이 서버가 준 기준 숫자로 보인다", async () => {
     renderView();
     await screen.findByRole("list", { name: "곡 목록" });
@@ -460,7 +346,7 @@ describe("ChartStatsView (서열표 분석)", () => {
     await screen.findByRole("list", { name: "곡 목록" });
     expect(document.body.textContent).not.toMatch(JUDGMENT);
 
-    for (const name of ["인기", "폴더 분포", "미정"]) {
+    for (const name of ["폴더 분포"]) {
       fireEvent.click(screen.getByRole("tab", { name }));
       await screen.findByRole("tabpanel");
       await waitFor(() => expect(screen.queryByText("서열표 분석을 불러오는 중입니다.")).toBeNull());
@@ -470,17 +356,32 @@ describe("ChartStatsView (서열표 분석)", () => {
 
   it("조회가 실패하면 안내와 다시 시도가 보인다", async () => {
     fetchMock.mockImplementation((input) =>
-      Promise.resolve(String(input).includes("/deviation") ? json({ code: "INTERNAL_ERROR", message: "x" }, 500) : json(DIST)),
+      Promise.resolve(String(input).includes("/admin/chart-stats/charts") ? json({ code: "INTERNAL_ERROR", message: "x" }, 500) : json(DIST)),
     );
     renderView();
 
     expect(await screen.findByRole("button", { name: "다시 시도" })).toBeInTheDocument();
   });
 
-  it("탭 다섯 개: 곡 목록(기본) / 편차 / 인기 / 폴더 분포 / 미정", async () => {
+  it("탭은 곡 목록(기본)과 폴더 분포 둘뿐이다 (D125)", async () => {
     renderView(null);
     const tabs = within(await screen.findByRole("tablist", { name: "서열표 분석 구분" })).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["곡 목록", "편차", "인기", "폴더 분포", "미정"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["곡 목록", "폴더 분포"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    for (const old of ["편차", "인기", "미정"]) {
+      expect(screen.queryByRole("tab", { name: old })).toBeNull();
+    }
+  });
+
+  it("옛 탭 주소(?tab=deviation 등)로 들어와도 깨지지 않고 곡 목록이 열린다", async () => {
+    for (const old of ["deviation", "popularity", "undecided", "folders"]) {
+      cleanup();
+      fetchMock.mockClear();
+      renderView(null, `tab=${old}`);
+      expect(await screen.findByRole("list", { name: "곡 목록" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "곡 목록" })).toHaveAttribute("aria-selected", "true");
+      // 옛 API는 화면이 부르지 않는다
+      expect(urls().some((u) => /\/(deviation|popularity|undecided|folders)(\?|$)/.test(u))).toBe(false);
+    }
   });
 });
