@@ -58,6 +58,8 @@ export function useExitPresence(open: boolean, options?: { ms?: number; onReques
   });
   const closing = !open && exiting;
   const onCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
+    // 안쪽 dialog의 Esc가 React 트리를 타고 올라온 것이면 이 창은 상관없다(preventDefault도 안쪽 창 몫)
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     if (!closing) requestRef.current?.();
   };
@@ -79,4 +81,16 @@ export function useHeldWhileOpen<T extends object>(open: boolean, value: T): T {
   const [held, setHeld] = useState(value);
   if (open && !shallowEqual(held, value)) setHeld(value);
   return open ? value : held;
+}
+
+/**
+ * `<dialog>`의 onClose·onCancel을 "이 창 자신의 이벤트일 때만" 실행하게 감싼다.
+ * 브라우저의 cancel(Esc)·close 이벤트는 버블링하지 않고 최상단 dialog에만 가지만, React는 이 두 핸들러를 컴포넌트 트리의
+ * 조상까지 거슬러 올라가며 모아 부른다. 그래서 바깥 dialog 안에 안쪽 dialog(확인 창·결과 시트)가 JSX로 들어 있으면
+ * 안쪽 창에서 Esc를 눌러도 바깥 창의 핸들러가 같이 불려 두 창이 함께 닫혔다. target이 이 창이 아니면 무시해 막는다.
+ */
+export function ownEvent(handler: () => void): (event: SyntheticEvent<HTMLElement>) => void {
+  return (event) => {
+    if (event.target === event.currentTarget) handler();
+  };
 }

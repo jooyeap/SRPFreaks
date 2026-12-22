@@ -14,6 +14,8 @@ export interface ChartStatsMeta {
   minPlayers: number;
   minFolderCharts: number;
   recentDays: number;
+  /** 이 응답을 집계한 시각(UTC ISO, D122). 옛 응답·테스트 데이터에는 없을 수 있다 */
+  generatedAt?: string;
 }
 
 export interface ChartStatsPage<T> {
@@ -36,22 +38,8 @@ export interface StatsChart {
   tier: number | null;
 }
 
-export interface DeviationRow {
-  chart: StatsChart;
-  players: number;
-  records: number;
-  avgRate: number | null;
-  folderAvgRate: number | null;
-  deviation: number | null;
-  folderSampleCharts: number;
-}
-
-export interface PopularityRow {
-  chart: StatsChart;
-  records: number;
-  players: number;
-  recentRecords: number;
-}
+/** 편차 폴더 평균의 비교 기준(D121): 같은 폴더의 다른 채보 전체 / 같은 속성 / 같은 파트. */
+export type DeviationBasis = "all" | "pattern" | "part";
 
 /** 폴더 분포(D88): 한 유저의 한 폴더(0.1 단위). 평균 달성률 = sumRate / charts. */
 export interface DistCell {
@@ -118,12 +106,6 @@ export interface FolderUserRecords {
   totalPages: number;
 }
 
-export interface UndecidedRow {
-  chart: StatsChart;
-  records: number;
-  players: number;
-}
-
 export interface ChartStatsSummary {
   chart: StatsChart;
   players: number;
@@ -136,6 +118,76 @@ export interface ChartStatsSummary {
   meta: ChartStatsMeta;
 }
 
+/** 히스토그램 구간 키(서버 RateBin과 같다): 80 미만 / S 80~87.49 / S+ 87.50~94.99 / SS 95~99.99 / MAX 100.00. */
+export type RateBinKey = "lt80" | "s" | "sp" | "ss" | "max";
+
+/** 구간 개수. 개수뿐이고 개별 유저 값은 오지 않는다. */
+export type RateBins = Record<RateBinKey, number>;
+
+/** 미정 곡 상세: 같은 레벨 값을 가진 서열표 확정 채보의 개수·최소·중앙·최대(기준 난이도). 사실 정보뿐이다. */
+export interface LevelPeers {
+  count: number;
+  min: number;
+  median: number;
+  max: number;
+}
+
+/**
+ * 곡 상세 응답(D123, 서버 ChartStatsResponse.ChartDetail). 개별 유저 값은 없다.
+ * null = 표본 부족(평균·중앙값·SE·구간 개수는 3명 미만, 사분위는 5명 미만, 폴더 평균·편차는 비교 채보 3개 미만이거나 미정).
+ */
+export interface ChartStatsDetail {
+  chart: StatsChart;
+  pattern: string | null;
+  players: number;
+  records: number;
+  avgRate: number | null;
+  medianRate: number | null;
+  q1Rate: number | null;
+  q3Rate: number | null;
+  folderAvgRate: number | null;
+  deviation: number | null;
+  folderSampleCharts: number;
+  compareCharts: number;
+  basis: DeviationBasis;
+  songSe: number | null;
+  folderSe: number | null;
+  deviationSe: number | null;
+  bins: RateBins | null;
+  levelPeers: LevelPeers | null;
+  lowSample: boolean;
+  meta: ChartStatsMeta;
+}
+
+/** 플레이어 구간(D124, 서버 PlayerBand): 레이팅 점수 합계로 나눈 저·중·고. 경계는 `chart-stats-bands.ts`가 티어 표에서 읽는다. */
+export type BandKey = "low" | "mid" | "high";
+export const BAND_KEYS: readonly BandKey[] = ["low", "mid", "high"];
+
+/** 구간 한 줄(서버 BandSummary). 구간 인원이 3명 미만이면 평균·중앙값·최저·최고가 null(표본 부족)이다. */
+export interface BandSummary {
+  band: BandKey;
+  players: number;
+  avgRate: number | null;
+  medianRate: number | null;
+  minRate: number | null;
+  maxRate: number | null;
+}
+
+/** 산점도의 점 하나(서버 ScatterPoint). 익명 좌표뿐이다: 가로 = 레이팅 점수 합계, 세로 = 이 곡의 최고 달성률. */
+export interface ScatterPoint {
+  score: number;
+  rate: number;
+}
+
+/** 곡 상세의 플레이어 구간별 요약(D124, 서버 ChartBands). points는 플레이어 18명 이상일 때만 있고 아니면 null이다. */
+export interface ChartBands {
+  players: number;
+  /** 산점도를 내는 최소 플레이어 수(서버 상수, 18). 화면 문구가 이 값을 읽는다. */
+  scatterMinPlayers: number;
+  bands: BandSummary[];
+  points: ScatterPoint[] | null;
+}
+
 export interface StatsPlayerRow {
   userId: number;
   nickname: string;
@@ -146,16 +198,13 @@ export interface StatsPlayerRow {
   lastPlayedAt: string | null;
 }
 
-export type DeviationSort = "deviation" | "avg" | "players";
-export type PopularityRange = "all" | "7d";
 export type PlayerSort = "rate" | "score" | "plays";
 /** 폴더 기록 상세의 묶음 단위(폴더 분포의 단위 칩과 같다). 0.1 = 폴더 하나, 0.5 = 0.5 단위 묶음 */
 export type FolderRecordUnit = "0.1" | "0.5";
-export type ChartStatsTab = "deviation" | "popularity" | "distribution" | "undecided";
+/** `list` = 곡 목록(D122, 기본 탭), `distribution` = 폴더 분포(D88). 옛 편차·인기·미정 탭은 곡 목록의 정렬·필터로 흡수되어 화면에서 뺐다(D125). */
+export type ChartStatsTab = "list" | "distribution";
 
-export const CHART_STATS_TABS: readonly ChartStatsTab[] = ["deviation", "popularity", "distribution", "undecided"];
-export const DEVIATION_SORTS: readonly DeviationSort[] = ["deviation", "avg", "players"];
-export const POPULARITY_RANGES: readonly PopularityRange[] = ["all", "7d"];
+export const CHART_STATS_TABS: readonly ChartStatsTab[] = ["list", "distribution"];
 export const PLAYER_SORTS: readonly PlayerSort[] = ["rate", "score", "plays"];
 export const CHART_STATS_PAGE_SIZE = 20;
 /** 폴더 분포는 그래프가 한 번에 모두 받는다(서버 최대 100폴더). */
@@ -166,26 +215,20 @@ export const FOLDER_RECORDS_PAGE_SIZE = 50;
 /** 조회 키. 보는 사람(viewerId)을 넣는 이유는 다른 관리 화면과 같다(계정이 바뀌어도 이전 계정의 캐시가 보이지 않게). */
 export const chartStatsKeys = {
   all: ["admin", "chart-stats"] as const,
-  deviation: (viewerId: number, sort: DeviationSort, page: number) => ["admin", "chart-stats", "deviation", viewerId, sort, page] as const,
-  popularity: (viewerId: number, range: PopularityRange, page: number) => ["admin", "chart-stats", "popularity", viewerId, range, page] as const,
   folderDistribution: (viewerId: number) => ["admin", "chart-stats", "folder-distribution", viewerId] as const,
   folderUserRecords: (viewerId: number, folder: number, unit: FolderRecordUnit, userId: number, page: number) =>
     ["admin", "chart-stats", "folder-user-records", viewerId, folder, unit, userId, page] as const,
-  undecided: (viewerId: number, page: number) => ["admin", "chart-stats", "undecided", viewerId, page] as const,
   summary: (viewerId: number, chartId: number) => ["admin", "chart-stats", "summary", viewerId, chartId] as const,
-  players: (viewerId: number, chartId: number, sort: PlayerSort, page: number) =>
-    ["admin", "chart-stats", "players", viewerId, chartId, sort, page] as const,
+  players: (viewerId: number, chartId: number, sort: PlayerSort, page: number, bin: RateBinKey | null = null, band: BandKey | null = null) =>
+    ["admin", "chart-stats", "players", viewerId, chartId, sort, page, bin, band] as const,
+  /** 곡 상세의 플레이어 구간별 요약(D124). 구간을 골라도 요약은 곡 전체 기준 한 번뿐이라 band가 키에 없다. */
+  bands: (viewerId: number, chartId: number) => ["admin", "chart-stats", "bands", viewerId, chartId] as const,
+  detail: (viewerId: number, chartId: number, basis: DeviationBasis) => ["admin", "chart-stats", "detail", viewerId, chartId, basis] as const,
+  /** 곡 상세의 `변경 이력 · 마지막 MM-DD`용(D45 데이터). 곡 상세 화면의 무한 목록(songs/{id}/tier-history)과 모양이 달라 키를 따로 쓴다. */
+  tierHistory: (viewerId: number, songId: number) => ["admin", "chart-stats", "tier-history", viewerId, songId] as const,
 };
 
 const BASE = "/admin/chart-stats";
-
-export function fetchDeviation(sort: DeviationSort, page: number, signal?: AbortSignal): Promise<ChartStatsPage<DeviationRow>> {
-  return apiFetch<ChartStatsPage<DeviationRow>>(`${BASE}/deviation`, { query: { sort, page, size: CHART_STATS_PAGE_SIZE }, signal });
-}
-
-export function fetchPopularity(range: PopularityRange, page: number, signal?: AbortSignal): Promise<ChartStatsPage<PopularityRow>> {
-  return apiFetch<ChartStatsPage<PopularityRow>>(`${BASE}/popularity`, { query: { range, page, size: CHART_STATS_PAGE_SIZE }, signal });
-}
 
 export function fetchFolderDistribution(signal?: AbortSignal): Promise<FolderDistributionPage> {
   return apiFetch<FolderDistributionPage>(`${BASE}/folder-distribution`, { query: { page: 0, size: FOLDER_PAGE_SIZE }, signal });
@@ -205,24 +248,33 @@ export function fetchFolderUserRecords(
   });
 }
 
-export function fetchUndecided(page: number, signal?: AbortSignal): Promise<ChartStatsPage<UndecidedRow>> {
-  return apiFetch<ChartStatsPage<UndecidedRow>>(`${BASE}/undecided`, { query: { page, size: CHART_STATS_PAGE_SIZE }, signal });
-}
-
 export function fetchChartSummary(chartId: number, signal?: AbortSignal): Promise<ChartStatsSummary> {
   return apiFetch<ChartStatsSummary>(`${BASE}/charts/${chartId}/summary`, { signal });
 }
 
+/** bin(D123) = 히스토그램 구간(lt80|s|sp|ss|max), band(D124) = 플레이어 구간(low|mid|high). 비우면 전체이고 둘을 같이 주면 교집합이다. */
 export function fetchChartPlayers(
   chartId: number,
   sort: PlayerSort,
   page: number,
   signal?: AbortSignal,
+  bin: RateBinKey | null = null,
+  band: BandKey | null = null,
 ): Promise<ChartStatsPage<StatsPlayerRow>> {
   return apiFetch<ChartStatsPage<StatsPlayerRow>>(`${BASE}/charts/${chartId}/players`, {
-    query: { sort, page, size: CHART_STATS_PAGE_SIZE },
+    query: { sort, page, size: CHART_STATS_PAGE_SIZE, bin: bin ?? undefined, band: band ?? undefined },
     signal,
   });
+}
+
+/** 곡 상세(D123). basis는 폴더 평균의 비교 기준이고 all이면 보내지 않는다(서버 기본값). */
+export function fetchChartDetail(chartId: number, basis: DeviationBasis, signal?: AbortSignal): Promise<ChartStatsDetail> {
+  return apiFetch<ChartStatsDetail>(`${BASE}/charts/${chartId}/detail`, { query: { basis: basis === "all" ? undefined : basis }, signal });
+}
+
+/** 곡 상세의 플레이어 구간별 요약(D124). 구간을 골라도 같은 값이다(곡 전체 기준 한 번뿐). */
+export function fetchChartBands(chartId: number, signal?: AbortSignal): Promise<ChartBands> {
+  return apiFetch<ChartBands>(`${BASE}/charts/${chartId}/bands`, { signal });
 }
 
 // ---- 표시 도우미 ------------------------------------------------------------------------------------
@@ -256,9 +308,9 @@ export function chartKindText(chart: Pick<StatsChart, "part" | "difficulty" | "l
   return `${partLabel(chart.part)} | ${difficultyLabel(chart.difficulty)} ${chart.level.toFixed(2)}`;
 }
 
-/** 채보 상세 화면 주소 */
-export function chartStatsHref(chartId: number): string {
-  return `/admin/chart-stats/${chartId}`;
+/** 채보 상세 화면 주소. basis(D123)가 all이 아니면 주소 쿼리에 실어 비교 기준을 이어 간다. */
+export function chartStatsHref(chartId: number, basis: DeviationBasis = "all"): string {
+  return basis === "all" ? `/admin/chart-stats/${chartId}` : `/admin/chart-stats/${chartId}?basis=${basis}`;
 }
 
 /** 이 채보의 달성률(유저 줄): 100.00은 MAX, 그 외 둘째 자리. 유저 한 명의 값이라 다른 화면과 같은 규칙이다. */
@@ -267,29 +319,7 @@ export function bestRateText(rate: number): string {
   return text === "MAX" ? text : `${text}%`;
 }
 
-// ---- 막대(장식) 계산 --------------------------------------------------------------------------------
-
-/** 편차 막대가 한쪽으로 가득 차는 크기(%p). 이보다 크면 끝에 모은다(숫자 글자는 그대로 보인다). */
-export const DEVIATION_BAR_RANGE = 10;
-
-/**
- * 가운데(0)에서 좌우로 뻗는 편차 막대의 한쪽 길이(0~100, %). 부호는 방향이 아니라 호출하는 쪽이 정한다.
- * null이면 0. 숫자 글자가 값을 담으므로 막대는 장식(aria-hidden)이다.
- */
-export function deviationBarPercent(value: number | null): number {
-  if (value === null || !Number.isFinite(value)) {
-    return 0;
-  }
-  return Math.min(Math.abs(value) / DEVIATION_BAR_RANGE, 1) * 100;
-}
-
-/** 값 목록 안에서 가장 큰 값 대비 비율(0~100, %). 인기 막대용. 최댓값이 0이면 0. */
-export function ratioPercent(value: number, max: number): number {
-  if (!(max > 0) || !Number.isFinite(value)) {
-    return 0;
-  }
-  return Math.min(Math.max(value / max, 0), 1) * 100;
-}
+// ---- 기간 표시 --------------------------------------------------------------------------------
 
 /**
  * `최근 N일`의 실제 날짜 범위를 `11-15~11-21`로 만든다(Asia/Seoul 날짜, 오늘 포함 N일). 서버가 세는 범위와 같다:

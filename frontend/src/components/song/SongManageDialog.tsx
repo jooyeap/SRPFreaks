@@ -4,7 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { SongDeleteControl } from "@/components/song/SongDeleteControl";
 import { useHistoryClose } from "@/lib/use-history-close";
-import { useExitPresence, useHeldWhileOpen } from "@/lib/use-exit-presence";
+import { useExitPresence, useHeldWhileOpen, ownEvent } from "@/lib/use-exit-presence";
 
 const ROW = "min-h-11 w-full rounded-lg border border-ctl px-3 py-2 text-left text-sm text-fg hover:bg-table-head";
 
@@ -98,7 +98,7 @@ export function SongManageDialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={ownEvent(onClose)}
       {...exit.dialogProps}
       className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90vh] w-full max-w-none overflow-y-auto rounded-t-[20px] border border-line bg-card px-5 pb-5 pt-2.5 text-fg backdrop:bg-black/60 md:inset-0 md:m-auto md:max-w-md md:rounded-xl"
     >

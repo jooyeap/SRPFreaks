@@ -121,7 +121,7 @@ class SuggestionServiceTest {
     }
 
     @Test
-    void 처리하면_상태와_답변이_바뀌고_감사_로그에_제목과_상태만_남긴다() {
+    void 처리하면_상태와_답변이_바뀌고_감사_로그에_상태만_남기고_제목은_넣지_않는다() {
         Suggestion s = suggestion(5L);
         when(suggestionRepository.findById(5L)).thenReturn(Optional.of(s));
         when(userRepository.getReferenceById(9L)).thenReturn(user);
@@ -134,7 +134,10 @@ class SuggestionServiceTest {
         ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
         verify(auditLogRepository).save(captor.capture());
         assertThat(captor.getValue().getAction()).isEqualTo("SUGGESTION_REVIEW");
-        assertThat(captor.getValue().getDetail()).containsOnlyKeys("title", "status");
+        assertThat(captor.getValue().getTargetId()).isEqualTo("5");
+        // 제목은 사용자가 쓴 글이라 탈퇴 뒤에도 로그에 남지 않도록 detail에 넣지 않는다.
+        assertThat(captor.getValue().getDetail()).containsOnlyKeys("status");
+        assertThat(captor.getValue().getDetail().toString()).doesNotContain(s.getTitle());
     }
 
     @Test
