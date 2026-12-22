@@ -2,6 +2,7 @@
 
 import { useEffect, useId, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { bandRangeText } from "@/lib/chart-stats-bands";
 
 /**
  * 서열표 분석의 `읽는 법` 시트(D122, 시안 ⑦). 숫자·막대가 무엇을 뜻하는지 정의를 이 한 곳에 둔다.
@@ -42,6 +43,11 @@ function Item({ symbols, title, children }: { symbols?: ReactNode; title: ReactN
   );
 }
 
+/** 시트 설명에 쓰는 구간 범위 글자: `~7,000 · 7,000~10,000 · 10,000~`(티어 표에서 읽은 경계). */
+function bandRangesText(): string {
+  return (["low", "mid", "high"] as const).map((band) => bandRangeText(band)).join(" · ");
+}
+
 /** 머리의 `?` 버튼. 눌러서 시트를 열고 닫는다. */
 export function ChartStatsHelpButton({ open, onToggle, controls }: { open: boolean; onToggle: () => void; controls: string }) {
   const t = useTranslations("ChartStats");
@@ -60,9 +66,9 @@ export function ChartStatsHelpButton({ open, onToggle, controls }: { open: boole
 }
 
 /** 시트의 항목 이름. `focus`로 하나를 주면 그 항목이 맨 위로 온다(화면마다 `?`가 자기 숫자의 설명을 먼저 보이게, D123). */
-export type HelpItemKey = "bar" | "box" | "median" | "folder" | "n" | "low" | "basis";
+export type HelpItemKey = "bar" | "box" | "median" | "folder" | "n" | "low" | "bands" | "basis";
 
-const ITEM_ORDER: readonly HelpItemKey[] = ["bar", "box", "median", "folder", "n", "low", "basis"];
+const ITEM_ORDER: readonly HelpItemKey[] = ["bar", "box", "median", "folder", "n", "low", "bands", "basis"];
 
 export function ChartStatsHelpSheet({
   id,
@@ -136,6 +142,11 @@ export function ChartStatsHelpSheet({
         title={t("sheetLowTitle")}
       >
         {t("sheetLowBody")}
+      </Item>
+    ),
+    bands: (
+      <Item key="bands" title={t("sheetBandsTitle")}>
+        {t("sheetBandsBody", { range: bandRangesText(), min: meta.minPlayers })}
       </Item>
     ),
     basis: (

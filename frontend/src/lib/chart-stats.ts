@@ -191,6 +191,35 @@ export interface ChartStatsDetail {
   meta: ChartStatsMeta;
 }
 
+/** 플레이어 구간(D124, 서버 PlayerBand): 레이팅 점수 합계로 나눈 저·중·고. 경계는 `chart-stats-bands.ts`가 티어 표에서 읽는다. */
+export type BandKey = "low" | "mid" | "high";
+export const BAND_KEYS: readonly BandKey[] = ["low", "mid", "high"];
+
+/** 구간 한 줄(서버 BandSummary). 구간 인원이 3명 미만이면 평균·중앙값·최저·최고가 null(표본 부족)이다. */
+export interface BandSummary {
+  band: BandKey;
+  players: number;
+  avgRate: number | null;
+  medianRate: number | null;
+  minRate: number | null;
+  maxRate: number | null;
+}
+
+/** 산점도의 점 하나(서버 ScatterPoint). 익명 좌표뿐이다: 가로 = 레이팅 점수 합계, 세로 = 이 곡의 최고 달성률. */
+export interface ScatterPoint {
+  score: number;
+  rate: number;
+}
+
+/** 곡 상세의 플레이어 구간별 요약(D124, 서버 ChartBands). points는 플레이어 18명 이상일 때만 있고 아니면 null이다. */
+export interface ChartBands {
+  players: number;
+  /** 산점도를 내는 최소 플레이어 수(서버 상수, 18). 화면 문구가 이 값을 읽는다. */
+  scatterMinPlayers: number;
+  bands: BandSummary[];
+  points: ScatterPoint[] | null;
+}
+
 export interface StatsPlayerRow {
   userId: number;
   nickname: string;
@@ -229,8 +258,10 @@ export const chartStatsKeys = {
     ["admin", "chart-stats", "folder-user-records", viewerId, folder, unit, userId, page] as const,
   undecided: (viewerId: number, page: number) => ["admin", "chart-stats", "undecided", viewerId, page] as const,
   summary: (viewerId: number, chartId: number) => ["admin", "chart-stats", "summary", viewerId, chartId] as const,
-  players: (viewerId: number, chartId: number, sort: PlayerSort, page: number, bin: RateBinKey | null = null) =>
-    ["admin", "chart-stats", "players", viewerId, chartId, sort, page, bin] as const,
+  players: (viewerId: number, chartId: number, sort: PlayerSort, page: number, bin: RateBinKey | null = null, band: BandKey | null = null) =>
+    ["admin", "chart-stats", "players", viewerId, chartId, sort, page, bin, band] as const,
+  /** 곡 상세의 플레이어 구간별 요약(D124). 구간을 골라도 요약은 곡 전체 기준 한 번뿐이라 band가 키에 없다. */
+  bands: (viewerId: number, chartId: number) => ["admin", "chart-stats", "bands", viewerId, chartId] as const,
   detail: (viewerId: number, chartId: number, basis: DeviationBasis) => ["admin", "chart-stats", "detail", viewerId, chartId, basis] as const,
   /** 곡 상세의 `변경 이력 · 마지막 MM-DD`용(D45 데이터). 곡 상세 화면의 무한 목록(songs/{id}/tier-history)과 모양이 달라 키를 따로 쓴다. */
   tierHistory: (viewerId: number, songId: number) => ["admin", "chart-stats", "tier-history", viewerId, songId] as const,
@@ -272,16 +303,17 @@ export function fetchChartSummary(chartId: number, signal?: AbortSignal): Promis
   return apiFetch<ChartStatsSummary>(`${BASE}/charts/${chartId}/summary`, { signal });
 }
 
-/** bin(D123) = 히스토그램 구간(lt80|s|sp|ss|max). 비우면 전체. */
+/** bin(D123) = 히스토그램 구간(lt80|s|sp|ss|max), band(D124) = 플레이어 구간(low|mid|high). 비우면 전체이고 둘을 같이 주면 교집합이다. */
 export function fetchChartPlayers(
   chartId: number,
   sort: PlayerSort,
   page: number,
   signal?: AbortSignal,
   bin: RateBinKey | null = null,
+  band: BandKey | null = null,
 ): Promise<ChartStatsPage<StatsPlayerRow>> {
   return apiFetch<ChartStatsPage<StatsPlayerRow>>(`${BASE}/charts/${chartId}/players`, {
-    query: { sort, page, size: CHART_STATS_PAGE_SIZE, bin: bin ?? undefined },
+    query: { sort, page, size: CHART_STATS_PAGE_SIZE, bin: bin ?? undefined, band: band ?? undefined },
     signal,
   });
 }
@@ -289,6 +321,11 @@ export function fetchChartPlayers(
 /** 곡 상세(D123). basis는 폴더 평균의 비교 기준이고 all이면 보내지 않는다(서버 기본값). */
 export function fetchChartDetail(chartId: number, basis: DeviationBasis, signal?: AbortSignal): Promise<ChartStatsDetail> {
   return apiFetch<ChartStatsDetail>(`${BASE}/charts/${chartId}/detail`, { query: { basis: basis === "all" ? undefined : basis }, signal });
+}
+
+/** 곡 상세의 플레이어 구간별 요약(D124). 구간을 골라도 같은 값이다(곡 전체 기준 한 번뿐). */
+export function fetchChartBands(chartId: number, signal?: AbortSignal): Promise<ChartBands> {
+  return apiFetch<ChartBands>(`${BASE}/charts/${chartId}/bands`, { signal });
 }
 
 // ---- 표시 도우미 ------------------------------------------------------------------------------------
