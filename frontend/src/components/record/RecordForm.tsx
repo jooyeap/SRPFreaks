@@ -158,7 +158,7 @@ export function RecordForm({
 
   const mutation = useMutation({
     mutationFn: (values: RecordFormValues) => {
-      const body = toRecordRequest(chart.songDifficultyId, values);
+      const body = toRecordRequest(chart.songDifficultyId, values, record);
       return record ? updateRecord(record.id, body) : createRecord(body);
     },
     onSuccess: async (saved) => {

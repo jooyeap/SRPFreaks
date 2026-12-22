@@ -24,3 +24,28 @@ describe("StageRatePill 세로 맞춤", () => {
     cells.forEach((c) => expect(c).toHaveClass("leading-[18px]"));
   });
 });
+
+// 곡 목록 모바일 줄용 size 추가(2026-12-20): 기본 모양은 그대로여야 서열표·마이페이지 등이 바뀌지 않는다.
+describe("StageRatePill size", () => {
+  it("기본(size 없음)은 예전 클래스 그대로", () => {
+    const { container } = render(<StageRatePill stage="S" rate={92.93} />);
+    const pill = container.firstElementChild as HTMLElement;
+    expect(pill.className.split(/\s+/).sort()).toEqual(
+      "inline-flex w-[72px] shrink-0 overflow-hidden rounded font-num text-[11px] font-bold leading-[18px]".split(" ").sort(),
+    );
+    expect(screen.getByLabelText("달성 단계 S").className.split(/\s+/).sort()).toEqual("stage-chip w-7 shrink-0 text-center leading-[18px]".split(" ").sort());
+    expect(screen.getByText("92.93").className.split(/\s+/).sort()).toEqual("flex-1 bg-table-head text-xs leading-[18px] tabular-nums text-center stage-text".split(" ").sort());
+  });
+
+  it("compact는 24px·12px·600·최소 폭 84px, 단계 칸 최소 폭 32px·패딩 5px", () => {
+    const { container } = render(<StageRatePill stage="FC" rate={99} size="compact" />);
+    expect(container.firstElementChild).toHaveClass("h-6", "min-w-[84px]", "text-xs", "font-semibold");
+    expect(container.firstElementChild).not.toHaveClass("w-[72px]", "font-bold");
+    expect(screen.getByLabelText("달성 단계 FC")).toHaveClass("min-w-8", "px-[5px]");
+  });
+
+  it("기록이 없으면 compact도 빈 칸 두 개를 남긴다", () => {
+    const { container } = render(<StageRatePill stage={null} rate={null} size="compact" />);
+    expect(container.firstElementChild!.textContent).toBe("––");
+  });
+});

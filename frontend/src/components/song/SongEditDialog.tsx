@@ -24,7 +24,7 @@ import {
 import { useTranslations } from "next-intl";
 import { TitleDuplicateNotice } from "@/components/song/TitleDuplicateNotice";
 import { useHistoryClose } from "@/lib/use-history-close";
-import { useExitPresence, useHeldWhileOpen } from "@/lib/use-exit-presence";
+import { useExitPresence, useHeldWhileOpen, ownEvent } from "@/lib/use-exit-presence";
 
 const FIELD = "rounded-[10px] border border-line bg-card px-3 py-2 text-fg";
 
@@ -72,7 +72,7 @@ export function SongEditDialog({ target, onClose }: { target: SongEditTarget | n
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={ownEvent(onClose)}
       {...exit.dialogProps}
       className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90vh] w-full max-w-none overflow-y-auto rounded-t-[20px] border border-line bg-card px-5 pb-5 pt-2.5 text-fg backdrop:bg-black/60 md:inset-0 md:m-auto md:max-w-md md:rounded-xl"
     >

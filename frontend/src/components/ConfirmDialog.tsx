@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useHistoryClose } from "@/lib/use-history-close";
-import { useExitPresence, useHeldWhileOpen } from "@/lib/use-exit-presence";
+import { useExitPresence, useHeldWhileOpen, ownEvent } from "@/lib/use-exit-presence";
 
 /**
  * 확인 창 (삭제처럼 되돌릴 수 없는 동작 앞에 둔다). 브라우저 기본 <dialog>(showModal)를 쓴다:
@@ -59,7 +59,7 @@ export function ConfirmDialog({
     <dialog
       ref={ref}
       aria-labelledby="confirm-dialog-title"
-      onClose={onCancel}
+      onClose={ownEvent(onCancel)}
       {...exit.dialogProps}
       onClick={(event) => {
         // 창 바깥(::backdrop) 클릭은 dialog 자신이 target이 된다. 처리 중에는 닫지 않는다

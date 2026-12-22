@@ -62,6 +62,14 @@ describe("gaugeModel / gaugeFill / untilLine (80% 모델)", () => {
     expect(gaugeModel(PURPLE, PURPLE_G)).toMatchObject({ crossed: true, nextName: "Purple Gradient" });
     expect(gaugeModel(ALIEN, HSB)).toMatchObject({ lo: 11000, hi: 11500, crossed: true, nextName: "HSB" });
   });
+  it("티어를 두 단계 이상 넘어도 눈금 이름은 눈금 숫자(hi)가 가리키는 경계의 티어다", () => {
+    const RED = tier("RED", "Red", 6000, ["Red Gradient", 6500]);
+    const m = gaugeModel(PURPLE, RED);
+    // 눈금 숫자는 저장 전 티어의 다음 경계(5,500) = Purple Gradient. 도착 티어(Red) 이름이 붙으면 어긋난다
+    expect(m).toEqual({ kind: "range", lo: 5000, hi: 5500, crossed: true, leftName: "Purple", nextName: "Purple Gradient" });
+    // 경계를 한참 넘은 점수는 오른쪽 20%를 가득 채운다(5,000 + 1,000 → 넘친 500 > 125)
+    expect(gaugeFill(m, 6010)).toEqual({ left: 1, right: 1 });
+  });
   it("직접 계산한 값: Purple 5,486.78 → a 0.97356, b 0", () => {
     const f = gaugeFill(gaugeModel(PURPLE, PURPLE), 5486.78);
     expect(f.left).toBeCloseTo(0.97356, 5);

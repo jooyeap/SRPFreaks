@@ -1,5 +1,5 @@
 # 배포: GitHub Actions 화면(또는 모바일 앱)에서 "Run workflow"를 눌렀을 때만 실행한다. (푸시로는 실행되지 않는다)
-# 러너가 EC2에 SSH로 접속해 지정한 브랜치를 pull하고, 선택한 서비스만 다시 빌드·재시작한다.
+# 러너가 EC2에 SSH로 접속해 지정한 ref(브랜치·태그·7자리 또는 40자리 SHA)의 커밋을 받고, 선택한 서비스만 다시 빌드·재시작한다.
 #
 # 지켜야 할 것
 # - DB(`db` 컨테이너·볼륨)는 건드리지 않는다. `down -v`를 쓰지 않는다.
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "배포할 브랜치 (예: main, feature/frontend-format)"
+        description: "배포할 브랜치·태그·SHA (예: main, feature/frontend-format, 롤백은 7자리 또는 40자리 SHA)"
         required: true
         default: main
       target:
@@ -59,9 +59,9 @@ jobs:
           REF: ${{ inputs.ref }}
           TARGET: ${{ inputs.target }}
         run: |
-          # 브랜치 이름에는 이 글자만 허용한다 (서버 명령에 이상한 문자가 섞이지 않게)
+          # ref(브랜치·태그·7자리 또는 40자리 SHA)에는 이 글자만 허용한다 (서버 명령에 이상한 문자가 섞이지 않게)
           if ! printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
-            echo "브랜치 이름에 쓸 수 없는 글자가 있습니다." >&2
+            echo "ref에 쓸 수 없는 글자가 있습니다." >&2
             exit 1
           fi
           case "$TARGET" in
@@ -95,8 +95,9 @@ jobs:
           CI_WORKFLOW_ID: "378257368"
           CI_WORKFLOW_NAME: "CI"
         run: |
-          sha=$(gh api "repos/$REPO/commits/$REF" --jq '.sha') || sha=""
-          if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+          # 입력 ref(브랜치·태그·7자리·40자리)를 40자리 커밋 SHA로 한 번만 푼다(scripts/deploy/resolve-ref.sh).
+          # 이 DEPLOY_SHA를 CI 확인·마이그레이션 비교·서버 배포·배포 버전 확인이 모두 같이 쓴다(확인한 커밋 = 배포한 커밋).
+          if ! sha=$(bash scripts/deploy/resolve-ref.sh "$REPO" "$REF"); then
             echo "::error title=배포 중단::'$REF' 의 커밋을 찾지 못했습니다."
             exit 1
           fi
@@ -162,22 +163,24 @@ jobs:
           EC2_USER: ${{ secrets.EC2_USER }}
           REF: ${{ inputs.ref }}
         run: |
-          # 서버에서 실행할 명령은 표준 입력(<<'REMOTE')으로 보낸다. 값은 인자로만 넘긴다.
+          # 서버에서 실행할 명령은 표준 입력으로 보낸다(먼저 checkout-sha.sh의 함수 정의, 이어서 아래 본문). 값은 인자로만 넘긴다.
+          # 서버는 입력한 ref가 아니라 위에서 확인한 40자리 DEPLOY_SHA를 받는다(7자리 SHA는 서버의 git fetch가 못 찾는다).
           # ssh는 인자를 공백으로 이어 붙인 한 줄로 서버 셸에 넘기므로, "backend frontend"처럼 공백이 든 값은 둘로 쪼개져
           # 서버의 $2에 backend만 들어갔다(frontend + backend를 골라도 프론트는 다시 빌드되지 않음). printf %q로 값마다 따옴표를 붙여 보낸다.
-          REMOTE_ARGS="$(printf '%q ' "$REF" "$SERVICES")"
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
-            "$EC2_USER@$EC2_HOST" "bash -s -- $REMOTE_ARGS" <<'REMOTE'
+          REMOTE_ARGS="$(printf '%q ' "$REF" "$SERVICES" "$DEPLOY_SHA")"
+          {
+            cat scripts/deploy/checkout-sha.sh
+            cat <<'REMOTE'
           set -euo pipefail
           REF="$1"
           SERVICES="$2"
+          DEPLOY_SHA="$3"
           cd ~/gitalog
-          git fetch origin
-          git checkout "$REF"
-          git pull --ff-only origin "$REF"
+          # 입력 ref가 아니라 확인을 마친 정확한 커밋(40자리)으로 맞춘다. 결과는 분리된 HEAD다(checkout-sha.sh 설명 참고).
+          checkout_deploy_sha "$DEPLOY_SHA"
           # 프론트 이미지에 "어느 커밋으로 빌드했는지"를 넣는다(푸터·/version). 배포 후 점검이 이 값을 확인한다.
           export GIT_SHA="$(git rev-parse --short=7 HEAD)"
-          echo "배포 대상: $SERVICES / 브랜치: $REF / 빌드 커밋(GIT_SHA): $GIT_SHA"
+          echo "배포 대상: $SERVICES / ref: $REF / 빌드 커밋(GIT_SHA): $GIT_SHA"
           # 서비스는 한 개씩 차례로 빌드·재시작한다. 둘을 한 번에 넘겼을 때 프론트가 옛 이미지로 남은 적이 있어서(원인 미확인)
           # 한 번에 하나씩만 다룬다. $SERVICES는 일부러 따옴표 없이 쓴다 (서비스 이름이 여러 개일 수 있다)
           for svc in $SERVICES; do
@@ -197,6 +200,8 @@ jobs:
             fi
           done
           REMOTE
+          } | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            "$EC2_USER@$EC2_HOST" "bash -s -- $REMOTE_ARGS"
 
       # 배포 직후 사이트가 실제로 응답하는지 바깥(러너)에서 확인한다. 컨테이너가 다시 뜨는 동안은 실패할 수 있어 최대 약 2분 재시도한다.
       # 실패하면 이 작업이 빨갛게 되어 GitHub 알림으로 바로 알 수 있다. 로그인이 필요 없는 주소만 부른다(비밀값·계정을 쓰지 않는다).
@@ -241,10 +246,9 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL || 'https://srpfreaks.com' }}
           REF: ${{ inputs.ref }}
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
         run: |
-          want=$(gh api "repos/$REPO/commits/$REF" --jq '.sha[0:7]')
+          # 기대 커밋은 배포한 40자리 DEPLOY_SHA의 앞 7자리다(여기서 ref를 다시 풀면 그 사이 브랜치가 나아간 경우 어긋난다).
+          want="${DEPLOY_SHA:0:7}"
           echo "기대 커밋: $want ($REF)"
           echo "WANT_SHA=$want" >> "$GITHUB_ENV"
           set +e
@@ -262,19 +266,18 @@ jobs:
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
-          REF: ${{ inputs.ref }}
           SITE_URL: ${{ vars.SITE_URL || 'https://srpfreaks.com' }}
         run: |
           echo "::warning title=프론트 자동 복구::배포 버전이 맞지 않아 프론트를 강제로 다시 만듭니다(1회만)."
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
-            "$EC2_USER@$EC2_HOST" bash -s -- "$REF" <<'REMOTE'
+          # 배포 때와 같은 40자리 DEPLOY_SHA로 맞춘다(입력 ref가 7자리여도 되고, 그 사이 브랜치가 나아가도 같은 커밋이다).
+          {
+            cat scripts/deploy/checkout-sha.sh
+            cat <<'REMOTE'
           set -euo pipefail
-          REF="$1"
+          DEPLOY_SHA="$1"
           cd ~/gitalog
           DC="docker compose --env-file .env.prod -f docker-compose.prod.yml"
-          git fetch origin
-          git checkout "$REF"
-          git pull --ff-only origin "$REF"
+          checkout_deploy_sha "$DEPLOY_SHA"
           export GIT_SHA="$(git rev-parse --short=7 HEAD)"
           $DC build --no-cache frontend
           $DC up -d --force-recreate frontend
@@ -282,6 +285,8 @@ jobs:
           $DC restart nginx
           $DC ps
           REMOTE
+          } | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            "$EC2_USER@$EC2_HOST" bash -s -- "$DEPLOY_SHA"
           bash scripts/deploy/check-version.sh "$SITE_URL" "$WANT_SHA" 12 10
 
       # 위 버전 확인이 "커밋 불일치"가 아닌 이유로 실패했으면(자동 복구 대상이 아님) continue-on-error 때문에 초록으로 지나가지 않게 여기서 실패시킨다.
