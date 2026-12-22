@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { OverallStageCard } from "@/components/mypage/OverallStageCard";
+import { PatternRadarCard } from "@/components/mypage/PatternRadarCard";
 import { Pager, usePaged } from "@/components/Pager";
 import { RateFolderMaster } from "@/components/mypage/RateFolderMaster";
 import { DESKTOP_QUERY, useMediaQuery } from "@/lib/use-media-query";
@@ -58,6 +59,7 @@ export function StatsTab({ userId, axis, onAxisChange }: { userId: number; axis:
       ) : (
         <Skeleton label={t("MyPage.overallLoading")} className="h-[8.5rem]" />
       )}
+      <PatternRadarCard userId={userId} />
       <div role="tablist" aria-label={t("MyPage.axesAria")} className="flex gap-1 border-b border-line">
         {AXES.map((a) => {
           const selected = a.value === axis;
