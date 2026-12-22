@@ -17,14 +17,41 @@ export function achievementStage(rate: number | null | undefined, fullCombo: boo
   if (hundredths === null) {
     return null;
   }
-  if (hundredths >= 10000) return "EXC";
+  // 문턱은 아래 STAGE_THRESHOLDS 한 곳에만 있다. FC는 달성률로 알 수 없어 EXC 바로 다음에 따로 본다.
+  const [exc, ...rest] = STAGE_THRESHOLDS;
+  if (hundredths >= exc.hundredths) return exc.stage;
   if (fullCombo) return "FC";
-  if (hundredths >= 9500) return "SS";
-  if (hundredths >= 8750) return "S+";
-  if (hundredths >= 8000) return "S";
-  if (hundredths >= 7300) return "A";
-  if (hundredths >= 6300) return "B";
-  return "C";
+  return rest.find((threshold) => hundredths >= threshold.hundredths)?.stage ?? "C";
+}
+
+/**
+ * 달성률만으로 알 수 있는 단계의 문턱(높은 단계 -> 낮은 단계, 100배 한 정수: 9500 = 95.00).
+ * FC는 달성률로 알 수 없어 여기에 없다. `achievementStage`와 `nextStageGap`이 같은 표를 쓴다(문턱 숫자를 복제하지 않는다).
+ */
+export const STAGE_THRESHOLDS: readonly { stage: AchievementStage; hundredths: number }[] = [
+  { stage: "EXC", hundredths: 10000 },
+  { stage: "SS", hundredths: 9500 },
+  { stage: "S+", hundredths: 8750 },
+  { stage: "S", hundredths: 8000 },
+  { stage: "A", hundredths: 7300 },
+  { stage: "B", hundredths: 6300 },
+];
+
+/**
+ * 다음 단계까지 남은 달성률(라이벌 `달성률 격차` 줄, 2026-12-22).
+ * 지금 단계는 달성률만으로 정한다(FC 여부는 모른다). 다음 단계는 문턱이 있는 것만 본다(63/73/80/87.50/95/100): FC는 건너뛰므로 SS 다음은 EXC다.
+ * 남은 값은 100배 정수끼리 빼서 부동소수점 오차가 없다(87.50 -> 95는 정확히 7.50). 이미 100.00이면, 또는 값이 없으면 null.
+ */
+export function nextStageGap(rate: number | null | undefined): { from: AchievementStage; to: AchievementStage; remainingHundredths: number } | null {
+  if (rate === null || rate === undefined) return null;
+  const hundredths = toHundredths(rate);
+  if (hundredths === null || hundredths >= STAGE_THRESHOLDS[0].hundredths) return null;
+  // 낮은 문턱부터 보며 처음으로 아직 못 넘은 문턱이 다음 단계다. 지금 단계는 그 바로 아래 문턱(없으면 C)
+  const ascending = [...STAGE_THRESHOLDS].reverse();
+  const nextIndex = ascending.findIndex((threshold) => hundredths < threshold.hundredths);
+  const next = ascending[nextIndex];
+  const from = nextIndex === 0 ? "C" : ascending[nextIndex - 1].stage;
+  return { from, to: next.stage, remainingHundredths: next.hundredths - hundredths };
 }
 
 /** 낮은 단계 -> 높은 단계 순서. 단계끼리 높낮이를 비교할 때 쓴다. */
