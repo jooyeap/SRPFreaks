@@ -26,7 +26,7 @@ import { useHistoryClose } from "@/lib/use-history-close";
 import { ownEvent } from "@/lib/use-exit-presence";
 
 /**
- * 플레이 결산 시트(D126). 끝난 플레이 한 건(PlaySettlement)을 그리기만 한다. 값은 모두 lib/play-result.ts가 서버 값에서 만든 것이다.
+ * 플레이 결산 시트(D129). 끝난 플레이 한 건(PlaySettlement)을 그리기만 한다. 값은 모두 lib/play-result.ts가 서버 값에서 만든 것이다.
  * 결산 직후와 기록 목록의 `카드 보기`가 같은 시트를 쓴다.
  * 숫자 드럼·게이지 연출·빛 효과는 없다(D119의 `.rs-score`와 달리 큰 숫자는 단순 표시). 닫는 모션도 없다.
  * <dialog>(showModal)를 쓴다: 포커스 가두기·Esc 닫기를 브라우저가 처리한다(ConfirmDialog와 같은 방식).

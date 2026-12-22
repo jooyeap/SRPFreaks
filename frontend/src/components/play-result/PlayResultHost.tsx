@@ -13,7 +13,7 @@ import { appendLog, clearStart, usePlayStart } from "@/lib/play-result-store";
 import { fetchMySkill, skillKeys } from "@/lib/rating";
 
 /**
- * 플레이 중 상단 바와 결산 시트의 집(D126). 공통 헤더 바로 아래(layout)에 한 번만 둔다.
+ * 플레이 중 상단 바와 결산 시트의 집(D129). 공통 헤더 바로 아래(layout)에 한 번만 둔다.
  * 시트를 바 안이 아니라 여기서 들고 있는 이유: `결산하기`를 누르면 시작 스냅샷을 지우고 바가 사라지는데, 그 뒤에도 시트는 남아 있어야 해서다.
  * 로그인하지 않았으면 아무것도 그리지 않는다. 사용자가 바뀌면 key로 상태를 새로 시작한다.
  */

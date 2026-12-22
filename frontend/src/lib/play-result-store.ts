@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { PLAY_LOG_MAX, type PlaySettlement, type PlayStartSnapshot } from "@/lib/play-result";
 
 /**
- * 플레이 결산(D126)의 기기 보관. 서버로는 아무것도 보내지 않는다.
+ * 플레이 결산(D129)의 기기 보관. 서버로는 아무것도 보내지 않는다.
  *
  * 저장 위생:
  *  - 키에 사용자 번호를 넣는다. 같은 브라우저에서 다른 계정으로 로그인해도 서로의 값을 읽지 않는다.

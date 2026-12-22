@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 서버 호출이 실패해도 이 기기에서는 로그아웃 상태로 만든다(토큰은 어차피 메모리에만 있다).
     } finally {
       clearAccessToken();
-      // 플레이 결산(D126)이 이 기기에 둔 시작 스냅샷·결산 기록도 지운다(탈퇴도 logout()을 거치므로 같이 지워진다)
+      // 플레이 결산(D129)이 이 기기에 둔 시작 스냅샷·결산 기록도 지운다(탈퇴도 logout()을 거치므로 같이 지워진다)
       clearPlayResultData();
       setUser(null);
       setStatus("anonymous");

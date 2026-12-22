@@ -6,7 +6,7 @@ import { createStartSnapshot } from "@/lib/play-result-api";
 import { usePlayStart, writeStart } from "@/lib/play-result-store";
 
 /**
- * 홈의 "플레이 시작" 줄(D126). 누르면 지금의 내 기록·레이팅을 읽어 시작 스냅샷으로 이 기기에 저장한다.
+ * 홈의 "플레이 시작" 줄(D129). 누르면 지금의 내 기록·레이팅을 읽어 시작 스냅샷으로 이 기기에 저장한다.
  * 서버로 보내는 것은 없다(읽기만 한다). 이미 진행 중이면 이 줄은 그리지 않고 상단 바(PlayResultHost)만 보인다.
  * 기록이 많으면 여러 페이지를 읽느라 몇 초 걸릴 수 있어서, 그동안 줄을 잠그고 `준비하는 중입니다…`를 보인다.
  */

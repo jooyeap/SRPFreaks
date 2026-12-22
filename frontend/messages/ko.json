@@ -1957,6 +1957,27 @@
     "feedEmpty": "아직 서열표 변경이 없습니다.",
     "feedLoadFailed": "서열표 변경을 불러오지 못했습니다."
   },
+  "TodaySong": {
+    "title": "오늘의 노래",
+    "loadFailed": "오늘의 노래를 불러오지 못했습니다.",
+    "collapse": "접기",
+    "expand": "펼치기",
+    "bpm": "BPM {bpm}",
+    "tierLabel": "기준 난이도",
+    "myRecord": "내 기록",
+    "target": "목표",
+    "unplayed": "미플레이",
+    "topStage": "최고 단계 달성",
+    "ratingGain": "달성 시 레이팅 {change}",
+    "ratingNoChange": "달성 시 레이팅 변화 없음",
+    "record": "이 곡 기록 입력",
+    "collapsedLine": "서열표 {tier} · {pattern} · {state}",
+    "reasonLine": "선정 이유: {reason} · 매일 오전 5시에 바뀜",
+    "reasonUnplayed": "평균 난이도 근처 곡 중 아직 기록이 없는 곡",
+    "reasonLowest": "평균 난이도 근처 곡 중 달성률이 낮은 곡",
+    "reasonUnplayedWide": "평균 난이도 주변(범위를 넓힘)에서 아직 기록이 없는 곡",
+    "reasonLowestWide": "평균 난이도 주변(범위를 넓힘)에서 달성률이 낮은 곡"
+  },
   "Cutline": {
     "title": "컷라인 · 목표 달성률",
     "group": "속한 그룹",

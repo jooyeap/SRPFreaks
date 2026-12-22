@@ -14,7 +14,7 @@ import type { RecordResponse } from "@/lib/records";
 import { fetchMySkill } from "@/lib/rating";
 
 /**
- * 플레이 결산(D126)이 서버에서 읽어 오는 것. 새 API는 없고, 기존 조회(GET /records, /skills/me, /songs/charts)만 쓴다.
+ * 플레이 결산(D129)이 서버에서 읽어 오는 것. 새 API는 없고, 기존 조회(GET /records, /skills/me, /songs/charts)만 쓴다.
  * 모두 토큰의 본인 기준이고, 읽기만 한다(서버에 저장하는 것이 없다).
  */
 

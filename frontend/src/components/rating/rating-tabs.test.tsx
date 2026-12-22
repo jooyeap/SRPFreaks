@@ -87,7 +87,7 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
     expect(calls("/candidates")).toHaveLength(0);
   });
 
-  it("플레이 결산 탭(D126): 이 기기에 저장된 기록 안내가 보이고 서버에는 따로 요청하지 않는다", async () => {
+  it("플레이 결산 탭(D129): 이 기기에 저장된 기록 안내가 보이고 서버에는 따로 요청하지 않는다", async () => {
     renderView();
     fireEvent.click(await screen.findByRole("tab", { name: "플레이 결산" }));
     expect(await screen.findByText("이 기기에 저장된 기록입니다. 브라우저 데이터를 지우거나 기기를 바꾸면 보이지 않습니다.")).toBeInTheDocument();

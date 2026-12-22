@@ -1957,6 +1957,27 @@
     "feedEmpty": "難易度表の変更はまだありません。",
     "feedLoadFailed": "難易度表の変更を読み込めませんでした。"
   },
+  "TodaySong": {
+    "title": "今日の一曲",
+    "loadFailed": "今日の一曲を読み込めませんでした。",
+    "collapse": "閉じる",
+    "expand": "開く",
+    "bpm": "BPM {bpm}",
+    "tierLabel": "基準難易度",
+    "myRecord": "自分の記録",
+    "target": "目標",
+    "unplayed": "未プレイ",
+    "topStage": "最高ランク達成",
+    "ratingGain": "達成時レーティング {change}",
+    "ratingNoChange": "達成してもレーティングは変わりません",
+    "record": "この曲の記録を入力",
+    "collapsedLine": "難易度表 {tier} · {pattern} · {state}",
+    "reasonLine": "選定理由: {reason} · 毎日午前5時に切り替わります",
+    "reasonUnplayed": "平均難易度の近くで、まだ記録がない曲",
+    "reasonLowest": "平均難易度の近くで、達成率が低い曲",
+    "reasonUnplayedWide": "平均難易度の周辺(範囲を広げた)で、まだ記録がない曲",
+    "reasonLowestWide": "平均難易度の周辺(範囲を広げた)で、達成率が低い曲"
+  },
   "Cutline": {
     "title": "カットライン・目標達成率",
     "group": "所属グループ",

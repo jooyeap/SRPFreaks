@@ -128,7 +128,7 @@ describe("AuthProvider", () => {
     expect(getAccessToken()).toBeNull();
   });
 
-  it("로그아웃하면 플레이 결산(D126)이 이 기기에 둔 시작 스냅샷·결산 기록을 지운다(탈퇴도 logout을 거친다)", async () => {
+  it("로그아웃하면 플레이 결산(D129)이 이 기기에 둔 시작 스냅샷·결산 기록을 지운다(탈퇴도 logout을 거친다)", async () => {
     localStorage.setItem(`${PLAY_RESULT_KEY_PREFIX}start.1`, "{}");
     localStorage.setItem(`${PLAY_RESULT_KEY_PREFIX}log.1`, "[]");
     localStorage.setItem("srp.showJackets", "1"); // 다른 기능의 키는 그대로

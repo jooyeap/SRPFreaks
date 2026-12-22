@@ -3,7 +3,7 @@ import { playDayKey } from "@/lib/play-day";
 import type { DifficultyType, InstrumentPart } from "@/lib/types";
 
 /**
- * "플레이 결산"(D126)의 값과 계산. 화면(components/play-result)은 여기서 만든 값만 그린다.
+ * "플레이 결산"(D129)의 값과 계산. 화면(components/play-result)은 여기서 만든 값만 그린다.
  *
  * 원칙 세 가지:
  *  1. 서버 저장이 없다. 시작 스냅샷과 결산 기록은 이 기기(localStorage)에만 둔다(lib/play-result-store.ts).
