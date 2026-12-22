@@ -8,7 +8,7 @@ import { ChartStatsListFilters } from "@/components/admin/ChartStatsListFilters"
 import { ListState as ListStatus } from "@/components/admin/ChartStatsParts";
 import { Pager } from "@/components/Pager";
 import { ChartBadge } from "@/components/table/Badges";
-import { chartStatsHref, tierText, type ChartStatsMeta } from "@/lib/chart-stats";
+import { chartStatsHref, tierText, type ChartStatsMeta, type DeviationBasis } from "@/lib/chart-stats";
 import { patternLabel } from "@/lib/chart-labels";
 import {
   chartListKey,
@@ -238,7 +238,7 @@ export function ChartStatsListTab({
         <div className="overflow-hidden rounded-xl border border-line bg-card">
           <ul aria-label={t("listAria")}>
             {rows.map((row) => (
-              <ListRow key={row.chart.songDifficultyId} row={row} />
+              <ListRow key={row.chart.songDifficultyId} row={row} basis={state.basis} />
             ))}
           </ul>
         </div>
@@ -249,7 +249,7 @@ export function ChartStatsListTab({
 }
 
 /** 시안 ①의 3줄 구조: 곡명 / 파트·난이도 칩·속성 태그·기준 / 편차 막대와 값 / n·평균·±SE. 줄 어디를 눌러도 곡 상세로 간다. */
-function ListRow({ row }: { row: ChartListRow }) {
+function ListRow({ row, basis }: { row: ChartListRow; basis: DeviationBasis }) {
   const t = useTranslations("ChartStats");
   const root = useTranslations();
   const chart = row.chart;
@@ -262,7 +262,7 @@ function ListRow({ row }: { row: ChartListRow }) {
     <li data-testid="list-row" data-low-sample={low ? "true" : "false"} className="relative border-t border-row-line px-3 py-2.5 first:border-t-0 hover:bg-table-head">
       <div className="flex justify-between gap-2 text-sm">
         <Link
-          href={chartStatsHref(chart.songDifficultyId)}
+          href={chartStatsHref(chart.songDifficultyId, basis)}
           aria-label={t("openChartAria", { title: chart.title })}
           className={`min-w-0 truncate after:absolute after:inset-0 after:content-[''] ${low ? "text-fg-dim" : "text-fg"}`}
         >

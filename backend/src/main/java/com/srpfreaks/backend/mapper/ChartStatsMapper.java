@@ -223,6 +223,27 @@ public interface ChartStatsMapper {
             """)
     ChartInfoRow findChartInfo(@Param("songDifficultyId") Long songDifficultyId, @Param("tableId") Long tableId);
 
+    /**
+     * 미정 곡 상세(D123): 같은 레벨 값을 가진 서열표 확정 채보(기준 난이도 있음)의 기준 난이도 목록. 자기 자신은 뺀다.
+     * 레벨은 정확히 같은 값(DECIMAL)만 비교한다. 기록·유저를 읽지 않는 서열표 쪽 정보라서 공개 유저 조건이 필요 없다. tableId가 null이면 서열표가 없어 빈 목록이다.
+     */
+    @Select("""
+            SELECT e.tier_label
+            FROM song_difficulties d
+            JOIN songs s ON s.song_id = d.song_id
+            JOIN difficulty_table_entries e
+                   ON e.song_difficulty_id = d.song_difficulty_id
+                  AND e.difficulty_table_id = #{tableId,jdbcType=BIGINT}
+            WHERE d.level = #{level}
+              AND d.song_difficulty_id <> #{songDifficultyId}
+              AND e.tier_label IS NOT NULL
+              AND d.is_deleted = FALSE
+              AND s.is_deleted = FALSE
+            """)
+    List<BigDecimal> findLevelPeerTiers(@Param("tableId") Long tableId,
+                                        @Param("level") BigDecimal level,
+                                        @Param("songDifficultyId") Long songDifficultyId);
+
     /** 서열표 폴더(기준 난이도)별 채보 수. 기준 난이도가 없는(미정) 채보는 폴더가 아니라서 세지 않는다. */
     @Select("""
             SELECT e.tier_label AS tier,

@@ -21,6 +21,9 @@ public final class ChartStatsCalculator {
     /** 폴더 평균을 내는 데 필요한 비교 채보 수(표본이 충분한 다른 채보). 그보다 적으면 null("폴더 표본 부족"). */
     public static final int MIN_FOLDER_CHARTS = 3;
 
+    /** 사분위(Q1·Q3)를 내는 데 필요한 최소 플레이어 수(D123). 그보다 적으면 null(화면은 박스 대신 점·표식만 그린다). 값이 쉽게 흔들리는 기준(lowSample)과 같은 5명이다. */
+    public static final int MIN_QUARTILE_PLAYERS = 5;
+
     private static final int SCALE = 6;
     /** 제곱근 계산 정밀도(유효 자릿수). 결과는 SCALE로 맞춘다. */
     private static final MathContext SQRT = new MathContext(30, RoundingMode.HALF_UP);
@@ -133,6 +136,65 @@ public final class ChartStatsCalculator {
         BigDecimal variance = sumSq.subtract(sum.multiply(sum).divide(n, 20, RoundingMode.HALF_UP))
                 .divide(BigDecimal.valueOf(players - 1L), 20, RoundingMode.HALF_UP).max(BigDecimal.ZERO);
         return sqrt(variance).divide(sqrt(n), SCALE, RoundingMode.HALF_UP);
+    }
+
+    /** 사분위: Q1(아래쪽 25%)·Q3(위쪽 25%). */
+    public record Quartiles(BigDecimal q1, BigDecimal q3) {
+    }
+
+    /**
+     * 유저별 최고 달성률의 사분위(D123). 가운데 값을 뺀 아래·위 절반의 중앙값을 쓴다(Tukey 방식, 보간 없음).
+     * 홀수 n은 가운데 값을 양쪽 절반에서 뺀다. 예: [90,92,94,96,98] → 중앙 94, 아래 [90,92]의 중앙 91 = Q1, 위 [96,98]의 중앙 97 = Q3.
+     * 짝수 n은 반으로 가른다. 예: [88,90,92,94,96,98] → Q1 = [88,90,92]의 중앙 90, Q3 = [94,96,98]의 중앙 96.
+     * 플레이어가 {@link #MIN_QUARTILE_PLAYERS}명 미만이면 null이다.
+     */
+    public static Quartiles quartiles(List<BigDecimal> bestRates) {
+        int n = bestRates.size();
+        if (n < MIN_QUARTILE_PLAYERS) {
+            return null;
+        }
+        List<BigDecimal> sorted = bestRates.stream().sorted().toList();
+        int half = n / 2;   // 홀수 n이면 가운데 값(인덱스 half)은 양쪽에서 빠진다
+        List<BigDecimal> lower = sorted.subList(0, half);
+        List<BigDecimal> upper = sorted.subList(n - half, n);
+        return new Quartiles(medianOf(lower), medianOf(upper));
+    }
+
+    /** 3명 미만 기준 없이 값 목록의 가운데 값(비어 있지 않은 목록용). */
+    private static BigDecimal medianOf(List<BigDecimal> sorted) {
+        int n = sorted.size();
+        if (n % 2 == 1) {
+            return sorted.get(n / 2).setScale(SCALE, RoundingMode.HALF_UP);
+        }
+        return sorted.get(n / 2 - 1).add(sorted.get(n / 2)).divide(BigDecimal.valueOf(2), SCALE, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 히스토그램 구간별 개수(D123): {@link RateBin} 순서(80 미만, S, S+, SS, MAX)로 센다. 플레이어가 {@link #MIN_PLAYERS}명 미만이면 null.
+     * 개수만 만들고 개별 값은 어디에도 남기지 않는다.
+     */
+    public static int[] binCounts(List<BigDecimal> bestRates) {
+        if (bestRates.size() < MIN_PLAYERS) {
+            return null;
+        }
+        int[] counts = new int[RateBin.values().length];
+        for (BigDecimal rate : bestRates) {
+            counts[RateBin.of(rate).ordinal()]++;
+        }
+        return counts;
+    }
+
+    /** 미정 곡의 "같은 레벨 서열표 확정 채보" 기준 난이도 요약(D123). 개수·최소·중앙·최대. 평균 환산·추천값은 만들지 않는다. */
+    public record LevelPeerStats(int count, BigDecimal min, BigDecimal median, BigDecimal max) {
+    }
+
+    /** 같은 레벨 확정 채보가 3개({@link #MIN_FOLDER_CHARTS}) 미만이면 null. */
+    public static LevelPeerStats levelPeers(List<BigDecimal> tiers) {
+        if (tiers.size() < MIN_FOLDER_CHARTS) {
+            return null;
+        }
+        List<BigDecimal> sorted = tiers.stream().sorted().toList();
+        return new LevelPeerStats(sorted.size(), sorted.get(0), medianOf(sorted), sorted.get(sorted.size() - 1));
     }
 
     /** 편차 오차폭 = √(곡 SE² + 폴더 SE²). 둘 중 하나라도 null이면 null. */

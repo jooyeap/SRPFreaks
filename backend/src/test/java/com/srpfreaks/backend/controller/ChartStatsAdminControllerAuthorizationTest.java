@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 서열표 분석 API(D77)의 권한: USER는 403(AccessDenied), ADMIN·ROOT는 통과(RoleHierarchy), 비로그인은 호출 불가.
- * 아홉 개 엔드포인트를 모두 확인한다(클래스에 걸린 @PreAuthorize가 메서드마다 적용되는지).
+ * 열 개 엔드포인트(곡 상세 /detail 포함, D123)를 모두 확인한다(클래스에 걸린 @PreAuthorize가 메서드마다 적용되는지).
  * TableEntryAdminControllerAuthorizationTest와 같은 방식(메서드 보안 + 실제 RoleHierarchy만 띄운다).
  */
 class ChartStatsAdminControllerAuthorizationTest {
@@ -86,7 +86,10 @@ class ChartStatsAdminControllerAuthorizationTest {
                 u -> controller.folderUserRecords(u, new java.math.BigDecimal("6.4"), 11L, null, 0, 100),
                 u -> controller.charts(u, null, null, null, null, null, null, null, null, null, null, null, 0, 50),
                 u -> controller.summary(u, 10L),
-                u -> controller.players(u, 10L, null, 0, 20));
+                u -> controller.detail(u, 10L, null),
+                u -> controller.detail(u, 10L, "pattern"),
+                u -> controller.players(u, 10L, null, null, 0, 20),
+                u -> controller.players(u, 10L, "rate", "ss", 0, 20));
     }
 
     @Test
