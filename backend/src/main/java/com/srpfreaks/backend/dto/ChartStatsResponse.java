@@ -108,6 +108,25 @@ public final class ChartStatsResponse {
     public record LevelPeers(int count, BigDecimal min, BigDecimal median, BigDecimal max) {
     }
 
+    /**
+     * 곡 상세의 플레이어 구간별 요약(D124). bands는 항상 저·중·고 3줄이고, 구간 인원이 3명 미만이면 평균·중앙값이 null이다(인원 players는 그대로).
+     * 숨김은 신뢰도 기준이지 개인 보호가 아니다. points는 플레이어가 scatterMinPlayers(18)명 이상일 때만 있고 아니면 null이다(익명 점 좌표만, 식별 필드 없음). 18은 서버 상수라 화면 문구는 이 값을 읽는다.
+     * 이 요약은 항상 곡 전체 기준 한 번만 낸다: 구간을 골라 목록을 거를 때 그 구간의 평균·SE를 새로 계산해 내보내지 않는다.
+     */
+    public record ChartBands(int players, int scatterMinPlayers, List<BandSummary> bands, List<ScatterPoint> points) {
+    }
+
+    /**
+     * 구간 한 줄. band = low|mid|high(PlayerBand). avgRate·medianRate·minRate·maxRate는 구간 인원이 3명 미만이면 null.
+     * minRate·maxRate는 시안 ⑨의 구간 막대(그 구간 플레이어의 최저~최고 달성률)를 그리는 값이고 개인 식별 정보가 아니다.
+     */
+    public record BandSummary(String band, int players, BigDecimal avgRate, BigDecimal medianRate, BigDecimal minRate, BigDecimal maxRate) {
+    }
+
+    /** 산점도의 점 하나: 가로 = 그 플레이어의 레이팅 점수 합계, 세로 = 이 곡의 최고 달성률. 닉네임·유저 id·티어 이름은 넣지 않는다. */
+    public record ScatterPoint(BigDecimal score, BigDecimal rate) {
+    }
+
     /** 채보별 공개 유저 한 줄. 총점·티어는 그 유저의 레이팅(유저 목록 D26과 같은 계산)이다. */
     public record PlayerRow(Long userId, String nickname, PlayerTierResponse tier, BigDecimal totalScore, BigDecimal bestRate,
                             long playCount, Instant lastPlayedAt) {

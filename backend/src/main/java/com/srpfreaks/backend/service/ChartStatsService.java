@@ -2,7 +2,10 @@ package com.srpfreaks.backend.service;
 
 import com.srpfreaks.backend.common.error.ApiException;
 import com.srpfreaks.backend.common.error.ErrorCode;
+import com.srpfreaks.backend.dto.ChartStatsResponse.BandSummary;
 import com.srpfreaks.backend.dto.ChartStatsResponse.Bins;
+import com.srpfreaks.backend.dto.ChartStatsResponse.ChartBands;
+import com.srpfreaks.backend.dto.ChartStatsResponse.ScatterPoint;
 import com.srpfreaks.backend.dto.ChartStatsResponse.Chart;
 import com.srpfreaks.backend.dto.ChartStatsResponse.ChartDetail;
 import com.srpfreaks.backend.dto.ChartStatsResponse.LevelPeers;
@@ -38,6 +41,7 @@ import com.srpfreaks.backend.mapper.FolderChartCountRow;
 import com.srpfreaks.backend.mapper.FolderRecordRow;
 import com.srpfreaks.backend.mapper.FolderUserRow;
 import com.srpfreaks.backend.repository.DifficultyTableRepository;
+import com.srpfreaks.backend.repository.PlayerTierRepository;
 import com.srpfreaks.backend.repository.UserRepository;
 import com.srpfreaks.backend.service.ChartStatsCalculator.ChartAvg;
 import com.srpfreaks.backend.service.ChartStatsCalculator.CompareChart;
@@ -58,6 +62,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,6 +105,7 @@ public class ChartStatsService {
     private final ChartStatsMapper statsMapper;
     private final SkillService skillService;
     private final DifficultyTableRepository difficultyTableRepository;
+    private final PlayerTierRepository playerTierRepository;
     private final Clock clock;
 
     // ---- 목록 --------------------------------------------------------------------------------------
@@ -362,15 +368,22 @@ public class ChartStatsService {
         return players(actorId, songDifficultyId, sort, null, page, size);
     }
 
+    /** bin만 주는 호출(D123). band는 비운다. */
+    public Page<PlayerRow> players(Long actorId, Long songDifficultyId, String sort, String bin, int page, int size) {
+        return players(actorId, songDifficultyId, sort, bin, null, page, size);
+    }
+
     /**
      * 위와 같고, bin(D123) = lt80|s|sp|ss|max 중 하나면 그 달성률 구간(히스토그램 막대)의 플레이어만 낸다. 비우면 전체, 밖의 값은 400이다.
+     * band(D124) = low|mid|high 중 하나면 그 레이팅 점수 합계 구간의 플레이어만 낸다(PlayerBand, 비우면 전체, 밖의 값은 400). bin과 band를 같이 주면 교집합이다.
      * 응답의 개인 필드는 구간을 걸러도 그대로(닉네임·티어·총점·최고 달성률·횟수·마지막 플레이)이고 이메일·역할·Google ID는 없다.
      */
-    public Page<PlayerRow> players(Long actorId, Long songDifficultyId, String sort, String bin, int page, int size) {
+    public Page<PlayerRow> players(Long actorId, Long songDifficultyId, String sort, String bin, String band, int page, int size) {
         requireAdmin(actorId);
         String key = sort == null || sort.isBlank() ? "rate" : sort;
         requireAllowed(key, PLAYER_SORTS);
         RateBin binFilter = bin == null || bin.isBlank() ? null : RateBin.parse(bin);
+        PlayerBand bandFilter = band == null || band.isBlank() ? null : PlayerBand.parse(band);
         Loaded loaded = load();
         if (statsMapper.findChartInfo(songDifficultyId, loaded.tableId()) == null) {
             throw new ApiException(ErrorCode.NOT_FOUND);
@@ -379,12 +392,20 @@ public class ChartStatsService {
         if (binFilter != null) {
             all.removeIf(r -> RateBin.of(r.bestRate()) != binFilter);   // 구간은 서버가 같은 규칙(RateBin)으로 거른다: 화면이 경계를 다시 계산하지 않는다
         }
+        Map<Long, SkillService.RatedSkill> rated = new HashMap<>();
+        if (bandFilter != null) {
+            // 총점을 알아야 거를 수 있으므로 (bin으로 줄인) 전원의 총점을 후보 쿼리 한 번(ratedBatch)으로 구해 둔다. 아래 총점 정렬도 같은 맵을 쓴다(쿼리 한 번).
+            rated.putAll(ratedFor(all.stream().map(ChartPlayerRow::userId).toList()));
+            PlayerBand.Bounds bounds = PlayerBand.boundsOf(playerTierRepository.findAllByOrderBySortOrderAsc());
+            all.removeIf(r -> bounds.of(totalOf(rated.get(r.userId()))) != bandFilter);
+        }
         int pageSize = pageSize(size);
         int pageIndex = Math.max(page, 0);
         Comparator<ChartPlayerRow> byUser = Comparator.comparing(ChartPlayerRow::userId);
-        Map<Long, SkillService.RatedSkill> rated = new HashMap<>();
         if (key.equals("score")) {
-            rated.putAll(ratedFor(all.stream().map(ChartPlayerRow::userId).toList()));
+            if (bandFilter == null) {
+                rated.putAll(ratedFor(all.stream().map(ChartPlayerRow::userId).toList()));
+            }
             all.sort(Comparator.comparing((ChartPlayerRow r) -> totalOf(rated.get(r.userId()))).reversed().thenComparing(byUser));
         } else if (key.equals("plays")) {
             all.sort(Comparator.comparingLong(ChartPlayerRow::playCount).reversed().thenComparing(byUser));
@@ -393,7 +414,7 @@ public class ChartStatsService {
         }
         int from = (int) Math.min((long) pageIndex * pageSize, all.size());
         List<ChartPlayerRow> pageRows = all.subList(from, Math.min(from + pageSize, all.size()));
-        if (!key.equals("score")) {
+        if (!key.equals("score") && bandFilter == null) {   // band를 줬으면 전원의 총점을 이미 읽었다
             rated.putAll(ratedFor(pageRows.stream().map(ChartPlayerRow::userId).toList()));
         }
         List<PlayerRow> content = pageRows.stream().map(r -> {
@@ -404,6 +425,50 @@ public class ChartStatsService {
         }).toList();
         int totalPages = (all.size() + pageSize - 1) / pageSize;
         return new Page<>(content, pageIndex, pageSize, all.size(), totalPages, loaded.meta());
+    }
+
+    /**
+     * 곡 상세의 플레이어 구간별 요약(D124, 시안 ⑨). 구간 = 레이팅 점수 합계(PlayerBand: 저·중·고). 없거나 삭제된 채보는 404.
+     * 모집단은 D77과 같다: 공개 + ACTIVE 유저의 SRN+ 기록, 유저별 최고 달성률 1개(findPlayerRows 재사용). 총점은 후보 쿼리 한 번(ratedBatch)으로 구해서
+     * 유저 수와 상관없이 쿼리 수가 같다(N+1 없음, 새 점수 계산을 만들지 않는다).
+     * 구간 인원이 3명 미만이면 평균·중앙값은 null(신뢰도 기준, 개인 보호가 아니다: 운영자는 이미 채보별 유저 목록으로 개인별 값을 본다).
+     * points는 플레이어가 18명 이상일 때만 (총점, 최고 달성률) 쌍을 낸다. 닉네임·유저 id·티어 이름은 넣지 않고, 순서도 유저 id와 무관하게 값으로 정렬해
+     * 응답 순서로 누구인지 짐작할 수 없게 한다. 구간을 골라 거른 목록의 평균·SE는 새로 계산해 내보내지 않는다(이 응답은 늘 곡 전체 기준 한 번뿐).
+     */
+    public ChartBands bands(Long actorId, Long songDifficultyId) {
+        requireAdmin(actorId);
+        Base base = base();
+        if (statsMapper.findChartInfo(songDifficultyId, base.tableId()) == null) {
+            throw new ApiException(ErrorCode.NOT_FOUND);
+        }
+        List<ChartPlayerRow> players = statsMapper.findPlayerRows(base.noteOption(), songDifficultyId, base.since());
+        Map<Long, SkillService.RatedSkill> rated = ratedFor(players.stream().map(ChartPlayerRow::userId).toList());
+        PlayerBand.Bounds bounds = PlayerBand.boundsOf(playerTierRepository.findAllByOrderBySortOrderAsc());
+
+        Map<PlayerBand, List<BigDecimal>> ratesByBand = new EnumMap<>(PlayerBand.class);
+        for (PlayerBand band : PlayerBand.values()) {
+            ratesByBand.put(band, new ArrayList<>());
+        }
+        List<ScatterPoint> points = new ArrayList<>();
+        for (ChartPlayerRow row : players) {
+            BigDecimal total = totalOf(rated.get(row.userId()));
+            ratesByBand.get(bounds.of(total)).add(row.bestRate());
+            points.add(new ScatterPoint(total.setScale(2, RoundingMode.HALF_UP), row.bestRate().setScale(2, RoundingMode.HALF_UP)));
+        }
+        List<BandSummary> summaries = new ArrayList<>();
+        for (PlayerBand band : PlayerBand.values()) {
+            List<BigDecimal> rates = ratesByBand.get(band);
+            BigDecimal sum = rates.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+            // 3명 미만이면 평균·중앙값처럼 최저·최고도 숨긴다(표본이 적어 막대가 한두 사람에게 끌려가는 것을 막는 같은 신뢰도 기준)
+            boolean enough = rates.size() >= ChartStatsCalculator.MIN_PLAYERS;
+            summaries.add(new BandSummary(band.key(), rates.size(), ChartStatsCalculator.display(ChartStatsCalculator.average(sum, rates.size())),
+                    ChartStatsCalculator.display(ChartStatsCalculator.median(rates)),
+                    enough ? rates.stream().min(Comparator.naturalOrder()).map(ChartStatsCalculator::display).orElse(null) : null,
+                    enough ? rates.stream().max(Comparator.naturalOrder()).map(ChartStatsCalculator::display).orElse(null) : null));
+        }
+        points.sort(Comparator.comparing(ScatterPoint::score).thenComparing(ScatterPoint::rate));
+        return new ChartBands(players.size(), ChartStatsCalculator.MIN_SCATTER_PLAYERS, summaries,
+                players.size() >= ChartStatsCalculator.MIN_SCATTER_PLAYERS ? points : null);
     }
 
     // ---- 내부 ------------------------------------------------------------------------------------

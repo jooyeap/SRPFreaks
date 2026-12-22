@@ -24,6 +24,9 @@ public final class ChartStatsCalculator {
     /** 사분위(Q1·Q3)를 내는 데 필요한 최소 플레이어 수(D123). 그보다 적으면 null(화면은 박스 대신 점·표식만 그린다). 값이 쉽게 흔들리는 기준(lowSample)과 같은 5명이다. */
     public static final int MIN_QUARTILE_PLAYERS = 5;
 
+    /** 플레이어별 산점도(D124)를 내는 데 필요한 최소 플레이어 수. 그보다 적으면 점을 내리지 않는다(null). 점이 너무 적으면 모양을 읽을 수 없는 신뢰도 기준이다. */
+    public static final int MIN_SCATTER_PLAYERS = 18;
+
     private static final int SCALE = 6;
     /** 제곱근 계산 정밀도(유효 자릿수). 결과는 SCALE로 맞춘다. */
     private static final MathContext SQRT = new MathContext(30, RoundingMode.HALF_UP);

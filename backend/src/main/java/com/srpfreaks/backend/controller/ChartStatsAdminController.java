@@ -1,5 +1,6 @@
 package com.srpfreaks.backend.controller;
 
+import com.srpfreaks.backend.dto.ChartStatsResponse.ChartBands;
 import com.srpfreaks.backend.dto.ChartStatsResponse.ChartDetail;
 import com.srpfreaks.backend.dto.ChartStatsResponse.ChartListPage;
 import com.srpfreaks.backend.dto.ChartStatsResponse.DeviationRow;
@@ -144,14 +145,25 @@ public class ChartStatsAdminController {
         return chartStatsService.detail(actor.id(), songDifficultyId, basis);
     }
 
-    /** 채보별 공개 유저 목록. sort = rate(최고 달성률, 기본) / score(총점) / plays(이 곡 횟수). bin(D123) = lt80|s|sp|ss|max(그 달성률 구간만, 밖의 값은 400). */
+    /**
+     * 곡 상세의 플레이어 구간별 요약(D124): 저·중·고(레이팅 점수 합계) 인원·평균·중앙값(구간 3명 미만이면 null) + 산점도 점(플레이어 18명 이상일 때만, 아니면 null).
+     * 곡 전체 기준 한 번만 낸다(구간을 골라도 새로 계산해 내보내지 않는다). 점은 익명 좌표뿐이다.
+     */
+    @GetMapping("/charts/{songDifficultyId}/bands")
+    public ChartBands bands(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable Long songDifficultyId) {
+        return chartStatsService.bands(actor.id(), songDifficultyId);
+    }
+
+    /** 채보별 공개 유저 목록. sort = rate(최고 달성률, 기본) / score(총점) / plays(이 곡 횟수). bin(D123) = lt80|s|sp|ss|max(그 달성률 구간만, 밖의 값은 400),
+     * band(D124) = low|mid|high(그 레이팅 점수 합계 구간만, 밖의 값은 400). bin과 band를 같이 주면 교집합이다. */
     @GetMapping("/charts/{songDifficultyId}/players")
     public Page<PlayerRow> players(@AuthenticationPrincipal AuthenticatedUser actor,
                                    @PathVariable Long songDifficultyId,
                                    @RequestParam(required = false) String sort,
                                    @RequestParam(required = false) String bin,
+                                   @RequestParam(required = false) String band,
                                    @RequestParam(defaultValue = "0") int page,
                                    @RequestParam(defaultValue = "" + ChartStatsService.DEFAULT_PAGE_SIZE) int size) {
-        return chartStatsService.players(actor.id(), songDifficultyId, sort, bin, page, size);
+        return chartStatsService.players(actor.id(), songDifficultyId, sort, bin, band, page, size);
     }
 }
