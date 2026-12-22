@@ -38,34 +38,8 @@ export interface StatsChart {
   tier: number | null;
 }
 
-export interface DeviationRow {
-  chart: StatsChart;
-  players: number;
-  records: number;
-  avgRate: number | null;
-  folderAvgRate: number | null;
-  deviation: number | null;
-  folderSampleCharts: number;
-  /**
-   * D121에서 서버가 내려 주는 값. 이 화면은 아직 쓰지 않아서(표시는 다음 PR) 모두 optional이다(옛 응답·테스트 데이터도 그대로 받는다).
-   * compareCharts = 비교에 쓸 수 있었던 채보 수, basis = 폴더 평균 비교 기준, songSe·folderSe·deviationSe = ±SE(표본이 모자라면 null).
-   */
-  compareCharts?: number;
-  basis?: DeviationBasis;
-  songSe?: number | null;
-  folderSe?: number | null;
-  deviationSe?: number | null;
-}
-
 /** 편차 폴더 평균의 비교 기준(D121): 같은 폴더의 다른 채보 전체 / 같은 속성 / 같은 파트. */
 export type DeviationBasis = "all" | "pattern" | "part";
-
-export interface PopularityRow {
-  chart: StatsChart;
-  records: number;
-  players: number;
-  recentRecords: number;
-}
 
 /** 폴더 분포(D88): 한 유저의 한 폴더(0.1 단위). 평균 달성률 = sumRate / charts. */
 export interface DistCell {
@@ -130,12 +104,6 @@ export interface FolderUserRecords {
   size: number;
   totalElements: number;
   totalPages: number;
-}
-
-export interface UndecidedRow {
-  chart: StatsChart;
-  records: number;
-  players: number;
 }
 
 export interface ChartStatsSummary {
@@ -230,17 +198,13 @@ export interface StatsPlayerRow {
   lastPlayedAt: string | null;
 }
 
-export type DeviationSort = "deviation" | "avg" | "players";
-export type PopularityRange = "all" | "7d";
 export type PlayerSort = "rate" | "score" | "plays";
 /** 폴더 기록 상세의 묶음 단위(폴더 분포의 단위 칩과 같다). 0.1 = 폴더 하나, 0.5 = 0.5 단위 묶음 */
 export type FolderRecordUnit = "0.1" | "0.5";
-/** `list` = 곡 목록(D122, 기본 탭). 나머지 네 탭은 곡 목록이 이들의 기능을 흡수한 뒤 정리한다. */
-export type ChartStatsTab = "list" | "deviation" | "popularity" | "distribution" | "undecided";
+/** `list` = 곡 목록(D122, 기본 탭), `distribution` = 폴더 분포(D88). 옛 편차·인기·미정 탭은 곡 목록의 정렬·필터로 흡수되어 화면에서 뺐다(D125). */
+export type ChartStatsTab = "list" | "distribution";
 
-export const CHART_STATS_TABS: readonly ChartStatsTab[] = ["list", "deviation", "popularity", "distribution", "undecided"];
-export const DEVIATION_SORTS: readonly DeviationSort[] = ["deviation", "avg", "players"];
-export const POPULARITY_RANGES: readonly PopularityRange[] = ["all", "7d"];
+export const CHART_STATS_TABS: readonly ChartStatsTab[] = ["list", "distribution"];
 export const PLAYER_SORTS: readonly PlayerSort[] = ["rate", "score", "plays"];
 export const CHART_STATS_PAGE_SIZE = 20;
 /** 폴더 분포는 그래프가 한 번에 모두 받는다(서버 최대 100폴더). */
@@ -251,12 +215,9 @@ export const FOLDER_RECORDS_PAGE_SIZE = 50;
 /** 조회 키. 보는 사람(viewerId)을 넣는 이유는 다른 관리 화면과 같다(계정이 바뀌어도 이전 계정의 캐시가 보이지 않게). */
 export const chartStatsKeys = {
   all: ["admin", "chart-stats"] as const,
-  deviation: (viewerId: number, sort: DeviationSort, page: number) => ["admin", "chart-stats", "deviation", viewerId, sort, page] as const,
-  popularity: (viewerId: number, range: PopularityRange, page: number) => ["admin", "chart-stats", "popularity", viewerId, range, page] as const,
   folderDistribution: (viewerId: number) => ["admin", "chart-stats", "folder-distribution", viewerId] as const,
   folderUserRecords: (viewerId: number, folder: number, unit: FolderRecordUnit, userId: number, page: number) =>
     ["admin", "chart-stats", "folder-user-records", viewerId, folder, unit, userId, page] as const,
-  undecided: (viewerId: number, page: number) => ["admin", "chart-stats", "undecided", viewerId, page] as const,
   summary: (viewerId: number, chartId: number) => ["admin", "chart-stats", "summary", viewerId, chartId] as const,
   players: (viewerId: number, chartId: number, sort: PlayerSort, page: number, bin: RateBinKey | null = null, band: BandKey | null = null) =>
     ["admin", "chart-stats", "players", viewerId, chartId, sort, page, bin, band] as const,
@@ -268,14 +229,6 @@ export const chartStatsKeys = {
 };
 
 const BASE = "/admin/chart-stats";
-
-export function fetchDeviation(sort: DeviationSort, page: number, signal?: AbortSignal): Promise<ChartStatsPage<DeviationRow>> {
-  return apiFetch<ChartStatsPage<DeviationRow>>(`${BASE}/deviation`, { query: { sort, page, size: CHART_STATS_PAGE_SIZE }, signal });
-}
-
-export function fetchPopularity(range: PopularityRange, page: number, signal?: AbortSignal): Promise<ChartStatsPage<PopularityRow>> {
-  return apiFetch<ChartStatsPage<PopularityRow>>(`${BASE}/popularity`, { query: { range, page, size: CHART_STATS_PAGE_SIZE }, signal });
-}
 
 export function fetchFolderDistribution(signal?: AbortSignal): Promise<FolderDistributionPage> {
   return apiFetch<FolderDistributionPage>(`${BASE}/folder-distribution`, { query: { page: 0, size: FOLDER_PAGE_SIZE }, signal });
@@ -293,10 +246,6 @@ export function fetchFolderUserRecords(
     query: { unit, page, size: FOLDER_RECORDS_PAGE_SIZE },
     signal,
   });
-}
-
-export function fetchUndecided(page: number, signal?: AbortSignal): Promise<ChartStatsPage<UndecidedRow>> {
-  return apiFetch<ChartStatsPage<UndecidedRow>>(`${BASE}/undecided`, { query: { page, size: CHART_STATS_PAGE_SIZE }, signal });
 }
 
 export function fetchChartSummary(chartId: number, signal?: AbortSignal): Promise<ChartStatsSummary> {
@@ -370,29 +319,7 @@ export function bestRateText(rate: number): string {
   return text === "MAX" ? text : `${text}%`;
 }
 
-// ---- 막대(장식) 계산 --------------------------------------------------------------------------------
-
-/** 편차 막대가 한쪽으로 가득 차는 크기(%p). 이보다 크면 끝에 모은다(숫자 글자는 그대로 보인다). */
-export const DEVIATION_BAR_RANGE = 10;
-
-/**
- * 가운데(0)에서 좌우로 뻗는 편차 막대의 한쪽 길이(0~100, %). 부호는 방향이 아니라 호출하는 쪽이 정한다.
- * null이면 0. 숫자 글자가 값을 담으므로 막대는 장식(aria-hidden)이다.
- */
-export function deviationBarPercent(value: number | null): number {
-  if (value === null || !Number.isFinite(value)) {
-    return 0;
-  }
-  return Math.min(Math.abs(value) / DEVIATION_BAR_RANGE, 1) * 100;
-}
-
-/** 값 목록 안에서 가장 큰 값 대비 비율(0~100, %). 인기 막대용. 최댓값이 0이면 0. */
-export function ratioPercent(value: number, max: number): number {
-  if (!(max > 0) || !Number.isFinite(value)) {
-    return 0;
-  }
-  return Math.min(Math.max(value / max, 0), 1) * 100;
-}
+// ---- 기간 표시 --------------------------------------------------------------------------------
 
 /**
  * `최근 N일`의 실제 날짜 범위를 `11-15~11-21`로 만든다(Asia/Seoul 날짜, 오늘 포함 N일). 서버가 세는 범위와 같다:
