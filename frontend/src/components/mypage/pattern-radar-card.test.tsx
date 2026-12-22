@@ -21,7 +21,7 @@ function group(entries: TableEntryResponse[]): TierGroupResponse {
 
 afterEach(cleanup);
 
-describe("PatternRadarView (D126)", () => {
+describe("PatternRadarView (D127)", () => {
   const stats = patternStats([group([...many(1, "단일", 34, 92.4), ...many(100, "복합", 22, 88.1), ...many(200, "이중", 14, 79.8), ...many(300, "삼중", 3, 70.2)])]);
 
   it("축마다 '속성 · N곡'과 평균, 5곡 미만은 흐린 글자와 빈 점", () => {

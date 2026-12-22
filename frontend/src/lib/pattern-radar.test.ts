@@ -42,7 +42,7 @@ function many(start: number, pattern: string, n: number, avg: number): TableEntr
   return Array.from({ length: n }, (_, i) => entry(start + i, pattern, n % 2 === 1 && i === n - 1 ? avg : i % 2 === 0 ? avg + 1 : avg - 1));
 }
 
-describe("속성별 평균·곡 수 (D126)", () => {
+describe("속성별 평균·곡 수 (D127)", () => {
   it("묶음이 여럿이어도 속성별로 합쳐 기록 있는 채보만 센다", () => {
     const groups = [
       group(8.0, [...many(1, "단일", 20, 92), ...many(100, "복합", 12, 88)]),
