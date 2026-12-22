@@ -7,6 +7,7 @@ import { MobileTabBar } from "@/components/MobileTabBar";
 import { ImportHandoff } from "@/components/import/ImportHandoff";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { PlayResultHost } from "@/components/play-result/PlayResultHost";
 import { NicknameNotice } from "@/components/NicknameNotice";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -72,6 +73,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <NextIntlClientProvider>
         <Providers>
           <SiteHeader />
+          <PlayResultHost />
           <OfflineBanner />
           <NicknameNotice />
           <InstallPrompt />

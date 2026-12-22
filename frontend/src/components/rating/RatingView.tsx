@@ -13,6 +13,7 @@ import { TermHelp } from "@/components/TermHelp";
 import { RatingInsights } from "@/components/rating/RatingInsights";
 import { RatingToolChips } from "@/components/rating/RatingToolChips";
 import { RatingCandidates } from "@/components/rating/RatingCandidates";
+import { PlayResultLog } from "@/components/play-result/PlayResultLog";
 import { RATING_PANEL_ID, RatingTabs, ratingTabId, type RatingTabKey } from "@/components/rating/RatingTabs";
 import { ApiError } from "@/lib/api";
 import type { SkillEntryResponse, SkillResponse } from "@/lib/api-types";
@@ -189,8 +190,10 @@ export function RatingView({ userId }: { userId: number }) {
           />
         ) : tab === "candidates" ? (
           <RatingCandidates userId={userId} />
-        ) : (
+        ) : tab === "history" ? (
           <SkillSnapshotPanel userId={userId} />
+        ) : (
+          <PlayResultLog userId={userId} />
         )}
       </div>
       <ScrollTopButton />

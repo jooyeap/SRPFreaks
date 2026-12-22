@@ -5,6 +5,7 @@ import { apiFetch, refreshSessionWithRetry, setAuthLostHandler } from "@/lib/api
 import type { AuthResponse, UserResponse } from "@/lib/api-types";
 import { clearAccessToken, setAccessToken } from "@/lib/auth-token";
 import { loadGoogleIdentity } from "@/lib/google";
+import { clearPlayResultData } from "@/lib/play-result-store";
 
 /** loading: 새로고침 직후 Refresh 쿠키로 복구를 시도하는 중. 이 동안은 로그인/로그아웃 버튼을 보여 주지 않는다. */
 export type AuthStatus = "loading" | "authenticated" | "anonymous";
@@ -72,6 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 서버 호출이 실패해도 이 기기에서는 로그아웃 상태로 만든다(토큰은 어차피 메모리에만 있다).
     } finally {
       clearAccessToken();
+      // 플레이 결산(D129)이 이 기기에 둔 시작 스냅샷·결산 기록도 지운다(탈퇴도 logout()을 거치므로 같이 지워진다)
+      clearPlayResultData();
       setUser(null);
       setStatus("anonymous");
       // 구글 쪽의 "자동 로그인" 선택도 끈다. 안 그러면 공용 PC에서 로그아웃해도 다음 사람이 버튼 한 번으로 이전 계정에 로그인될 수 있다.
