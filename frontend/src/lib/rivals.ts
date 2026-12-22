@@ -176,6 +176,56 @@ export function formatRateGap(myRate: number | null | undefined, rate: number | 
   return { text: "\u00b10.00%", sign: "even" };
 }
 
+/**
+ * `N.NN% 부족`의 숫자 글자(달성률 격차 줄): 내가 뒤진 곡만 값이 있고(`formatRateGap`이 `down`일 때), 앞·같음·기록 없음은 null.
+ * 부호는 `부족` 글자가 대신하므로 `formatRateGap`의 글자에서 앞의 `−`만 떼어 쓴다(단위·둘째 자리·정수 계산은 한 곳에서 온다).
+ */
+export function formatRateShortfall(myRate: number | null | undefined, rate: number | null | undefined): string | null {
+  const gap = formatRateGap(myRate, rate);
+  return gap?.sign === "down" ? gap.text.slice(1) : null;
+}
+
+/** 달성률 격차 줄 막대가 보이는 구간: 상대 달성률 기준 아래로 5%, 위로 1%(2026-12-22 시안). */
+export const RATE_GAP_BAR_BELOW = 5;
+export const RATE_GAP_BAR_ABOVE = 1;
+
+/**
+ * 막대 위 점 두 개의 가로 위치(0~100%).
+ * 트랙은 (상대 − 5) ~ (상대 + 1)로 확대한 구간이라 상대는 늘 5/6(83.33%) 자리이고, 나는 격차만큼 왼쪽이다.
+ * 격차가 5%를 넘으면 트랙 왼쪽 끝(0%)에 붙는다(clamp). 둘 다 100배 정수로 계산해 소수 오차가 없다.
+ * 내 기록이 없으면 null.
+ */
+export function rateGapBar(myRate: number | null | undefined, rate: number): { minePct: number; theirsPct: number } | null {
+  if (myRate === null || myRate === undefined) return null;
+  const span = (RATE_GAP_BAR_BELOW + RATE_GAP_BAR_ABOVE) * 100;
+  const low = Math.round(rate * 100) - RATE_GAP_BAR_BELOW * 100;
+  const pct = (value: number) => Math.min(100, Math.max(0, ((value - low) / span) * 100));
+  return { minePct: pct(Math.round(myRate * 100)), theirsPct: pct(Math.round(rate * 100)) };
+}
+
+/** `달성률 격차` 요약에서 `격차 N% 이내`의 N(%). 100배 정수는 300. */
+export const RATE_GAP_NEAR_PERCENT = 3;
+
+/**
+ * 구역 위 요약: 내가 뒤진 곡(둘 다 기록이 있는 곡) 중 격차가 3.00% 이내인 곡 수와 그 곡들의 평균 격차.
+ * 평균은 100배 정수 합을 곡 수로 나눠 소수 첫째 자리(0.1 단위 정수 `tenths`)로 반올림한다. 3% 이내 곡이 없으면 평균은 null.
+ * 구역에 보이는 3곡은 `catchUpRows`가 따로 고르므로(차이가 작은 순) 이 요약은 그 3곡보다 넓은 집합이다.
+ */
+export function rateGapSummary(rows: readonly RivalRatingRow[]): { count: number; averageTenths: number | null } {
+  const limit = RATE_GAP_NEAR_PERCENT * 100;
+  let count = 0;
+  let sum = 0;
+  for (const row of rows) {
+    if (row.myRate === null) continue;
+    const cents = Math.round(row.rate * 100) - Math.round(row.myRate * 100);
+    if (cents > 0 && cents <= limit) {
+      count += 1;
+      sum += cents;
+    }
+  }
+  return { count, averageTenths: count === 0 ? null : Math.round(sum / count / 10) };
+}
+
 /** 따라잡을 곡 구역에 보이는 최대 곡 수(D66). */
 export const CATCH_UP_LIMIT = 3;
 
