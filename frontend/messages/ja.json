@@ -2114,6 +2114,8 @@
     "rateGapMine": "自分 {rate}",
     "rateGapTheirs": "相手 {rate}",
     "rateGapNext": "{from} → {to}まで {gap}",
+    "rateGapRecord": "+ 記録",
+    "rateGapRecordAria": "{title}の記録を入力",
     "ratingLegend": "+は自分が上、−は自分が下(自分の達成率 − 相手の達成率)",
     "myScoreLine": "自分 {score}",
     "diffNone": "記録なし",

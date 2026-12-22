@@ -2114,6 +2114,8 @@
     "rateGapMine": "나 {rate}",
     "rateGapTheirs": "상대 {rate}",
     "rateGapNext": "{from} → {to}까지 {gap}",
+    "rateGapRecord": "+ 기록",
+    "rateGapRecordAria": "{title} 기록 입력",
     "ratingLegend": "+는 내가 앞, −는 내가 뒤 (내 달성률 − 상대 달성률)",
     "myScoreLine": "나 {score}",
     "diffNone": "내 기록 없음",

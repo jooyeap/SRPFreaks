@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { koT as t } from "@/i18n/ko-translator";
 import { rateFromInput, rateToInput } from "@/lib/format";
 import { makeRecordSchema, type RecordFormValues } from "@/lib/record-schema";
-import { distinctRecentCharts, isEdited, isMaxRate, ratingChangeText, recordOriginText, seoulDateToInstant, toRecordRequest } from "@/lib/records";
+import { AFFECTED_QUERY_KEYS, distinctRecentCharts, isEdited, isMaxRate, ratingChangeText, recordOriginText, seoulDateToInstant, toRecordRequest } from "@/lib/records";
 
 const TODAY = "2026-10-05";
 const schema = makeRecordSchema(t, () => TODAY);
@@ -239,5 +239,12 @@ describe("distinctRecentCharts", () => {
 
   it("기록이 없으면 빈 목록이다", () => {
     expect(distinctRecentCharts([])).toEqual([]);
+  });
+});
+
+describe("AFFECTED_QUERY_KEYS", () => {
+  it("라이벌 비교 캐시(rivals)도 무효화해서 `+ 기록` 저장 뒤 달성률 격차가 새로 계산된다", () => {
+    expect(AFFECTED_QUERY_KEYS).toContainEqual(["rivals"]);
+    expect(AFFECTED_QUERY_KEYS).toContainEqual(["records"]);
   });
 });

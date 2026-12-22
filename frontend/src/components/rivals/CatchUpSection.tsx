@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { SetlistAddCell } from "@/components/rivals/SetlistAddCell";
+import { useState } from "react";
+import { RecordDialog } from "@/components/record/RecordDialog";
+import type { RecordChart } from "@/components/record/RecordForm";
 import { SongJacket } from "@/components/SongJacket";
 import { ChartBadge } from "@/components/table/Badges";
 import type { RivalRatingRow } from "@/lib/api-types";
@@ -23,23 +25,24 @@ import { useTranslations } from "next-intl";
  *   1) 곡명 + 파트·난이도 알약 | 오른쪽 큰 숫자 `2.60% 부족`
  *   2) 막대: 상대 달성률 기준 (상대−5)~(상대+1) 구간으로 확대한 트랙에 나(● 채운 점)와 상대(○ 빈 점)를 찍고 사이를 채운다.
  *      점 모양이 달라 색만으로 구분하지 않는다. 바로 아래 글자(`● 나 94.00%` / `○ 상대 94.90%`)가 같은 값을 말해 준다.
- *   3) 왼쪽 `S+ → SS까지 0.10%`(다음 단계까지 남은 값, `nextStageGap`) | 오른쪽 `담기`/`담김` 버튼.
+ *   3) 왼쪽 `S+ → SS까지 0.10%`(다음 단계까지 남은 값, `nextStageGap`) | 오른쪽 `+ 기록` 버튼.
  *
- * 오른쪽 아래 버튼은 이 구역이 원래 쓰던 `SetlistAddCell`(세트리스트 담기)을 그대로 둔다. 한 곡씩 담고 한꺼번에 담기는 없다(D36).
+ * 오른쪽 아래 버튼은 `+ 기록`이다(D128, 예전 `담기` 대신). 누르면 기존 `RecordDialog`가 그 곡·채보로 열린다.
+ * 이 구역에는 세트리스트 담기 버튼이 없다(세트리스트 기능과 다른 화면은 그대로, D36).
  */
 export function CatchUpSection({
-  viewerId,
   nickname,
   rows,
   jackets,
 }: {
-  viewerId: number;
   /** 요약 문구의 `{상대}` */
   nickname: string;
   rows: readonly RivalRatingRow[];
   jackets: ReturnType<typeof useJackets>;
 }) {
   const t = useTranslations();
+  // `+ 기록`으로 연 채보. 오늘의 노래 카드(TodaySongCard)와 같은 RecordDialog·같은 값(RecordChart)을 넘긴다
+  const [recording, setRecording] = useState<RecordChart | null>(null);
   const picked = catchUpRows(rows);
 
   if (picked.length === 0) return null;
@@ -120,14 +123,32 @@ export function CatchUpSection({
                 <p className="min-w-0 flex-1 text-xs text-fg-dim">
                   {next ? t("Rival.rateGapNext", { from: next.from, to: next.to, gap: `${(next.remainingHundredths / 100).toFixed(2)}%` }) : null}
                 </p>
-                <div className="w-[72px] shrink-0">
-                  <SetlistAddCell viewerId={viewerId} songDifficultyId={row.songDifficultyId} title={row.title} />
-                </div>
+                {/* 높이 44px(min-h-11): 눌리는 영역 기준. 저장하면 RecordForm이 기록·서열표·라이벌 캐시를 무효화해 격차가 새로 계산된다 */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRecording({
+                      songDifficultyId: row.songDifficultyId,
+                      songId: row.songId,
+                      title: row.title,
+                      part: row.part,
+                      difficulty: row.difficulty,
+                      level: row.level,
+                      tier: row.tier,
+                      pattern: row.pattern,
+                    })
+                  }
+                  aria-label={t("Rival.rateGapRecordAria", { title: row.title })}
+                  className="min-h-11 w-[88px] shrink-0 rounded-md border border-ctl px-2 text-xs text-fg hover:bg-table-head"
+                >
+                  {t("Rival.rateGapRecord")}
+                </button>
               </div>
             </li>
           );
         })}
       </ul>
+      <RecordDialog chart={recording} onClose={() => setRecording(null)} />
     </section>
   );
 }

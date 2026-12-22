@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTranslator } from "use-intl/core";
 import ja from "../../../messages/ja.json";
@@ -15,8 +15,16 @@ vi.mock("next-intl", () => ({
   NextIntlClientProvider: ({ children }: { children: unknown }) => children,
 }));
 
+vi.mock("@/components/record/RecordDialog", () => ({
+  RecordDialog: ({ chart }: { chart: { title: string; songDifficultyId: number; part: string; difficulty: string; level: number; tier?: number | null; pattern?: string | null } | null }) =>
+    chart ? (
+      <div role="dialog">
+        기록 입력: {chart.title} #{chart.songDifficultyId} {chart.part} {chart.difficulty} {chart.level} tier={chart.tier} pattern={chart.pattern}
+      </div>
+    ) : null,
+}));
 import { RivalCompareView } from "@/components/rivals/RivalCompareView";
-import type { RivalCompareRatingResponse, RivalRatingRow, SetlistItemResponse } from "@/lib/api-types";
+import type { RivalCompareRatingResponse, RivalRatingRow } from "@/lib/api-types";
 
 const gold = { key: "GOLD", displayName: "Gold", minScore: 5500, nextMinScore: 6000, nextDisplayName: "Platinum" };
 
@@ -34,27 +42,13 @@ function response(single: RivalRatingRow[], other: RivalRatingRow[] = []): Rival
     counts: { win: 1, lose: 1, tie: 1, theirsOnly: 1 }, single, other,
   };
 }
-function setlistItem(songDifficultyId: number): SetlistItemResponse {
-  return {
-    id: songDifficultyId, songDifficultyId, songId: 1, title: "x", part: "GUITAR", difficulty: "MASTER", level: 9.5, tier: 5.4, pattern: "단일", mine: null, done: false, createdAt: "2026-11-09T00:00:00Z",
-  };
-}
-
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const fetchMock = vi.fn<typeof fetch>();
-let setlist: SetlistItemResponse[] = [];
 
 function show(single: RivalRatingRow[], other: RivalRatingRow[] = []) {
-  fetchMock.mockImplementation(async (input, init) => {
+  fetchMock.mockImplementation(async (input) => {
     const url = String(input);
-    const method = init?.method ?? "GET";
     if (url.includes("/compare/rating")) return json(response(single, other));
-    if (url.includes("/setlist") && method === "POST") {
-      const id = JSON.parse(String(init?.body)).songDifficultyId as number;
-      setlist = [...setlist, setlistItem(id)];
-      return json(setlistItem(id), 201);
-    }
-    if (url.includes("/setlist")) return json({ content: setlist, totalElements: setlist.length, totalPages: 1, number: 0, size: 30 });
     return json({}, 404);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -68,7 +62,6 @@ const section = () => screen.findByRole("region", { name: state.locale === "ja" 
 
 beforeEach(() => {
   state.locale = "ko";
-  setlist = [];
   localStorage.clear();
   resetShowJacketsForTest();
   fetchMock.mockReset();
@@ -106,7 +99,7 @@ describe("달성률 격차 (D66 개편, 2026-12-22)", () => {
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent("Song 1");
     expect(within(items[0]).getByTestId("rate-shortfall")).toHaveTextContent("2.10% 부족");
-    expect(within(box).queryByText(/^\+/)).toBeNull();
+    expect(within(box).queryByText(/^\+\d/)).toBeNull();
     expect(within(box).queryByText("±0.00%")).toBeNull();
   });
 
@@ -168,38 +161,32 @@ describe("달성률 격차 (D66 개편, 2026-12-22)", () => {
     expect(screen.queryByText("달성률 격차")).toBeNull();
   });
 
-  it("`담기`를 누르면 그 곡 하나만 담기 요청을 보내고 `담김`으로 바뀐다(한꺼번에 담기 버튼은 없다)", async () => {
+  it("줄마다 `+ 기록` 버튼이 있고 이 구역에는 `담기`·`담김`이 없다(세트리스트 담기 버튼 없음)", async () => {
     show([row(1, -1), row(2, -2)]);
     const box = await section();
-    const buttons = await within(box).findAllByRole("button", { name: /세트리스트에 담기$/ });
+    const buttons = within(box).getAllByRole("button", { name: /기록 입력$/ });
     expect(buttons).toHaveLength(2);
-    await waitFor(() => expect(buttons[0]).toBeEnabled());
-    fireEvent.click(buttons[0]);
-    await waitFor(() => expect(within(box).getByRole("button", { name: "Song 1 세트리스트에 담김" })).toBeDisabled());
-    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
-    expect(posts).toHaveLength(1);
-    expect(JSON.parse(String(posts[0][1]?.body))).toEqual({ songDifficultyId: 11 });
-    // 다른 곡은 그대로 `담기`
-    expect(within(box).getByRole("button", { name: "Song 2 세트리스트에 담기" })).toBeEnabled();
-    expect(within(box).getByText("담김")).toBeInTheDocument();
+    buttons.forEach((b) => expect(b).toHaveTextContent("+ 기록"));
+    expect(within(box).queryByText("담기")).toBeNull();
+    expect(within(box).queryByText("담김")).toBeNull();
+    expect(within(box).queryByRole("button", { name: /세트리스트/ })).toBeNull();
+    // 세트리스트는 이 화면에서 읽지도 않는다
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/setlist"))).toBe(false);
   });
 
-  it("이미 담긴 곡은 처음부터 `담김`(초록 테두리 + 글자)이고 눌리지 않는다", async () => {
-    setlist = [setlistItem(11)];
-    show([row(1, -1)]);
+  it("`+ 기록`을 누르면 RecordDialog가 그 곡·채보로 열린다(오늘의 노래 카드와 같은 값)", async () => {
+    show([row(1, -1), row(2, -2)]);
     const box = await section();
-    const done = await within(box).findByRole("button", { name: "Song 1 세트리스트에 담김" });
-    await waitFor(() => expect(done).toHaveTextContent("담김"));
-    expect(done).toBeDisabled();
-    expect(done).toHaveClass("border-done", "text-done-text");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(within(box).getByRole("button", { name: "Song 2 기록 입력" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("기록 입력: Song 2 #12 GUITAR MASTER 9.5 tier=5.4 pattern=복합(단일)");
   });
 
-  it("세트리스트가 30곡 차 있으면 새로 담는 `담기`는 막힌다", async () => {
-    setlist = Array.from({ length: 30 }, (_, i) => setlistItem(500 + i));
+  it("`+ 기록` 버튼은 눌리는 높이가 44px 이상이다(min-h-11)", async () => {
     show([row(1, -1)]);
     const box = await section();
-    const button = await within(box).findByRole("button", { name: "Song 1 세트리스트에 담기" });
-    await waitFor(() => expect(button).toBeDisabled());
+    expect(within(box).getByRole("button", { name: "Song 1 기록 입력" })).toHaveClass("min-h-11");
   });
 
   it("재킷이 꺼져 있으면 재킷 칸이 없다", async () => {
@@ -215,13 +202,14 @@ describe("달성률 격차 (D66 개편, 2026-12-22)", () => {
     expect(box.querySelector("li .bg-jacket")).not.toBeNull();
   });
 
-  it("일본어: 제목·설명·버튼이 번역되고 차이 칩 부호는 그대로다", async () => {
+  it("일본어: 제목·요약·버튼이 번역된다", async () => {
     state.locale = "ja";
     show([row(1, -2.1)]);
     const box = await section();
     expect(within(box).getByRole("heading", { name: "達成率の差" })).toBeInTheDocument();
     expect(within(box).getByText("Rumiより達成率が低い曲のうち、差3%以内 1曲 · 平均 2.1% 不足")).toBeInTheDocument();
     expect(within(box).getByTestId("rate-shortfall")).toHaveTextContent("2.10% 不足");
+    expect(within(box).getByRole("button", { name: "Song 1の記録を入力" })).toHaveTextContent("+ 記録");
     expect(within(box).queryByText(/[가-힣]/)).toBeNull();
   });
 });
