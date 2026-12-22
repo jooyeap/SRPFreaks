@@ -37,13 +37,17 @@ public class ChartStatsAdminController {
 
     private final ChartStatsService chartStatsService;
 
-    /** 편차 목록. sort = deviation(편차 큰 순, 기본) / avg(평균 높은 순) / players(플레이어 순). */
+    /**
+     * 편차 목록. sort = deviation(편차 큰 순, 기본) / avg(평균 높은 순) / players(플레이어 순).
+     * basis(D121) = all(같은 폴더의 다른 채보 전체, 기본) / pattern(같은 속성) / part(같은 파트). 밖의 값은 400.
+     */
     @GetMapping("/deviation")
     public Page<DeviationRow> deviation(@AuthenticationPrincipal AuthenticatedUser actor,
                                         @RequestParam(required = false) String sort,
+                                        @RequestParam(required = false) String basis,
                                         @RequestParam(defaultValue = "0") int page,
                                         @RequestParam(defaultValue = "" + ChartStatsService.DEFAULT_PAGE_SIZE) int size) {
-        return chartStatsService.deviation(actor.id(), sort, page, size);
+        return chartStatsService.deviation(actor.id(), sort, basis, page, size);
     }
 
     /** 인기 목록. range = all(전체, 기본) / 7d(최근 7일). */

@@ -86,12 +86,17 @@ class ChartStatsMapperTest {
 
     /** 서열표에 기준 난이도 tier로 올라간 채보. tier가 null이면 서열표에는 있지만 기준 난이도가 없는(미정) 채보. */
     private SongDifficulty chart(String tier, PatternType pattern) {
+        return chart(tier, pattern, InstrumentPart.GUITAR, true);
+    }
+
+    /** 파트와 레이팅 반영(rating_enabled)까지 고르는 채보(편차 D121 테스트용). */
+    private SongDifficulty chart(String tier, PatternType pattern, InstrumentPart part, boolean ratingEnabled) {
         Song song = persist(Song.create("곡" + (++seq), null, "test", null));
-        SongDifficulty d = persist(SongDifficulty.create(song, InstrumentPart.GUITAR, DifficultyType.MASTER, new BigDecimal("9.50")));
+        SongDifficulty d = persist(SongDifficulty.create(song, part, DifficultyType.MASTER, new BigDecimal("9.50")));
         DifficultyTableEntry e = DifficultyTableEntry.create(table, d);
         e.changeTier(tier == null ? null : new BigDecimal(tier), false, null);
         e.changePattern(pattern, false);
-        e.changeRatingEnabled(true);   // 새 줄은 꺼짐으로 시작하므로, 레이팅 후보 쿼리(rating_enabled = TRUE)에 잡히려면 켠다(SkillMapperTest와 같은 준비)
+        e.changeRatingEnabled(ratingEnabled);   // 새 줄은 꺼짐으로 시작하므로, 레이팅 후보 쿼리(rating_enabled = TRUE)에 잡히려면 켠다(SkillMapperTest와 같은 준비)
         persist(e);
         return d;
     }
@@ -595,5 +600,88 @@ class ChartStatsMapperTest {
         assertThat(midRow.lastSavedAt()).isEqualTo(LocalDateTime.of(2026, 11, 5, 3, 0, 0));
         assertThat(midRow.tier()).isEqualByComparingTo("6.4");
         assertThat(detail(u, "6.4", "6.4")).hasSize(1);   // 0.1 폴더 하나는 그 폴더의 채보만
+    }
+
+    // ---- 편차 집계 (D121): 레이팅 후보 조건 + 제곱합, 미정·인기용 집계는 그대로
+
+    private List<DeviationAggregateRow> deviationRows() {
+        em.flush();
+        em.clear();
+        sqlSession.clearCache();
+        return mapper.findDeviationAggregates(SRN_PLUS, table.getId(), PatternType.EXCLUDED.getLabel(), SINCE);
+    }
+
+    private DeviationAggregateRow deviationOf(SongDifficulty d) {
+        return deviationRows().stream().filter(r -> r.songDifficultyId().equals(d.getId())).findFirst().orElse(null);
+    }
+
+    @Test
+    void 편차_집계는_레이팅_후보_채보만_담고_미정_인기용_집계는_이전과_같다() {
+        SongDifficulty ok = chart("6.0", PatternType.SINGLE);
+        SongDifficulty excluded = chart("6.0", PatternType.EXCLUDED);                                     // 속성이 레이팅 제외
+        SongDifficulty noPattern = chart("6.0", null);                                                    // 속성 없음
+        SongDifficulty ratingOff = chart("6.0", PatternType.SINGLE, InstrumentPart.GUITAR, false);        // 레이팅 반영 꺼짐
+        SongDifficulty undecided = chart(null, PatternType.SINGLE);                                       // 기준 난이도 없음(미정)
+        SongDifficulty notInTable = chartNotInTable();                                                    // 서열표에 없음
+        SongDifficulty deleted = chart("6.0", PatternType.SINGLE);
+        List<SongDifficulty> all = List.of(ok, excluded, noPattern, ratingOff, undecided, notInTable, deleted);
+        User u = user(true);
+        all.forEach(c -> record(u, c, "90.00"));
+        em.flush();
+        em.createNativeQuery("UPDATE song_difficulties SET is_deleted = TRUE WHERE song_difficulty_id = ?1")
+                .setParameter(1, deleted.getId()).executeUpdate();
+
+        // 편차용: 레이팅 후보 하나뿐
+        assertThat(deviationRows()).extracting(DeviationAggregateRow::songDifficultyId).containsExactly(ok.getId());
+
+        // 기존 집계(미정·인기가 쓴다)는 삭제된 채보만 빠지고 나머지가 전부 그대로 나온다. 미정 채보는 tier가 null로 나온다
+        List<ChartAggregateRow> legacy = aggregates();
+        assertThat(legacy).extracting(ChartAggregateRow::songDifficultyId)
+                .containsExactlyInAnyOrder(ok.getId(), excluded.getId(), noPattern.getId(), ratingOff.getId(), undecided.getId(), notInTable.getId());
+        assertThat(legacy).filteredOn(r -> r.songDifficultyId().equals(undecided.getId())).singleElement()
+                .satisfies(r -> assertThat(r.tier()).isNull());
+        assertThat(legacy).filteredOn(r -> r.songDifficultyId().equals(notInTable.getId())).singleElement()
+                .satisfies(r -> assertThat(r.tier()).isNull());
+        assertThat(legacy).allSatisfy(r -> {
+            assertThat(r.players()).isEqualTo(1);
+            assertThat(r.sumRate()).isEqualByComparingTo("90.00");
+        });
+    }
+
+    @Test
+    void 편차_집계는_합과_제곱합과_파트_속성을_담는다() {
+        SongDifficulty bass = chart("6.0", PatternType.DOUBLE, InstrumentPart.BASS, true);
+        record(user(true), bass, "90.00");
+        record(user(true), bass, "94.00");
+        record(user(true), bass, "98.00");
+
+        DeviationAggregateRow row = deviationOf(bass);
+
+        // 직접 계산: 합 90 + 94 + 98 = 282, 제곱합 8100 + 8836 + 9604 = 26540
+        assertThat(row.players()).isEqualTo(3);
+        assertThat(row.sumRate()).isEqualByComparingTo("282.00");
+        assertThat(row.sumSqRate()).isEqualByComparingTo("26540");
+        assertThat(row.part()).isEqualTo("BASS");
+        assertThat(row.pattern()).isEqualTo(PatternType.DOUBLE.getLabel());
+        assertThat(row.tier()).isEqualByComparingTo("6.0");
+    }
+
+    @Test
+    void 편차_집계도_유저당_최고_달성률_1개만_세고_비공개_차단_유저는_뺀다() {
+        SongDifficulty chart = chart("6.0", PatternType.SINGLE);
+        User a = user(true);
+        record(a, chart, "70.00");
+        record(a, chart, "92.00");                      // a의 최고는 92 하나
+        record(user(true), chart, "80.00");
+        record(user(false), chart, "100.00");           // 비공개
+        record(blockedPublicUser(), chart, "99.00");    // 차단
+
+        DeviationAggregateRow row = deviationOf(chart);
+
+        // 직접 계산: 공개 + ACTIVE는 a(최고 92)와 80 유저 둘. 합 172, 제곱합 8464 + 6400 = 14864. 비공개 100·차단 99가 섞이면 값이 달라진다
+        assertThat(row.players()).isEqualTo(2);
+        assertThat(row.records()).isEqualTo(3);         // a는 2번 저장
+        assertThat(row.sumRate()).isEqualByComparingTo("172.00");
+        assertThat(row.sumSqRate()).isEqualByComparingTo("14864");
     }
 }

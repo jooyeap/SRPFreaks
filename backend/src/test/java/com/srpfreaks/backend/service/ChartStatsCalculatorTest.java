@@ -1,6 +1,8 @@
 package com.srpfreaks.backend.service;
 
 import com.srpfreaks.backend.service.ChartStatsCalculator.ChartAvg;
+import com.srpfreaks.backend.service.ChartStatsCalculator.CompareChart;
+import com.srpfreaks.backend.service.ChartStatsCalculator.FolderCompare;
 import com.srpfreaks.backend.service.ChartStatsCalculator.FolderStat;
 import org.junit.jupiter.api.Test;
 
@@ -10,6 +12,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 서열표 분석(D77)의 계산 정의를 직접 계산한 예시값으로 검증한다(DB 없이). */
 class ChartStatsCalculatorTest {
@@ -139,5 +142,122 @@ class ChartStatsCalculatorTest {
         assertThat(curve.get(0).chartCount()).isEqualTo(7);
         assertThat(curve.get(0).sampledCharts()).isZero();
         assertThat(curve.get(0).avg()).isNull();
+    }
+
+    // ---- 표준오차(D121): 손으로 계산한 값
+
+    static CompareChart cc(long id, String part, String pattern, String avg) {
+        return new CompareChart(id, d("6.0"), part, pattern, avg == null ? null : d(avg));
+    }
+
+    @Test
+    void 곡_SE는_표본_SD를_루트_n으로_나눈_값이다() {
+        // 값 [90, 94, 98]: 평균 94, 편차 제곱 16 + 0 + 16 = 32, 표본 분산 32 / 2 = 16, 표본 SD 4, SE = 4 / √3 = 2.309401
+        // 쿼리가 주는 합 282, 제곱합 8100 + 8836 + 9604 = 26540에서도 같은 값이 나온다: (26540 - 282² / 3) / 2 = (26540 - 26508) / 2 = 16
+        assertThat(ChartStatsCalculator.sampleSd(List.of(d("90"), d("94"), d("98")))).isEqualByComparingTo("4");
+        assertThat(ChartStatsCalculator.songSe(d("282.00"), d("26540"), 3)).isEqualByComparingTo("2.309401");
+    }
+
+    @Test
+    void 곡_SE는_플레이어_2명이면_null이다() {
+        assertThat(ChartStatsCalculator.songSe(d("184.00"), d("16936"), 2)).isNull();
+        assertThat(ChartStatsCalculator.songSe(d("90.00"), d("8100"), 1)).isNull();
+    }
+
+    @Test
+    void 곡_SE는_모두_같은_값이면_0이다() {
+        // 90, 90, 90: 분산 0 (부동소수 오차로 음수가 나오지 않는다)
+        assertThat(ChartStatsCalculator.songSe(d("270.00"), d("24300"), 3)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void 폴더_SE는_비교_채보_평균값의_표본_SD를_루트_개수로_나눈_값이다() {
+        // 비교 채보 평균 [90, 94, 98] -> 폴더 평균 94, SD 4, 폴더 SE = 4 / √3 = 2.309401
+        FolderCompare c = ChartStatsCalculator.folderCompare(99L, "GUITAR", "단일", CompareBasis.ALL,
+                List.of(cc(1, "GUITAR", "단일", "90"), cc(2, "BASS", "이중", "94"), cc(3, "GUITAR", "단일", "98"), cc(99, "GUITAR", "단일", "50")));
+
+        assertThat(c.compareCharts()).isEqualTo(3);   // 자기 자신(99)은 빠진다
+        assertThat(c.avg()).isEqualByComparingTo("94");
+        assertThat(c.se()).isEqualByComparingTo("2.309401");
+    }
+
+    @Test
+    void 비교_채보가_2개면_폴더_평균과_SE가_null이고_3개면_값이_나온다() {
+        List<CompareChart> two = List.of(cc(1, "GUITAR", "단일", "90"), cc(2, "GUITAR", "단일", "94"));
+        FolderCompare c2 = ChartStatsCalculator.folderCompare(99L, "GUITAR", "단일", CompareBasis.ALL, two);
+        assertThat(c2.compareCharts()).isEqualTo(2);   // 실제 비교 채보 수는 알려 준다
+        assertThat(c2.avg()).isNull();
+        assertThat(c2.se()).isNull();
+
+        FolderCompare c3 = ChartStatsCalculator.folderCompare(99L, "GUITAR", "단일", CompareBasis.ALL,
+                List.of(cc(1, "GUITAR", "단일", "90"), cc(2, "GUITAR", "단일", "94"), cc(3, "GUITAR", "단일", "98")));
+        assertThat(c3.avg()).isEqualByComparingTo("94");
+        assertThat(c3.se()).isNotNull();
+    }
+
+    @Test
+    void 표본_부족_채보는_비교에서_빠진다() {
+        FolderCompare c = ChartStatsCalculator.folderCompare(99L, "GUITAR", "단일", CompareBasis.ALL,
+                List.of(cc(1, "GUITAR", "단일", "90"), cc(2, "GUITAR", "단일", "94"), cc(3, "GUITAR", "단일", null)));
+
+        assertThat(c.compareCharts()).isEqualTo(2);
+        assertThat(c.avg()).isNull();
+    }
+
+    @Test
+    void 편차_오차폭은_곡_SE와_폴더_SE의_제곱합의_루트다() {
+        // √(3² + 4²) = 5
+        assertThat(ChartStatsCalculator.deviationSe(d("3"), d("4"))).isEqualByComparingTo("5");
+        // 둘 다 2.309401이면 √(2 × 5.333333) = 3.265986
+        assertThat(ChartStatsCalculator.deviationSe(d("2.309401"), d("2.309401"))).isEqualByComparingTo("3.265986");
+        assertThat(ChartStatsCalculator.deviationSe(null, d("4"))).isNull();
+        assertThat(ChartStatsCalculator.deviationSe(d("3"), null)).isNull();
+    }
+
+    // ---- 비교 기준(basis)에 따라 폴더 평균이 다르다
+
+    @Test
+    void 기준에_따라_같은_폴더라도_폴더_평균이_다르다() {
+        // 폴더 6.0, 보고 있는 채보(99)는 Guitar·단일. 다른 채보 값:
+        //  1 Guitar·단일 90, 2 Guitar·단일 80, 3 Guitar·이중 70, 4 Bass·단일 60, 5 Bass·이중 50, 6 Bass·이중 40
+        List<CompareChart> folder = List.of(
+                cc(1, "GUITAR", "단일", "90"), cc(2, "GUITAR", "단일", "80"), cc(3, "GUITAR", "이중", "70"),
+                cc(4, "BASS", "단일", "60"), cc(5, "BASS", "이중", "50"), cc(6, "BASS", "이중", "40"), cc(99, "GUITAR", "단일", "100"));
+
+        FolderCompare all = ChartStatsCalculator.folderCompare(99L, "GUITAR", "단일", CompareBasis.ALL, folder);
+        FolderCompare pattern = ChartStatsCalculator.folderCompare(99L, "GUITAR", "단일", CompareBasis.PATTERN, folder);
+        FolderCompare part = ChartStatsCalculator.folderCompare(99L, "GUITAR", "단일", CompareBasis.PART, folder);
+
+        // all: (90+80+70+60+50+40) / 6 = 65
+        assertThat(all.compareCharts()).isEqualTo(6);
+        assertThat(all.avg()).isEqualByComparingTo("65");
+        // pattern(단일): 1, 2, 4 -> (90+80+60) / 3 = 76.666667
+        assertThat(pattern.compareCharts()).isEqualTo(3);
+        assertThat(pattern.avg()).isEqualByComparingTo("76.666667");
+        // part(Guitar): 1, 2, 3 -> (90+80+70) / 3 = 80
+        assertThat(part.compareCharts()).isEqualTo(3);
+        assertThat(part.avg()).isEqualByComparingTo("80");
+    }
+
+    @Test
+    void 기준을_좁혀_비교_채보가_3개_미만이면_null이다() {
+        List<CompareChart> folder = List.of(
+                cc(1, "GUITAR", "단일", "90"), cc(2, "GUITAR", "단일", "80"), cc(3, "BASS", "이중", "70"), cc(4, "BASS", "이중", "60"));
+
+        FolderCompare part = ChartStatsCalculator.folderCompare(99L, "GUITAR", "단일", CompareBasis.PART, folder);   // Guitar는 1, 2 두 개뿐
+
+        assertThat(part.compareCharts()).isEqualTo(2);
+        assertThat(part.avg()).isNull();
+        assertThat(ChartStatsCalculator.folderCompare(99L, "GUITAR", "단일", CompareBasis.ALL, folder).avg()).isNotNull();   // 전체는 4개라 값이 있다
+    }
+
+    @Test
+    void 비교_기준은_화이트리스트이고_비우면_all이다() {
+        assertThat(CompareBasis.parse(null)).isEqualTo(CompareBasis.ALL);
+        assertThat(CompareBasis.parse(" ")).isEqualTo(CompareBasis.ALL);
+        assertThat(CompareBasis.parse("pattern")).isEqualTo(CompareBasis.PATTERN);
+        assertThat(CompareBasis.parse("part")).isEqualTo(CompareBasis.PART);
+        assertThatThrownBy(() -> CompareBasis.parse("PART")).isInstanceOf(com.srpfreaks.backend.common.error.ApiException.class);
+        assertThatThrownBy(() -> CompareBasis.parse("x; DROP")).isInstanceOf(com.srpfreaks.backend.common.error.ApiException.class);
     }
 }

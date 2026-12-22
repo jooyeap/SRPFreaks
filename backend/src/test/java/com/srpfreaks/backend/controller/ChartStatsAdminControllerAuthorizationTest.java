@@ -71,10 +71,11 @@ class ChartStatsAdminControllerAuthorizationTest {
         return user;
     }
 
-    /** 여덟 엔드포인트를 모두 한 번씩 부르는 동작들. */
+    /** 엔드포인트를 모두 한 번씩 부르는 동작들. */
     private List<Consumer<AuthenticatedUser>> calls() {
         return List.of(
-                u -> controller.deviation(u, null, 0, 20),
+                u -> controller.deviation(u, null, null, 0, 20),
+                u -> controller.deviation(u, "avg", "part", 0, 20),
                 u -> controller.popularity(u, null, 0, 20),
                 u -> controller.folders(u, 0, 100),
                 u -> controller.undecided(u, 0, 20),

@@ -56,12 +56,14 @@ class ChartStatsResponseTest {
         PlayerRow row = new PlayerRow(10L, "nick10", new PlayerTierResponse("gold", "Gold", 100, null, null), new BigDecimal("123.45"),
                 new BigDecimal("93.46"), 4, Instant.parse("2026-11-10T03:00:00Z"));
         Chart chart = new Chart(1L, 2L, "곡", InstrumentPart.GUITAR, DifficultyType.MASTER, new BigDecimal("9.50"), new BigDecimal("6.0"));
-        DeviationRow deviation = new DeviationRow(chart, 3, 5, new BigDecimal("95.00"), new BigDecimal("80.00"), new BigDecimal("15.00"), 3);
+        DeviationRow deviation = new DeviationRow(chart, 3, 5, new BigDecimal("95.00"), new BigDecimal("80.00"), new BigDecimal("15.00"), 3,
+                3, "all", new BigDecimal("2.31"), new BigDecimal("1.25"), new BigDecimal("2.61"));
 
         String json = mapper.writeValueAsString(new Page<>(List.of(row), 0, 20, 1, 1, new Meta(12, 3, 3, 7)))
                 + mapper.writeValueAsString(deviation);
 
         assertThat(json).doesNotContain("email", "role", "google", "@example.com");
+        assertThat(json).contains("\"compareCharts\":3", "\"basis\":\"all\"", "\"songSe\":2.31", "\"folderSe\":1.25", "\"deviationSe\":2.61");
         assertThat(json).contains("\"nickname\":\"nick10\"", "\"totalScore\":123.45", "\"lastPlayedAt\":\"2026-11-10T03:00:00Z\"");
     }
 }

@@ -88,6 +88,54 @@ public interface ChartStatsMapper {
                                                 @Param("tableId") Long tableId,
                                                 @Param("since") LocalDateTime since);
 
+    /**
+     * 편차(D121) 전용 채보별 집계. findChartAggregates와 따로 둔 이유: 그 쿼리는 인기·미정·폴더 곡선도 같이 쓰는데, 미정 목록은 기준 난이도가 "없는" 채보를
+     * 보여 줘야 하므로 레이팅 후보 조건을 걸 수 없다. 편차는 폴더 평균(findFolderUserAverages)과 같은 기준이어야 곡 평균과 폴더 평균이 같은 모집단을 비교한다.
+     * 그래서 여기서만 레이팅 후보 조건(서열표에 기준 난이도·속성이 있고, 속성이 '레이팅 제외'가 아니고, 레이팅 반영이 켜짐)을 건다. 삭제된 곡·채보는 뺀다.
+     * 안쪽 b는 PUBLIC_RECORDS 한 조각에서 나온 (유저, 채보)당 최고 달성률 1개라 공개 + ACTIVE 유저만 들어가고 한 채보를 여러 번 저장해도 1개로 센다(D77).
+     * sum_sq_rate = 최고 달성률의 제곱합: 표본 SD = √((제곱합 − 합²/n) / (n−1)) 이라서 유저 목록을 따로 읽지 않고 한 번에 곡 SE를 낼 수 있다.
+     * 이메일·역할·Google ID·유저 id는 select 하지 않는다.
+     */
+    @Select("""
+            SELECT d.song_difficulty_id AS songDifficultyId,
+                   s.song_id            AS songId,
+                   s.title              AS title,
+                   d.instrument_part    AS part,
+                   d.difficulty_type    AS difficulty,
+                   d.level              AS level,
+                   e.tier_label         AS tier,
+                   e.pattern_type       AS pattern,
+                   a.players            AS players,
+                   a.records            AS records,
+                   a.sum_rate           AS sumRate,
+                   a.sum_sq_rate        AS sumSqRate
+            FROM (
+                SELECT b.song_difficulty_id        AS song_difficulty_id,
+                       COUNT(*)                    AS players,
+                       SUM(b.play_count)           AS records,
+                       SUM(b.best_rate)            AS sum_rate,
+                       SUM(b.best_rate * b.best_rate) AS sum_sq_rate
+                FROM (""" + ROLLUP_ALL + """
+                ) b
+                GROUP BY b.song_difficulty_id
+            ) a
+            JOIN song_difficulties d ON d.song_difficulty_id = a.song_difficulty_id
+            JOIN songs s ON s.song_id = d.song_id
+            JOIN difficulty_table_entries e
+                 ON e.song_difficulty_id = d.song_difficulty_id
+                AND e.difficulty_table_id = #{tableId}
+            WHERE d.is_deleted = FALSE
+              AND s.is_deleted = FALSE
+              AND e.rating_enabled = TRUE
+              AND e.tier_label IS NOT NULL
+              AND e.pattern_type IS NOT NULL
+              AND e.pattern_type <> #{excludedPattern}
+            """)
+    List<DeviationAggregateRow> findDeviationAggregates(@Param("noteOption") String noteOption,
+                                                        @Param("tableId") Long tableId,
+                                                        @Param("excludedPattern") String excludedPattern,
+                                                        @Param("since") LocalDateTime since);
+
     /** 채보 하나의 공개 유저 줄(유저 목록·요약용). 닉네임은 유저 목록(D26)에서 이미 보이는 값이다. */
     @Select("""
             SELECT b.user_id AS userId,
