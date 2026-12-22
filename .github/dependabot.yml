@@ -1,5 +1,7 @@
 # 의존성 업데이트를 PR로 알려 준다. 자동으로 합치지는 않는다(CI를 통과해도 사람이 확인한 뒤 합친다).
 # 한꺼번에 PR이 쏟아지지 않도록 주 1회, 종류별로 묶고, 열려 있는 PR 수를 제한한다.
+# cooldown: 새 버전이 나온 뒤 7일이 지나야 PR을 만든다(막 올라온 악성 버전을 바로 받지 않으려는 대기).
+# 보안 업데이트에는 cooldown이 적용되지 않아 바로 온다. github-actions 항목은 SHA 고정 갱신 PR을 계속 받으려고 둔다.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -10,6 +12,8 @@ updates:
       time: "09:00"
       timezone: Asia/Seoul
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -24,6 +28,8 @@ updates:
       time: "09:00"
       timezone: Asia/Seoul
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -42,5 +48,7 @@ updates:
       time: "09:00"
       timezone: Asia/Seoul
     open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "chore"

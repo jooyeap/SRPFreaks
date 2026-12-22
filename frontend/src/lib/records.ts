@@ -127,6 +127,8 @@ export interface RecordRequestBody {
   achievementRate: number;
   fullCombo: boolean;
   playedAt: string;
+  /** 수정할 때만 기존 값을 그대로 보낸다. 등록에서는 보내지 않는다(서버는 비면 null로 저장) */
+  platform?: string | null;
   memo: string | null;
 }
 
@@ -149,15 +151,29 @@ export function seoulDateToInstant(date: string): string {
   return new Date(`${date}T00:00:00+09:00`).toISOString();
 }
 
-/** 폼 값 -> 서버 요청. 노트 옵션은 SRN+ 하나만 받으므로(D25) 항상 SRN+를 보낸다. */
-export function toRecordRequest(songDifficultyId: number, values: RecordFormValues): RecordRequestBody {
+/**
+ * 폼 값 -> 서버 요청. 노트 옵션은 SRN+ 하나만 받으므로(D25) 항상 SRN+를 보낸다.
+ *
+ * existing(수정할 때만 넘김): 서버의 수정(PUT)은 보낸 값으로 통째로 교체하므로, 폼에 없는 값(플레이 시각의 시·분, 플랫폼)을
+ * 빼고 보내면 지워진다. 그래서 날짜 칸을 바꾸지 않았으면 기존 playedAt(Instant)과 platform을 그대로 보낸다
+ * (메모만 고쳐도 플레이 시각이 서울 0시로 덮이면 동점 순위의 기준인 lastAchievedAt이 흔들린다).
+ * 날짜를 바꿨으면 지금처럼 그날 서울 0시를 보낸다. existing이 없으면(새 기록) 동작은 그대로다.
+ */
+export function toRecordRequest(
+  songDifficultyId: number,
+  values: RecordFormValues,
+  existing?: Pick<RecordResponse, "playedAt" | "platform"> | null,
+): RecordRequestBody {
   const memo = values.memo.trim();
+  // 폼의 날짜 칸은 기존 playedAt의 서울 날짜로 채워지므로, 같은 문자열이면 날짜를 바꾸지 않은 것이다
+  const keepPlayedAt = existing?.playedAt != null && formatPlayedDate(existing.playedAt) === values.playedDate;
   return {
     songDifficultyId,
     noteOption: "SUPER_RANDOM_PLUS",
     achievementRate: rateFromInput(values.achievementRate) ?? 0, // 입력칸은 정수(9971) → 99.71. 스키마가 먼저 거르므로 0은 오지 않는다
     fullCombo: values.fullCombo || isMaxRate(values.achievementRate),
-    playedAt: seoulDateToInstant(values.playedDate),
+    playedAt: keepPlayedAt && existing?.playedAt ? existing.playedAt : seoulDateToInstant(values.playedDate),
+    ...(existing ? { platform: existing.platform } : {}),
     memo: memo === "" ? null : memo,
   };
 }

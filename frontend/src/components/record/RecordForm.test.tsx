@@ -247,6 +247,52 @@ describe("RecordForm", () => {
     expect(onSaved.mock.calls[0][1]).toMatchObject({ entry: { group: "other", limit: 3 } });
   });
 
+  it("저장 전·후 레이팅으로 결과 시트 값(ratingSheet)을 만들고, 목록이 안 바뀌면 만들지 않는다(D119)", async () => {
+    const entryOf = (id: number, score: number) => ({ rank: 1, songDifficultyId: id, songId: id, title: `곡${id}`, part: "GUITAR", score, pattern: "단일", tier: 6 });
+    const tierOf = { key: "PURPLE", displayName: "Purple", minScore: 5000, nextDisplayName: "Purple Gradient", nextMinScore: 5500 };
+    const skillOf = (total: number, single: ReturnType<typeof entryOf>[]) => ({
+      single,
+      other: [],
+      singleLimit: 2,
+      otherLimit: 3,
+      totalScore: total,
+      singleScore: total,
+      otherScore: 0,
+      tier: tierOf,
+      noteOption: "SUPER_RANDOM_PLUS",
+    });
+    let saved = false;
+    const change = { totalBefore: 500, totalAfter: 604, change: 104, entered: true, inList: true, group: "SINGLE" };
+    fetchMock.mockImplementation((_input, init) => {
+      if (init?.method === "POST") {
+        saved = true;
+        return Promise.resolve(json({ id: 1, stage: "SS", achievementRate: 95, ratingChange: change }, 201));
+      }
+      return Promise.resolve(json(saved ? skillOf(604, [entryOf(42, 304), entryOf(1, 300)]) : skillOf(500, [entryOf(1, 300), entryOf(2, 200)])));
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <RecordForm chart={{ ...chart, tier: 6.0, pattern: "단일" }} userId={1} onSaved={onSaved} onCancel={onCancel} />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(rateInput(), { target: { value: "9500" } });
+    await screen.findByText("예상 레이팅 +104.00 · NEW");
+    fireEvent.click(screen.getByRole("button", { name: "새 기록 등록" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    const sheet = onSaved.mock.calls[0][1].ratingSheet;
+    expect(sheet).toMatchObject({ group: "single", delta: 104, tierUp: false, totalBefore: 500, totalAfter: 604 });
+    expect(sheet.list.some((r: { kind: string; motion?: string }) => r.kind === "row" && r.motion === "new")).toBe(true);
+  });
+
+  it("저장 전 레이팅 캐시가 없으면 결과 시트 값은 없다(기존 결과 카드만)", async () => {
+    fetchMock.mockResolvedValueOnce(json({ id: 1, stage: "SS", ratingChange: { totalBefore: 500, totalAfter: 604, change: 104, entered: true, inList: true, group: "SINGLE" } }, 201));
+    renderForm();
+    fireEvent.change(rateInput(), { target: { value: "9500" } });
+    fireEvent.click(screen.getByRole("button", { name: "새 기록 등록" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(onSaved.mock.calls[0][1].ratingSheet).toBeNull();
+  });
+
   it("속성을 모르면 그룹을 정하지 못해 entry는 null이다", async () => {
     fetchMock.mockResolvedValueOnce(json({ id: 1, stage: "SS" }, 201));
     renderForm();

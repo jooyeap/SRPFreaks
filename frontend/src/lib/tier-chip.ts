@@ -116,6 +116,15 @@ export function tierChipWidth(fs: number): number {
   return Math.round(TIER_CHIP_MAX_CHARS * fs * TIER_CHIP_CHAR_EM + fs * TIER_CHIP_SIDE_EM);
 }
 
+/** 칩 SVG의 바깥 여백(칩 도형 둘레, 그림자 자리). TierChip과 칩을 담는 칸이 같은 값을 쓴다 */
+export const TIER_CHIP_PAD = 2;
+
+/** 칩 SVG 전체 크기(px): 칩을 담는 칸이 칩보다 좁아 잘리는 일이 없게, 칸 크기는 이 함수로 정한다 */
+export function tierChipBoxSize(size: TierChipSize): { w: number; h: number } {
+  const { h, fs } = TIER_CHIP_SIZES[size];
+  return { w: tierChipWidth(fs) + TIER_CHIP_PAD * 2, h: h + TIER_CHIP_PAD * 2 + 2 };
+}
+
 /** 굵은 숫자 글꼴의 글자 하나 폭(글자 크기의 배수)과 좌우 여백 합(육각 기준). 폭 계산과 테스트가 같은 값을 쓴다 */
 export const TIER_CHIP_CHAR_EM = 0.56;
 export const TIER_CHIP_SIDE_EM = 2.6;

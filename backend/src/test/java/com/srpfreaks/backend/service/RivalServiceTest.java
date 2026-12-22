@@ -495,6 +495,51 @@ class RivalServiceTest {
     }
 
     @Test
+    void 라이벌_목록의_서로_라이벌_여부는_공개_상대만_드러내고_비공개_상대는_항상_false다() {
+        User hidden = user(3L, "Hidden");
+        hidden.changeProfilePublic(false);
+        when(rivalRepository.findWithTargetByUserId(ME)).thenReturn(List.of(
+                Rival.of(me, them, Instant.EPOCH), Rival.of(me, hidden, Instant.EPOCH)));
+        // 두 상대 모두 나를 라이벌로 등록해 둔 상태
+        when(rivalRepository.findUserIdsRegistering(ME)).thenReturn(List.of(THEM, 3L));
+        SkillResponse theirs = skillOf(List.of(), List.of());
+        when(skillService.ratedAll(List.of(THEM, ME))).thenReturn(Map.of(
+                THEM, new SkillService.RatedSkill(theirs, null), ME, new SkillService.RatedSkill(theirs, null)));
+        scoredCharts(List.of(), List.of());
+
+        List<RivalResponse> rows = service.list(ME);
+
+        assertThat(rows.get(0).available()).isTrue();
+        assertThat(rows.get(0).mutual()).isTrue();      // 공개 상대는 그대로
+        assertThat(rows.get(1).available()).isFalse();
+        assertThat(rows.get(1).mutual()).isFalse();     // 비공개 상대는 서로 등록 여부를 숨긴다
+    }
+
+    @Test
+    void 공개_상대인데_나를_등록하지_않았으면_mutual은_false다() {
+        when(rivalRepository.findWithTargetByUserId(ME)).thenReturn(List.of(Rival.of(me, them, Instant.EPOCH)));
+        when(rivalRepository.findUserIdsRegistering(ME)).thenReturn(List.of());
+        SkillResponse theirs = skillOf(List.of(), List.of());
+        when(skillService.ratedAll(List.of(THEM, ME))).thenReturn(Map.of(
+                THEM, new SkillService.RatedSkill(theirs, null), ME, new SkillService.RatedSkill(theirs, null)));
+        scoredCharts(List.of(), List.of());
+
+        assertThat(service.list(ME).get(0).mutual()).isFalse();
+    }
+
+    @Test
+    void 상태_조회는_비공개_상대면_404라_서로_라이벌_여부가_나가지_않는다() {
+        User hidden = user(3L, "Hidden");
+        hidden.changeProfilePublic(false);
+        // 서버 조회는 공개 ACTIVE만 찾으므로 비공개 유저는 비어 있다
+        when(userRepository.findByIdAndProfilePublicTrueAndStatus(3L, UserStatus.ACTIVE)).thenReturn(Optional.empty());
+        when(rivalRepository.existsByUser_IdAndTarget_Id(any(), any())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.status(ME, 3L)).extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+        verify(rivalRepository, never()).existsByUser_IdAndTarget_Id(any(), any());
+    }
+
+    @Test
     void 카드_비교_목록_곡별_승패의_개수는_대시보드_요약과_항상_같다_불일치_회귀_방지() {
         // 같은 입력: 레이팅 대상 5개 속성의 채보 + 레이팅 제외 채보 + 나만/상대만 곡
         List<SkillService.ScoredChart> mine = List.of(
