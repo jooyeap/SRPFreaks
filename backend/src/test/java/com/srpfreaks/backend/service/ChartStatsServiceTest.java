@@ -970,8 +970,8 @@ class ChartStatsServiceTest {
         assertThat(d.medianRate()).isEqualByComparingTo("93.00");
         assertThat(d.q1Rate()).isEqualByComparingTo("88.00");
         assertThat(d.q3Rate()).isEqualByComparingTo("96.00");
-        // 구간: 80 미만 0, S [85, 88] 2, S+ [92, 94] 2, SS [96] 1, MAX [100] 1
-        assertThat(d.bins()).isEqualTo(new ChartStatsResponse.Bins(0, 2, 2, 1, 1));
+        // 구간: 80 미만 0, S(80~87.49) [85] 1, S+(87.5~94.99) [88, 92, 94] 3, SS [96] 1, MAX [100] 1
+        assertThat(d.bins()).isEqualTo(new ChartStatsResponse.Bins(0, 1, 3, 1, 1));
         // 표본 SD: 편차 제곱합 = 7.5² + 3.5² + 1.5² + 0.5² + 4.5² + 7.5² = 56.25 + 12.25 + 2.25 + 0.25 + 20.25 + 56.25 = 147.5, /5 = 29.5, √29.5 ≈ 5.4314, SE ≈ 5.4314/√6 ≈ 2.2174
         assertThat(d.songSe()).isEqualByComparingTo("2.22");
         assertThat(d.basis()).isEqualTo("all");
