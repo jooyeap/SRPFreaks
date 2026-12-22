@@ -720,6 +720,17 @@
     "editRateAria": "{rate} の記録を編集"
   },
   "MyPage": {
+    "patternTitle": "属性別の達成率",
+    "patternSub": "自分の平均 · 記録のある譜面",
+    "patternAxis": "{pattern} · {count}曲",
+    "patternAria": "属性別の達成率レーダー: {summary}",
+    "patternAxisText": "{pattern} {count}曲 平均 {average}",
+    "patternAxisNone": "{pattern} 記録なし",
+    "patternPlayed": "{count}曲プレイ",
+    "patternFew": "まだ少ないです",
+    "patternHint": "{pattern}はまだ{count}曲しかプレイしていません。いろいろな属性にも挑戦してみましょう。",
+    "patternLoading": "属性別の達成率を読み込み中です。",
+    "patternFailed": "属性別の達成率を読み込めませんでした。しばらくしてからもう一度お試しください。",
     "backToStats": "統計へ",
     "sortLabel": "並び替え",
     "noTables": "利用できる難易度表がまだありません。",
