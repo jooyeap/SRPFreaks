@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ErrorRetry } from "@/components/ErrorRetry";
-import { formatScoreDiff } from "@/components/NotificationBell";
 import { RecordDialog } from "@/components/record/RecordDialog";
 import type { RecordChart } from "@/components/record/RecordForm";
 import { SongJacket } from "@/components/SongJacket";
@@ -17,9 +16,9 @@ import { formatRate, formatTier } from "@/lib/format";
 import { useJackets } from "@/lib/jackets";
 import { playDayKey } from "@/lib/play-day";
 import { fetchMyPlayLevel, skillKeys } from "@/lib/rating";
-import { fetchRatingSimulation, rateWithUnit, simulationKeys } from "@/lib/rating-simulation";
+import { rateWithUnit } from "@/lib/rating-simulation";
 import { fetchSongDetail, formatBpm, songKeys } from "@/lib/songs";
-import { findPinned, nextTargetRate, pickTodaySong, type TodayPick } from "@/lib/today-song";
+import { findPinned, pickTodaySong, type TodayPick } from "@/lib/today-song";
 import { readTodayCollapsed, readTodayPin, writeTodayCollapsed, writeTodayPin } from "@/lib/today-song-store";
 
 /**
@@ -100,12 +99,17 @@ function TodaySongBody({ userId, groups, average }: { userId: number; groups: re
   return <TodaySongView userId={userId} pick={pick} />;
 }
 
-/** 이유 문구 키: 고른 방식(미플레이 / 달성률 낮음) x 범위를 넓혔는지 */
-function reasonKey(pick: TodayPick): "reasonUnplayed" | "reasonLowest" | "reasonUnplayedWide" | "reasonLowestWide" {
-  if (pick.reason === "UNPLAYED") {
-    return pick.widened ? "reasonUnplayedWide" : "reasonUnplayed";
-  }
-  return pick.widened ? "reasonLowestWide" : "reasonLowest";
+/**
+ * 접기·펼치기 버튼의 두 줄 화살표(chevrons-up / chevrons-down 모양).
+ * 다른 아이콘(BackArrow 등)처럼 인라인 SVG로 그리고, 색은 글자색(currentColor)을 따른다.
+ * 글자(`접기`/`펼치기`)가 버튼 이름이라 화살표는 장식이다(aria-hidden).
+ */
+function ChevronsIcon({ up }: { up: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {up ? <path d="m17 11-5-5-5 5m10 7-5-5-5 5" /> : <path d="m7 6 5 5 5-5M7 13l5 5 5-5" />}
+    </svg>
+  );
 }
 
 function TodaySongView({ userId, pick }: { userId: number; pick: TodayPick }) {
@@ -141,10 +145,10 @@ function TodaySongView({ userId, pick }: { userId: number; pick: TodayPick }) {
       onClick={toggle}
       aria-expanded={!collapsed}
       aria-controls="today-song-body"
-      className="inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-ctl px-3 text-[13px] font-semibold text-fg hover:bg-table-head"
+      className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-ctl px-3 text-[13px] font-semibold text-fg hover:bg-table-head"
     >
       {collapsed ? t("expand") : t("collapse")}
-      <span aria-hidden="true">{collapsed ? "⌄" : "⌃"}</span>
+      <ChevronsIcon up={!collapsed} />
     </button>
   );
 
@@ -196,7 +200,7 @@ function TodaySongView({ userId, pick }: { userId: number; pick: TodayPick }) {
             </Pill>
             {entry.pattern ? <Pill>{patternLabel(entry.pattern, tRoot)}</Pill> : null}
           </p>
-          <RecordGoal userId={userId} pick={pick} />
+          <MyRecordBox pick={pick} />
           <button
             type="button"
             onClick={() => setRecording(chart)}
@@ -204,7 +208,6 @@ function TodaySongView({ userId, pick }: { userId: number; pick: TodayPick }) {
           >
             {t("record")}
           </button>
-          <p className="break-keep text-xs text-fg-dim">{t("reasonLine", { reason: t(reasonKey(pick)) })}</p>
         </div>
       )}
       <RecordDialog chart={recording} onClose={() => setRecording(null)} />
@@ -233,52 +236,24 @@ function SongMeta({ songId }: { songId: number }) {
 }
 
 /**
- * `내 기록`(단계 + 달성률, 미플레이면 `미플레이`)과 `목표`(다음 단계 문턱) 상자.
- * `달성 시 레이팅`은 서버 시뮬레이션(GET /skills/me/simulate) 값을 보여 주기만 한다. 수식은 화면에 없다(lib/rating-simulation.ts).
- * 시뮬레이션이 늦거나 실패하면 그 줄만 빠지고 나머지는 그대로 보인다.
+ * `내 기록` 상자: 단계 + 달성률, 기록이 없으면 `미플레이`.
+ * 목표 달성률과 `달성 시 레이팅`은 사용자 요청으로 뺐다(2026-12-23).
+ * 한쪽만 남아 상자는 왼쪽 정렬로 전폭을 쓴다(360px에서도 한 줄).
  */
-function RecordGoal({ userId, pick }: { userId: number; pick: TodayPick }) {
+function MyRecordBox({ pick }: { pick: TodayPick }) {
   const t = useTranslations("TodaySong");
   const mine = pick.entry.mine;
-  const target = nextTargetRate(mine);
-  const chartId = pick.entry.songDifficultyId;
-  const hundredths = target === null ? null : Math.round(target * 100);
-  const sim = useQuery({
-    queryKey: simulationKeys.chart(userId, chartId, hundredths),
-    queryFn: ({ signal }) => fetchRatingSimulation(chartId, target, signal),
-    enabled: target !== null,
-    staleTime: 60_000,
-  });
-  const change = sim.data?.simulation?.totalChange ?? null;
-
   return (
-    <div className="flex items-end justify-between gap-3 rounded-xl bg-table-head p-3">
-      <div className="min-w-0">
-        <p className="text-xs text-fg-sub">{t("myRecord")}</p>
-        {mine ? (
-          <p className="mt-1 flex items-center gap-2">
-            <StageBadge stage={mine.stage} />
-            <span className="font-num text-base font-bold text-fg">{mine.rate >= 100 ? formatRate(mine.rate) : rateWithUnit(mine.rate)}</span>
-          </p>
-        ) : (
-          <p className="mt-1 text-base font-bold text-fg">{t("unplayed")}</p>
-        )}
-      </div>
-      <div className="text-right">
-        {target === null ? (
-          <p className="text-sm font-bold text-fg">{t("topStage")}</p>
-        ) : (
-          <>
-            <p className="text-xs text-fg-sub">{t("target")}</p>
-            <p className="mt-1 font-num text-base font-bold text-fg">{rateWithUnit(target)}</p>
-            {change !== null ? (
-              <p className="mt-0.5 text-xs font-semibold text-done-text">
-                {change > 0 ? t("ratingGain", { change: formatScoreDiff(change) }) : t("ratingNoChange")}
-              </p>
-            ) : null}
-          </>
-        )}
-      </div>
+    <div className="rounded-xl bg-table-head p-3">
+      <p className="text-xs text-fg-sub">{t("myRecord")}</p>
+      {mine ? (
+        <p className="mt-1 flex items-center gap-2">
+          <StageBadge stage={mine.stage} />
+          <span className="font-num text-base font-bold text-fg">{mine.rate >= 100 ? formatRate(mine.rate) : rateWithUnit(mine.rate)}</span>
+        </p>
+      ) : (
+        <p className="mt-1 text-base font-bold text-fg">{t("unplayed")}</p>
+      )}
     </div>
   );
 }

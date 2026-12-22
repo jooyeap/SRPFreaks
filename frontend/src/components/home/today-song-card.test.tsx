@@ -73,16 +73,22 @@ describe("TodaySongCard", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("펼친 카드: 곡·아티스트·BPM·기준 난이도·내 기록·목표·달성 시 레이팅·선정 이유가 보인다", async () => {
+  it("펼친 카드: 곡·아티스트·BPM·기준 난이도·내 기록이 보이고 목표·달성 시 레이팅·선정 이유 줄은 없다", async () => {
     mock([entry()]);
     renderCard();
     expect(await screen.findByText("Nature", { selector: "p" })).toBeInTheDocument();
     expect(await screen.findByText("Sample Artist · BPM 150")).toBeInTheDocument();
     expect(screen.getByText("5.7")).toBeInTheDocument();
     expect(screen.getByText("미플레이")).toBeInTheDocument();
-    expect(screen.getByText("95.00%")).toBeInTheDocument();
-    expect(await screen.findByText("달성 시 레이팅 +8.31")).toBeInTheDocument();
-    expect(screen.getByText(/선정 이유: 평균 난이도 근처 곡 중 아직 기록이 없는 곡 · 매일 오전 5시에 바뀜/)).toBeInTheDocument();
+    // 사용자 요청으로 목표(다음 단계 문턱)와 `달성 시 레이팅`은 카드에서 뺐다
+    expect(screen.getByText("내 기록")).toBeInTheDocument();
+    expect(screen.queryByText("목표")).toBeNull();
+    expect(screen.queryByText("95.00%")).toBeNull();
+    expect(screen.queryByText(/달성 시 레이팅/)).toBeNull();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/skills/me/simulate"))).toBe(false);
+    // 선정 이유·`매일 오전 5시에 바뀜` 줄은 화면에서 뺐다(고른 곡 고정 값은 그대로)
+    expect(screen.queryByText(/선정 이유/)).toBeNull();
+    expect(screen.queryByText(/오전 5시에 바뀜/)).toBeNull();
   });
 
   it("'추천'이라는 말을 쓰지 않는다 (카드 글자와 문구 모두)", async () => {
@@ -97,7 +103,12 @@ describe("TodaySongCard", () => {
   it("접으면 한 줄로 줄고 이 기기에 기억한다 (사용자별 키), 펼치면 다시 상세", async () => {
     mock([entry()]);
     const first = renderCard();
-    fireEvent.click(await screen.findByRole("button", { name: /접기/ }));
+    const collapse = await screen.findByRole("button", { name: "접기" });
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+    // 화살표는 장식이라 버튼 이름에 글자만 들어간다
+    expect(collapse.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(collapse);
+    expect(screen.getByRole("button", { name: "펼치기" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("서열표 5.7 · 단일 · 미플레이")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "이 곡 기록 입력" })).toBeNull();
     expect(localStorage.getItem(todaySongCollapsedKey(1))).toBe("1");
@@ -141,14 +152,14 @@ describe("TodaySongCard", () => {
     await waitFor(() => expect(JSON.parse(localStorage.getItem(todaySongPinKey(1)) ?? "{}")).toMatchObject({ chartId: 11 }));
   });
 
-  it("기록이 있으면 단계 칩과 달성률, 다음 단계 목표를 보인다 (FC는 건너뜀)", async () => {
+  it("기록이 있으면 단계 칩과 달성률을 보이고 목표는 보이지 않는다", async () => {
     const mine: MyRecord = { rate: 96.5, fullCombo: false, stage: "SS" };
     mock([entry({ mine })]);
     renderCard();
     await screen.findByText("96.50%");
     expect(screen.getByLabelText(/SS/)).toBeInTheDocument();
-    // SS(FC 아님)의 다음 목표는 FC가 아니라 100.00(EXC)이고, 100.00은 MAX로 표시한다
-    expect(screen.getByText("MAX")).toBeInTheDocument();
+    expect(screen.queryByText("MAX")).toBeNull();
+    expect(screen.queryByText("목표")).toBeNull();
   });
 
   it("이 곡 기록 입력을 누르면 그 채보로 기록 입력 창이 열린다", async () => {
