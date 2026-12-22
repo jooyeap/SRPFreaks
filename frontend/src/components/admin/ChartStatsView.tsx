@@ -1,12 +1,13 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AdminBackLink } from "@/components/admin/AdminBackLink";
-import { HelpTip } from "@/components/HelpTip";
 import { Pager } from "@/components/Pager";
 import { ChartCell, DeviationBar, ListState, StatCell, TableHead } from "@/components/admin/ChartStatsParts";
+import { ChartStatsHelpButton, ChartStatsHelpSheet } from "@/components/admin/ChartStatsHelpSheet";
+import { ChartStatsListTab } from "@/components/admin/ChartStatsListTab";
 import { FolderDistribution } from "@/components/admin/FolderDistribution";
 import { Segment } from "@/components/rivals/Segment";
 import {
@@ -27,6 +28,7 @@ import {
   type DeviationSort,
   type PopularityRange,
 } from "@/lib/chart-stats";
+import { listStateToParams, parseListState, trustTimeText, type ListState as ChartListState } from "@/lib/chart-stats-list";
 import { useScrollTopOnChange } from "@/lib/use-scroll-top";
 
 /** 서버 응답이 오기 전에 쓰는 기준값. 서버의 ChartStatsCalculator 상수와 같다(응답의 meta가 오면 그 값을 쓴다). */
@@ -41,22 +43,53 @@ const STATS_WRAP = "flex flex-wrap items-center gap-x-3 gap-y-0.5 lg:contents";
 
 /**
  * 서열표 분석 (D77, ROOT·ADMIN). 관리자가 플레이어 기록을 근거로 서열표를 조정하도록 곡별 숫자를 보여 주는 읽기 전용 도구다.
- * 탭 4개: 편차 / 인기 / 폴더 분포 / 미정. 곡 이름을 누르면 그 곡의 유저별 상세(/admin/chart-stats/{id})로 간다.
+ * 탭 5개: 곡 목록(기본, D122) / 편차 / 인기 / 폴더 분포 / 미정. 곡 이름을 누르면 그 곡의 유저별 상세(/admin/chart-stats/{id})로 간다.
+ * 곡 목록이 편차·인기·미정을 정렬과 필터로 흡수하므로, 앞으로 기존 네 탭은 정리한다(이번에는 그대로 둔다).
  *
  * 판정하지 않는다: 쉬움/어려움 후보, 역전, 적정 같은 말도, 경고 색도 없다. 숫자(+/− 부호 포함)·막대·정렬만 있다. 판정은 관리자가 한다.
  * 공개 프로필을 선택한 유저의 기록만 집계한 값이다(서버가 보장). 플레이어 3명 미만 곡은 「표본 부족」으로 보인다.
+ *
+ * 곡 목록의 조건은 주소 쿼리가 저장소다. 이 컴포넌트는 주소를 직접 만지지 않고 `query`(조건 문자열)와 `onQueryChange`를 받는다:
+ * 실제 화면(app/admin/chart-stats/page.tsx)은 주소에 연결하고, 주지 않으면 이 컴포넌트 안의 상태로 돈다(테스트·단독 사용).
  */
-export function ChartStatsView({ viewerId }: { viewerId: number }) {
+export function ChartStatsView({
+  viewerId,
+  query: queryProp,
+  onQueryChange,
+}: {
+  viewerId: number;
+  query?: string;
+  onQueryChange?: (query: string) => void;
+}) {
   const t = useTranslations("ChartStats");
-  const [tab, setTab] = useState<ChartStatsTab>("deviation");
-  // 머리의 안내는 폴더 분포의 집계 기준(meta)을 쓴다. 폴더 분포 탭과 같은 조회라서 요청이 한 번뿐이다.
-  const folders = useQuery({
-    queryKey: chartStatsKeys.folderDistribution(viewerId),
-    queryFn: ({ signal }) => fetchFolderDistribution(signal),
-    staleTime: 60_000,
-  });
-  const meta = folders.data?.meta ?? DEFAULT_META;
+  const helpId = useId();
+  const [tab, setTab] = useState<ChartStatsTab>("list");
+  const [helpOpen, setHelpOpen] = useState(false);
+  // 머리의 신뢰 줄(공개 프로필 N명 · 집계 시각)은 지금 보는 탭의 응답 meta를 쓴다(모든 응답에 같은 meta가 들어 있다).
+  const [meta, setMeta] = useState<ChartStatsMeta | null>(null);
+  const [localQuery, setLocalQuery] = useState("");
+  const query = queryProp ?? localQuery;
+  // 조건의 저장소는 주소지만, 주소가 바뀌어 돌아오기 전에 칩을 연달아 누르면 두 번째 클릭이 옛 조건 위에 쌓여 첫 번째가 사라진다.
+  // 그래서 바꾼 조건을 "어느 주소 위에서 바꿨는지"와 함께 잠깐 들고 있다가, 주소가 따라오면(다른 주소가 되면) 주소의 값을 쓴다(뒤로 가기도 주소를 따른다).
+  const [pending, setPending] = useState<{ from: string; state: ChartListState } | null>(null);
+  const parsed = useMemo(() => parseListState(new URLSearchParams(query)), [query]);
+  const listState = pending !== null && pending.from === query ? pending.state : parsed;
+  const onListStateChange = useCallback(
+    (next: ChartListState) => {
+      const text = listStateToParams(next).toString();
+      setPending({ from: query, state: next });
+      if (onQueryChange) {
+        onQueryChange(text);
+      } else {
+        setLocalQuery(text);
+      }
+    },
+    [onQueryChange, query],
+  );
+  const shownMeta = meta ?? DEFAULT_META;
+  const generated = trustTimeText(meta?.generatedAt);
   const tabLabels: Record<ChartStatsTab, string> = {
+    list: t("tabList"),
     deviation: t("tabDeviation"),
     popularity: t("tabPopularity"),
     distribution: t("tabDistribution"),
@@ -64,21 +97,29 @@ export function ChartStatsView({ viewerId }: { viewerId: number }) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
         <AdminBackLink />
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-fg">{t("title")}</h1>
-          <HelpTip
-            title={t("helpTitle")}
-            ariaLabel={t("helpAria")}
-            body={t("helpBody", { min: meta.minPlayers, minFolder: meta.minFolderCharts })}
-          />
+          <h1 className="text-lg font-bold text-fg">{t("title")}</h1>
+          <ChartStatsHelpButton open={helpOpen} onToggle={() => setHelpOpen((open) => !open)} controls={helpId} />
         </div>
-        {folders.data ? <p className="text-sm text-fg-sub">{t("lead", { users: meta.publicUsers })}</p> : null}
+        {helpOpen ? <ChartStatsHelpSheet id={helpId} onClose={() => setHelpOpen(false)} meta={shownMeta} /> : null}
+        {meta ? (
+          <p data-testid="trust-line" className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs text-fg-dim">
+            <span>
+              {t("trustPublic")} <b className="font-semibold text-fg">{t("trustPublicValue", { n: meta.publicUsers })}</b>
+            </span>
+            {generated ? (
+              <span>
+                {t("trustGenerated")} <b className="font-semibold text-fg">{generated}</b>
+              </span>
+            ) : null}
+          </p>
+        ) : null}
       </div>
 
-      <div role="tablist" aria-label={t("tabsAria")} className="flex border-b border-line">
+      <div role="tablist" aria-label={t("tabsAria")} className="flex overflow-x-auto border-b border-line">
         {CHART_STATS_TABS.map((value) => {
           const selected = tab === value;
           return (
@@ -90,7 +131,7 @@ export function ChartStatsView({ viewerId }: { viewerId: number }) {
               aria-selected={selected}
               aria-controls="chart-stats-panel"
               onClick={() => setTab(value)}
-              className={`-mb-px min-h-11 flex-1 whitespace-nowrap border-b-2 px-1 text-sm ${
+              className={`-mb-px min-h-11 flex-1 whitespace-nowrap border-b-2 px-3 text-[13px] ${
                 selected ? "border-[var(--stage-ss-bar)] font-bold text-fg" : "border-transparent text-fg-sub hover:text-fg"
               }`}
             >
@@ -101,16 +142,26 @@ export function ChartStatsView({ viewerId }: { viewerId: number }) {
       </div>
 
       <div role="tabpanel" id="chart-stats-panel" aria-labelledby={`chart-stats-tab-${tab}`} className="flex flex-col gap-3">
-        {tab === "deviation" ? <DeviationTab viewerId={viewerId} /> : null}
-        {tab === "popularity" ? <PopularityTab viewerId={viewerId} /> : null}
-        {tab === "distribution" ? <DistributionTab viewerId={viewerId} /> : null}
-        {tab === "undecided" ? <UndecidedTab viewerId={viewerId} /> : null}
+        {tab === "list" ? <ChartStatsListTab viewerId={viewerId} state={listState} onStateChange={onListStateChange} onMeta={setMeta} /> : null}
+        {tab === "deviation" ? <DeviationTab viewerId={viewerId} onMeta={setMeta} /> : null}
+        {tab === "popularity" ? <PopularityTab viewerId={viewerId} onMeta={setMeta} /> : null}
+        {tab === "distribution" ? <DistributionTab viewerId={viewerId} onMeta={setMeta} /> : null}
+        {tab === "undecided" ? <UndecidedTab viewerId={viewerId} onMeta={setMeta} /> : null}
       </div>
     </div>
   );
 }
 
-function DeviationTab({ viewerId }: { viewerId: number }) {
+/** 탭의 응답이 오면 머리의 신뢰 줄이 쓸 집계 기준(meta)을 위로 올린다. */
+function useReportMeta(meta: ChartStatsMeta | undefined, onMeta: (meta: ChartStatsMeta) => void) {
+  useEffect(() => {
+    if (meta) {
+      onMeta(meta);
+    }
+  }, [meta, onMeta]);
+}
+
+function DeviationTab({ viewerId, onMeta }: { viewerId: number; onMeta: (meta: ChartStatsMeta) => void }) {
   const t = useTranslations("ChartStats");
   const [sort, setSort] = useState<DeviationSort>("deviation");
   const [page, setPage] = useState(0);
@@ -120,6 +171,7 @@ function DeviationTab({ viewerId }: { viewerId: number }) {
     queryFn: ({ signal }) => fetchDeviation(sort, page, signal),
     placeholderData: keepPreviousData,
   });
+  useReportMeta(query.data?.meta, onMeta);
   const sortText: Record<DeviationSort, string> = { deviation: t("sortDeviation"), avg: t("sortAvg"), players: t("sortPlayers") };
   const rows = query.data?.content ?? [];
 
@@ -175,7 +227,7 @@ function DeviationTab({ viewerId }: { viewerId: number }) {
   );
 }
 
-function PopularityTab({ viewerId }: { viewerId: number }) {
+function PopularityTab({ viewerId, onMeta }: { viewerId: number; onMeta: (meta: ChartStatsMeta) => void }) {
   const t = useTranslations("ChartStats");
   const [range, setRange] = useState<PopularityRange>("all");
   const [page, setPage] = useState(0);
@@ -185,6 +237,7 @@ function PopularityTab({ viewerId }: { viewerId: number }) {
     queryFn: ({ signal }) => fetchPopularity(range, page, signal),
     placeholderData: keepPreviousData,
   });
+  useReportMeta(query.data?.meta, onMeta);
   const rangeText: Record<PopularityRange, string> = { all: t("rangeAll"), "7d": t("range7d") };
   const rows = query.data?.content ?? [];
   // 막대는 이 쪽(페이지)에서 가장 큰 값 대비 길이(장식). 값은 글자가 전한다.
@@ -247,13 +300,14 @@ function PopularityTab({ viewerId }: { viewerId: number }) {
   );
 }
 
-function DistributionTab({ viewerId }: { viewerId: number }) {
+function DistributionTab({ viewerId, onMeta }: { viewerId: number; onMeta: (meta: ChartStatsMeta) => void }) {
   const t = useTranslations("ChartStats");
   const query = useQuery({
     queryKey: chartStatsKeys.folderDistribution(viewerId),
     queryFn: ({ signal }) => fetchFolderDistribution(signal),
     staleTime: 60_000,
   });
+  useReportMeta(query.data?.meta, onMeta);
 
   return (
     <ListState
@@ -269,7 +323,7 @@ function DistributionTab({ viewerId }: { viewerId: number }) {
   );
 }
 
-function UndecidedTab({ viewerId }: { viewerId: number }) {
+function UndecidedTab({ viewerId, onMeta }: { viewerId: number; onMeta: (meta: ChartStatsMeta) => void }) {
   const t = useTranslations("ChartStats");
   const [page, setPage] = useState(0);
   useScrollTopOnChange(page);
@@ -278,6 +332,7 @@ function UndecidedTab({ viewerId }: { viewerId: number }) {
     queryFn: ({ signal }) => fetchUndecided(page, signal),
     placeholderData: keepPreviousData,
   });
+  useReportMeta(query.data?.meta, onMeta);
   const rows = query.data?.content ?? [];
 
   return (

@@ -136,6 +136,58 @@ public interface ChartStatsMapper {
                                                         @Param("excludedPattern") String excludedPattern,
                                                         @Param("since") LocalDateTime since);
 
+    /**
+     * 곡 목록(D122)용 채보별 집계: 레이팅 후보 채보 + 미정 채보를 한 번에 읽는다. 기존 두 쿼리(findDeviationAggregates, findChartAggregates)는 그대로 둔다.
+     * 두 모집단의 조건을 WHERE 한 곳에 OR로 적었다:
+     *  - 레이팅 후보 = findDeviationAggregates와 같은 조건(기준 난이도·속성이 있고, 속성이 '레이팅 제외'가 아니고, 레이팅 반영이 켜짐)
+     *  - 미정 = findChartAggregates에서 tier가 null인 채보(서열표에 없거나 기준 난이도가 비어 있음)
+     * 기준 난이도는 있는데 속성이 없거나 '레이팅 제외'인 채보는 어느 쪽도 아니라 나오지 않는다(편차 목록과 같다). 두 쿼리와 어긋나지 않는지는 ChartStatsMapperTest가 같은 데이터로 대조한다.
+     * recent_records = 최근 7일(since 이후 created_at)에 저장된 기록 건수, sum_sq_rate = 곡 SE용 제곱합(findDeviationAggregates와 같다).
+     * 안쪽 b는 PUBLIC_RECORDS 한 조각에서 나온 (유저, 채보)당 최고 달성률 1개라 공개 + ACTIVE 유저만 들어간다(D77). tableId가 null이면 LEFT JOIN이 맞지 않아 모두 미정이다.
+     * 이메일·역할·Google ID·유저 id는 select 하지 않는다.
+     */
+    @Select("""
+            SELECT d.song_difficulty_id AS songDifficultyId,
+                   s.song_id            AS songId,
+                   s.title              AS title,
+                   d.instrument_part    AS part,
+                   d.difficulty_type    AS difficulty,
+                   d.level              AS level,
+                   e.tier_label         AS tier,
+                   e.pattern_type       AS pattern,
+                   a.players            AS players,
+                   a.records            AS records,
+                   a.sum_rate           AS sumRate,
+                   a.sum_sq_rate        AS sumSqRate,
+                   a.recent_records     AS recentRecords
+            FROM (
+                SELECT b.song_difficulty_id           AS song_difficulty_id,
+                       COUNT(*)                       AS players,
+                       SUM(b.play_count)              AS records,
+                       SUM(b.best_rate)               AS sum_rate,
+                       SUM(b.best_rate * b.best_rate) AS sum_sq_rate,
+                       SUM(b.recent_count)            AS recent_records
+                FROM (""" + ROLLUP_ALL + """
+                ) b
+                GROUP BY b.song_difficulty_id
+            ) a
+            JOIN song_difficulties d ON d.song_difficulty_id = a.song_difficulty_id
+            JOIN songs s ON s.song_id = d.song_id
+            LEFT JOIN difficulty_table_entries e
+                   ON e.song_difficulty_id = d.song_difficulty_id
+                  AND e.difficulty_table_id = #{tableId,jdbcType=BIGINT}
+            WHERE d.is_deleted = FALSE
+              AND s.is_deleted = FALSE
+              AND (e.tier_label IS NULL
+                   OR (e.rating_enabled = TRUE
+                       AND e.pattern_type IS NOT NULL
+                       AND e.pattern_type <> #{excludedPattern}))
+            """)
+    List<ChartListAggregateRow> findChartListAggregates(@Param("noteOption") String noteOption,
+                                                        @Param("tableId") Long tableId,
+                                                        @Param("excludedPattern") String excludedPattern,
+                                                        @Param("since") LocalDateTime since);
+
     /** 채보 하나의 공개 유저 줄(유저 목록·요약용). 닉네임은 유저 목록(D26)에서 이미 보이는 값이다. */
     @Select("""
             SELECT b.user_id AS userId,

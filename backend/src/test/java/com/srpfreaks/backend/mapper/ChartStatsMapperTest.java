@@ -684,4 +684,115 @@ class ChartStatsMapperTest {
         assertThat(row.sumRate()).isEqualByComparingTo("172.00");
         assertThat(row.sumSqRate()).isEqualByComparingTo("14864");
     }
+
+    // ---- 곡 목록(D122): 레이팅 후보 + 미정을 한 번에 읽는 쿼리
+
+    private List<ChartListAggregateRow> listRows() {
+        em.flush();
+        em.clear();
+        sqlSession.clearCache();
+        return mapper.findChartListAggregates(SRN_PLUS, table.getId(), PatternType.EXCLUDED.getLabel(), SINCE);
+    }
+
+    @Test
+    void 곡_목록_집계는_레이팅_후보와_미정만_담고_나머지는_뺀다() {
+        SongDifficulty ok = chart("6.0", PatternType.SINGLE);
+        SongDifficulty excluded = chart("6.0", PatternType.EXCLUDED);                                  // 기준 난이도는 있지만 속성이 레이팅 제외
+        SongDifficulty noPattern = chart("6.0", null);                                                 // 기준 난이도는 있지만 속성 없음
+        SongDifficulty ratingOff = chart("6.0", PatternType.SINGLE, InstrumentPart.GUITAR, false);     // 레이팅 반영 꺼짐
+        SongDifficulty undecided = chart(null, PatternType.SINGLE);                                    // 기준 난이도 없음(미정)
+        SongDifficulty notInTable = chartNotInTable();                                                 // 서열표에 없음(미정)
+        SongDifficulty deleted = chart("6.0", PatternType.SINGLE);
+        User u = user(true);
+        List.of(ok, excluded, noPattern, ratingOff, undecided, notInTable, deleted).forEach(c -> record(u, c, "90.00"));
+        em.flush();
+        em.createNativeQuery("UPDATE song_difficulties SET is_deleted = TRUE WHERE song_difficulty_id = ?1")
+                .setParameter(1, deleted.getId()).executeUpdate();
+
+        List<ChartListAggregateRow> rows = listRows();
+
+        assertThat(rows).extracting(ChartListAggregateRow::songDifficultyId)
+                .containsExactlyInAnyOrder(ok.getId(), undecided.getId(), notInTable.getId());
+        assertThat(rows).filteredOn(r -> r.songDifficultyId().equals(ok.getId())).singleElement().satisfies(r -> {
+            assertThat(r.tier()).isEqualByComparingTo("6.0");
+            assertThat(r.pattern()).isEqualTo(PatternType.SINGLE.getLabel());
+        });
+        assertThat(rows).filteredOn(r -> r.tier() == null).extracting(ChartListAggregateRow::songDifficultyId)
+                .containsExactlyInAnyOrder(undecided.getId(), notInTable.getId());
+    }
+
+    @Test
+    void 곡_목록_집계의_후보_줄은_편차_집계와_미정_줄은_기존_집계와_숫자가_같다() {
+        SongDifficulty candidate = chart("6.0", PatternType.COMPOUND, InstrumentPart.BASS, true);
+        SongDifficulty undecided = chart(null, null);
+        User a = user(true);
+        User b = user(true);
+        User c = user(true);
+        record(a, candidate, NoteOption.SUPER_RANDOM_PLUS, "90.00", SINCE.plusDays(1));
+        record(a, candidate, NoteOption.SUPER_RANDOM_PLUS, "70.00", SINCE.minusDays(5));   // a의 최고는 90 하나
+        record(b, candidate, "94.00");
+        record(c, candidate, "98.00");
+        record(user(false), candidate, "100.00");                                           // 비공개
+        record(a, undecided, NoteOption.SUPER_RANDOM_PLUS, "80.00", SINCE.plusDays(2));
+        record(b, undecided, "60.00");
+        em.flush();
+        em.clear();
+        sqlSession.clearCache();
+
+        ChartListAggregateRow list = listRows().stream().filter(r -> r.songDifficultyId().equals(candidate.getId())).findFirst().orElseThrow();
+        DeviationAggregateRow deviation = deviationOf(candidate);
+        ChartListAggregateRow listUndecided = listRows().stream().filter(r -> r.songDifficultyId().equals(undecided.getId())).findFirst().orElseThrow();
+        ChartAggregateRow legacy = aggregateOf(undecided);
+
+        // 직접 계산: 후보 = 최고 90·94·98 → 3명, 합 282, 제곱합 26540, 저장 횟수 4, 최근 7일(since 이후) 저장은 a의 90 하나
+        assertThat(list.players()).isEqualTo(3);
+        assertThat(list.sumRate()).isEqualByComparingTo("282.00");
+        assertThat(list.sumSqRate()).isEqualByComparingTo("26540");
+        assertThat(list.records()).isEqualTo(4);
+        assertThat(list.recentRecords()).isEqualTo(1);
+        assertThat(list.part()).isEqualTo("BASS");
+        assertThat(list.pattern()).isEqualTo(PatternType.COMPOUND.getLabel());
+        // 편차 집계와 같은 값
+        assertThat(list.players()).isEqualTo(deviation.players());
+        assertThat(list.records()).isEqualTo(deviation.records());
+        assertThat(list.sumRate()).isEqualByComparingTo(deviation.sumRate());
+        assertThat(list.sumSqRate()).isEqualByComparingTo(deviation.sumSqRate());
+        // 미정 = 기존 집계와 같은 값(인원 2, 합 140, 저장 횟수 2, 최근 7일 1)
+        assertThat(listUndecided.players()).isEqualTo(legacy.players()).isEqualTo(2);
+        assertThat(listUndecided.records()).isEqualTo(legacy.records());
+        assertThat(listUndecided.sumRate()).isEqualByComparingTo(legacy.sumRate()).isEqualByComparingTo("140.00");
+        assertThat(listUndecided.recentRecords()).isEqualTo(legacy.recentRecords()).isEqualTo(1);
+    }
+
+    @Test
+    void 곡_목록_집계는_비공개_차단_유저와_SRN_플러스_이외_기록을_세지_않는다() {
+        SongDifficulty chart = chart("6.0", PatternType.SINGLE);
+        SongDifficulty onlyPrivate = chart(null, null);
+        record(user(true), chart, "90.00");
+        record(user(false), chart, "100.00");
+        record(blockedPublicUser(), chart, "99.00");
+        record(user(true), chart, NoteOption.SUPER_RANDOM, "50.00", SINCE.plusDays(1));
+        record(user(false), onlyPrivate, "80.00");
+
+        List<ChartListAggregateRow> rows = listRows();
+
+        assertThat(rows).extracting(ChartListAggregateRow::songDifficultyId).containsExactly(chart.getId());
+        assertThat(rows.get(0).players()).isEqualTo(1);
+        assertThat(rows.get(0).sumRate()).isEqualByComparingTo("90.00");
+    }
+
+    @Test
+    void 곡_목록_집계는_레이팅_서열표가_없으면_모두_미정이다() {
+        SongDifficulty c = chart("6.0", PatternType.SINGLE);
+        record(user(true), c, "90.00");
+        em.flush();
+        em.clear();
+        sqlSession.clearCache();
+
+        List<ChartListAggregateRow> rows = mapper.findChartListAggregates(SRN_PLUS, null, PatternType.EXCLUDED.getLabel(), SINCE);
+
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).tier()).isNull();
+        assertThat(rows.get(0).pattern()).isNull();
+    }
 }

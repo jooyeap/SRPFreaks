@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChartStatsView } from "@/components/admin/ChartStatsView";
+import type { ChartListRow } from "@/lib/chart-stats-list";
 import type { ChartStatsMeta, DeviationRow, FolderDistributionPage, PopularityRow, StatsChart, UndecidedRow } from "@/lib/chart-stats";
 
 const META: ChartStatsMeta = { publicUsers: 12, minPlayers: 3, minFolderCharts: 3, recentDays: 7 };
@@ -69,6 +70,13 @@ const DIST: FolderDistributionPage = {
   meta: META,
 };
 
+const LIST_ROWS: ChartListRow[] = [
+  {
+    chart: chart(4, "곡 넷"), pattern: "단일", players: 3, records: 6, recent7: 1, avgRate: 70, folderAvgRate: 88.33, deviation: -18.33,
+    compareCharts: 3, songSe: 1.9, folderSe: 4.41, deviationSe: 4.8, lowSample: true,
+  },
+];
+
 const UNDECIDED: UndecidedRow[] = [{ chart: chart(9, "곡 아홉", null), records: 11, players: 4 }];
 
 function json(body: unknown, status = 200): Response {
@@ -83,6 +91,9 @@ describe("ChartStatsView (서열표 분석)", () => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockImplementation((input) => {
       const url = String(input);
+      if (url.includes("/admin/chart-stats/charts")) {
+        return Promise.resolve(json({ ...page(LIST_ROWS), sortApplied: "deviation", dir: "desc", basis: "all", minPlayers: 3 }));
+      }
       if (url.includes("/admin/chart-stats/deviation")) return Promise.resolve(json(page(DEVIATION)));
       if (url.includes("/admin/chart-stats/popularity")) return Promise.resolve(json(page(POPULARITY)));
       if (url.includes("/admin/chart-stats/folder-distribution")) return Promise.resolve(json(DIST));
@@ -92,13 +103,18 @@ describe("ChartStatsView (서열표 분석)", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  function renderView() {
+  /** 기본 탭은 곡 목록(D122)이라, 기존 탭(편차 등)을 보는 테스트는 먼저 그 탭을 연다. tab = null이면 열린 그대로 둔다. */
+  function renderView(tab: string | null = "편차") {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(
+    const result = render(
       <QueryClientProvider client={client}>
         <ChartStatsView viewerId={1} />
       </QueryClientProvider>,
     );
+    if (tab !== null) {
+      fireEvent.click(screen.getByRole("tab", { name: tab }));
+    }
+    return result;
   }
 
   function urls(): string[] {
@@ -138,7 +154,7 @@ describe("ChartStatsView (서열표 분석)", () => {
 
     const link = await screen.findByRole("link", { name: "곡 넷 유저별 상세 보기" });
     expect(link).toHaveAttribute("href", "/admin/chart-stats/4");
-    expect(await screen.findByText("공개 프로필 12명의 기록을 곡별로 집계한 숫자입니다. 판정은 관리자가 합니다.")).toBeInTheDocument();
+    expect((await screen.findByTestId("trust-line")).textContent).toContain("공개 프로필 12명");
   });
 
   it("정렬 칩을 누르면 그 정렬로 서버에 다시 묻는다", async () => {
@@ -432,7 +448,7 @@ describe("ChartStatsView (서열표 분석)", () => {
     renderView();
     await screen.findByRole("list", { name: "곡 목록" });
 
-    fireEvent.click(screen.getByRole("button", { name: "집계 기준 설명 보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "읽는 법 보기" }));
 
     expect(await screen.findByText(/플레이어가 3명 미만인 곡은 평균을 숨기고/)).toBeInTheDocument();
     expect(screen.getByText(/비교할 곡이 3곡 미만이면 숨깁니다/)).toBeInTheDocument();
@@ -461,10 +477,10 @@ describe("ChartStatsView (서열표 분석)", () => {
     expect(await screen.findByRole("button", { name: "다시 시도" })).toBeInTheDocument();
   });
 
-  it("탭 네 개: 편차 / 인기 / 폴더 분포 / 미정", async () => {
-    renderView();
+  it("탭 다섯 개: 곡 목록(기본) / 편차 / 인기 / 폴더 분포 / 미정", async () => {
+    renderView(null);
     const tabs = within(await screen.findByRole("tablist", { name: "서열표 분석 구분" })).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["편차", "인기", "폴더 분포", "미정"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["곡 목록", "편차", "인기", "폴더 분포", "미정"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
   });
 });

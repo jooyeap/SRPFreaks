@@ -59,7 +59,7 @@ class ChartStatsResponseTest {
         DeviationRow deviation = new DeviationRow(chart, 3, 5, new BigDecimal("95.00"), new BigDecimal("80.00"), new BigDecimal("15.00"), 3,
                 3, "all", new BigDecimal("2.31"), new BigDecimal("1.25"), new BigDecimal("2.61"));
 
-        String json = mapper.writeValueAsString(new Page<>(List.of(row), 0, 20, 1, 1, new Meta(12, 3, 3, 7)))
+        String json = mapper.writeValueAsString(new Page<>(List.of(row), 0, 20, 1, 1, new Meta(12, 3, 3, 7, java.time.Instant.parse("2026-12-22T04:40:00Z"))))
                 + mapper.writeValueAsString(deviation);
 
         assertThat(json).doesNotContain("email", "role", "google", "@example.com");

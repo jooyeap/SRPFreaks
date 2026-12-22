@@ -14,6 +14,8 @@ export interface ChartStatsMeta {
   minPlayers: number;
   minFolderCharts: number;
   recentDays: number;
+  /** 이 응답을 집계한 시각(UTC ISO, D122). 옛 응답·테스트 데이터에는 없을 수 있다 */
+  generatedAt?: string;
 }
 
 export interface ChartStatsPage<T> {
@@ -163,9 +165,10 @@ export type PopularityRange = "all" | "7d";
 export type PlayerSort = "rate" | "score" | "plays";
 /** 폴더 기록 상세의 묶음 단위(폴더 분포의 단위 칩과 같다). 0.1 = 폴더 하나, 0.5 = 0.5 단위 묶음 */
 export type FolderRecordUnit = "0.1" | "0.5";
-export type ChartStatsTab = "deviation" | "popularity" | "distribution" | "undecided";
+/** `list` = 곡 목록(D122, 기본 탭). 나머지 네 탭은 곡 목록이 이들의 기능을 흡수한 뒤 정리한다. */
+export type ChartStatsTab = "list" | "deviation" | "popularity" | "distribution" | "undecided";
 
-export const CHART_STATS_TABS: readonly ChartStatsTab[] = ["deviation", "popularity", "distribution", "undecided"];
+export const CHART_STATS_TABS: readonly ChartStatsTab[] = ["list", "deviation", "popularity", "distribution", "undecided"];
 export const DEVIATION_SORTS: readonly DeviationSort[] = ["deviation", "avg", "players"];
 export const POPULARITY_RANGES: readonly PopularityRange[] = ["all", "7d"];
 export const PLAYER_SORTS: readonly PlayerSort[] = ["rate", "score", "plays"];

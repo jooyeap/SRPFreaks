@@ -3,6 +3,7 @@ package com.srpfreaks.backend.controller;
 import com.srpfreaks.backend.config.SecurityConfig;
 import com.srpfreaks.backend.entity.Role;
 import com.srpfreaks.backend.security.AuthenticatedUser;
+import com.srpfreaks.backend.service.ChartStatsListService;
 import com.srpfreaks.backend.service.ChartStatsService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 서열표 분석 API(D77)의 권한: USER는 403(AccessDenied), ADMIN·ROOT는 통과(RoleHierarchy), 비로그인은 호출 불가.
- * 여덟 개 엔드포인트를 모두 확인한다(클래스에 걸린 @PreAuthorize가 메서드마다 적용되는지).
+ * 아홉 개 엔드포인트를 모두 확인한다(클래스에 걸린 @PreAuthorize가 메서드마다 적용되는지).
  * TableEntryAdminControllerAuthorizationTest와 같은 방식(메서드 보안 + 실제 RoleHierarchy만 띄운다).
  */
 class ChartStatsAdminControllerAuthorizationTest {
@@ -44,8 +45,10 @@ class ChartStatsAdminControllerAuthorizationTest {
 
         @Bean ChartStatsService chartStatsService() { return Mockito.mock(ChartStatsService.class); }
 
-        @Bean ChartStatsAdminController chartStatsAdminController(ChartStatsService service) {
-            return new ChartStatsAdminController(service);
+        @Bean ChartStatsListService chartStatsListService() { return Mockito.mock(ChartStatsListService.class); }
+
+        @Bean ChartStatsAdminController chartStatsAdminController(ChartStatsService service, ChartStatsListService listService) {
+            return new ChartStatsAdminController(service, listService);
         }
     }
 
@@ -81,6 +84,7 @@ class ChartStatsAdminControllerAuthorizationTest {
                 u -> controller.undecided(u, 0, 20),
                 u -> controller.folderDistribution(u, 0, 100),
                 u -> controller.folderUserRecords(u, new java.math.BigDecimal("6.4"), 11L, null, 0, 100),
+                u -> controller.charts(u, null, null, null, null, null, null, null, null, null, null, null, 0, 50),
                 u -> controller.summary(u, 10L),
                 u -> controller.players(u, 10L, null, 0, 20));
     }

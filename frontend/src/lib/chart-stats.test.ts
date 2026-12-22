@@ -103,6 +103,11 @@ describe("번역 문구에는 판정이 없다", () => {
         expect(text).toContain("판정은 하지 않습니다");
         continue;
       }
+      if (key === "sheetWarn") {
+        // 읽는 법 시트(D122, 시안 ⑦)의 주의 문구: 어려운 채보는 잘하는 사람이 주로 쳐서 평균이 높게 나올 수 있다는 집계의 한계를 말할 뿐 곡을 판정하지 않는다
+        expect(text).toContain("서열표를 바꿀지는 운영자가 판단합니다");
+        continue;
+      }
       expect(text, key).not.toMatch(JUDGMENT);
     }
   });
