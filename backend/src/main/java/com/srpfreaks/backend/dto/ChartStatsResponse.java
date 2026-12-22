@@ -27,8 +27,11 @@ public final class ChartStatsResponse {
     public record Page<T>(List<T> content, int page, int size, long totalElements, int totalPages, Meta meta) {
     }
 
-    /** publicUsers = 집계 기준의 공개 유저 수, minPlayers/minFolderCharts = 표본 기준, recentDays = 최근 기록 증가분의 기간(일). */
-    public record Meta(int publicUsers, int minPlayers, int minFolderCharts, int recentDays) {
+    /**
+     * publicUsers = 집계 기준의 공개 유저 수, minPlayers/minFolderCharts = 표본 기준, recentDays = 최근 기록 증가분의 기간(일).
+     * generatedAt(D122) = 이 응답을 집계한 시각(UTC). 화면의 "집계 12-22 13:40" 신뢰 줄이 Asia/Seoul로 바꿔 보여 준다.
+     */
+    public record Meta(int publicUsers, int minPlayers, int minFolderCharts, int recentDays, Instant generatedAt) {
     }
 
     /** 채보의 이름. tier는 서열표 기준 난이도(0.1 단위)이고 없으면 null(미정). */
@@ -45,6 +48,26 @@ public final class ChartStatsResponse {
     public record DeviationRow(Chart chart, int players, long records, BigDecimal avgRate, BigDecimal folderAvgRate,
                                BigDecimal deviation, int folderSampleCharts, int compareCharts, String basis,
                                BigDecimal songSe, BigDecimal folderSe, BigDecimal deviationSe) {
+    }
+
+    /**
+     * 곡 목록(D122) 한 줄. 레이팅 후보 채보와 미정 채보가 한 목록에 섞인다.
+     * chart.tier가 null이면 미정이고, 그 줄의 folderAvgRate·deviation·compareCharts·folderSe·deviationSe는 null이다(편차는 기준 난이도가 있어야 낸다).
+     * pattern = 서열표 속성 글자(없으면 null). players = 유저별 최고 달성률 1개로 센 플레이어 수, records = 저장 횟수, recent7 = 최근 7일 증가분.
+     * avgRate·songSe는 플레이어 3명 미만이면 null이다. lowSample = 플레이어 5명 미만(값이 쉽게 흔들림, 화면이 점선·옅은 글자로 약하게 보인다).
+     * deviation·SE 정의는 D121과 같다(`ChartStatsCalculator` 한 곳). 판정 값은 없다.
+     */
+    public record ChartListRow(Chart chart, String pattern, int players, long records, long recent7, BigDecimal avgRate,
+                               BigDecimal folderAvgRate, BigDecimal deviation, Integer compareCharts, BigDecimal songSe,
+                               BigDecimal folderSe, BigDecimal deviationSe, boolean lowSample) {
+    }
+
+    /**
+     * 곡 목록 응답. sortApplied = 실제로 쓴 정렬(미정만 고르면 편차 정렬이 불가해 records로 바뀐다), dir = 쓴 방향(desc/asc),
+     * basis = 쓴 비교 기준(all/pattern/part), minPlayers = 쓴 최소 플레이어 수 필터. totalElements = 필터 결과 전체 개수(쪽으로 자르기 전).
+     */
+    public record ChartListPage(List<ChartListRow> content, int page, int size, long totalElements, int totalPages, Meta meta,
+                                String sortApplied, String dir, String basis, int minPlayers) {
     }
 
     /** 인기 목록 한 줄. records = 저장 횟수, players = 사람 수, recentRecords = 최근 7일 증가분(Asia/Seoul 달력 기준). */

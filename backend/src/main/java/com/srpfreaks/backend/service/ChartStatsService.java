@@ -379,7 +379,7 @@ public class ChartStatsService {
     }
 
     private Meta meta() {
-        return new Meta(statsMapper.countPublicUsers(), ChartStatsCalculator.MIN_PLAYERS, ChartStatsCalculator.MIN_FOLDER_CHARTS, RECENT_DAYS);
+        return new Meta(statsMapper.countPublicUsers(), ChartStatsCalculator.MIN_PLAYERS, ChartStatsCalculator.MIN_FOLDER_CHARTS, RECENT_DAYS, Instant.now(clock));
     }
 
     /** 편차(D121) 전용 읽기 묶음: 레이팅 후보 채보의 집계 + 폴더별 비교 채보(파트·속성 포함). 서열표가 없으면 비어 있다. */

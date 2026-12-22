@@ -1,5 +1,6 @@
 package com.srpfreaks.backend.controller;
 
+import com.srpfreaks.backend.dto.ChartStatsResponse.ChartListPage;
 import com.srpfreaks.backend.dto.ChartStatsResponse.DeviationRow;
 import com.srpfreaks.backend.dto.ChartStatsResponse.FolderDistributionPage;
 import com.srpfreaks.backend.dto.ChartStatsResponse.FolderRow;
@@ -10,6 +11,7 @@ import com.srpfreaks.backend.dto.ChartStatsResponse.PopularityRow;
 import com.srpfreaks.backend.dto.ChartStatsResponse.Summary;
 import com.srpfreaks.backend.dto.ChartStatsResponse.UndecidedRow;
 import com.srpfreaks.backend.security.AuthenticatedUser;
+import com.srpfreaks.backend.service.ChartStatsListService;
 import com.srpfreaks.backend.service.ChartStatsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * 서열표 분석 API (D77, ROOT·ADMIN). 읽기 전용이고 공개 읽기 경로(PublicReadPaths)에 넣지 않았다.
@@ -36,6 +39,32 @@ import java.math.BigDecimal;
 public class ChartStatsAdminController {
 
     private final ChartStatsService chartStatsService;
+    private final ChartStatsListService chartStatsListService;
+
+    /**
+     * 곡 목록(D122): 편차·인기·미정을 필터 + 정렬로 합친 목록. 모든 값은 화이트리스트로 검사하고 밖의 값은 400이다(숫자도 문자열로 받아 서비스가 검사한다).
+     * q = 곡 검색어, part = guitar|bass, difficulty = BAS|ADV|EXT|MAS(여러 개), pattern = 단일|복합|이중|삼중(여러 개), tier = all|set|undecided,
+     * tierMin·tierMax = 기준 난이도 구간, minPlayers = 기본 3(0이면 소표본 포함), basis = all|pattern|part(D121),
+     * sort = deviation|avg|players|records|recent7, dir = desc|asc(기본 desc). 페이지 기본·최대 50.
+     */
+    @GetMapping("/charts")
+    public ChartListPage charts(@AuthenticationPrincipal AuthenticatedUser actor,
+                                @RequestParam(required = false) String q,
+                                @RequestParam(required = false) String part,
+                                @RequestParam(required = false) List<String> difficulty,
+                                @RequestParam(required = false) List<String> pattern,
+                                @RequestParam(required = false) String tier,
+                                @RequestParam(required = false) String tierMin,
+                                @RequestParam(required = false) String tierMax,
+                                @RequestParam(required = false) String minPlayers,
+                                @RequestParam(required = false) String basis,
+                                @RequestParam(required = false) String sort,
+                                @RequestParam(required = false) String dir,
+                                @RequestParam(defaultValue = "0") int page,
+                                @RequestParam(defaultValue = "" + ChartStatsListService.DEFAULT_PAGE_SIZE) int size) {
+        return chartStatsListService.list(actor.id(), new ChartStatsListService.Query(q, part, difficulty, pattern, tier, tierMin, tierMax,
+                minPlayers, basis, sort, dir, page, size));
+    }
 
     /**
      * 편차 목록. sort = deviation(편차 큰 순, 기본) / avg(평균 높은 순) / players(플레이어 순).
