@@ -48,6 +48,21 @@ describe("PatternRadarView (D127)", () => {
     expect(rows[3]).toHaveTextContent("70.2");
   });
 
+  it("PC 크기: 레이더는 최대 폭이 있고, 2단 묶음 안에 레이더와 목록이 같이 있다", () => {
+    render(<PatternRadarView stats={stats} />);
+    const radar = screen.getByRole("img");
+    const list = screen.getByRole("list");
+    expect(radar).toHaveClass("mx-auto", "w-full", "max-w-[26rem]");
+    const layout = radar.parentElement!;
+    expect(layout).toHaveClass("flex-col", "md:grid", "md:grid-cols-2", "md:items-center");
+    expect(list.parentElement).toBe(layout);
+    // 위쪽 구분선은 한 단일 때만 있다
+    expect(list).toHaveClass("border-t", "md:border-t-0");
+    // 안내 박스는 2단 아래 전폭이다
+    expect(layout.querySelector("[data-hint]")).toBeNull();
+    expect(layout.nextElementSibling).toHaveAttribute("data-hint", "삼중");
+  });
+
   it("안내 박스: 가장 적게 친 속성이 5곡 미만이면 보이고, 버튼은 없다", () => {
     render(<PatternRadarView stats={stats} />);
     expect(screen.getByText("삼중은 아직 3곡만 쳤어요. 다양한 속성에도 도전해 보세요.")).toBeInTheDocument();
