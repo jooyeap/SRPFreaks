@@ -154,6 +154,43 @@ describe("줄 수 제한과 빈 범위", () => {
   });
 });
 
+describe("이미지 크기", () => {
+  // 직접 계산한 값: 줄 끝 = 시작 y + 줄 수 × 78 - 6
+  // 구분선 = 끝 + 26, 바닥글 = 구분선 + 34, 높이 = 바닥글 + 24. `외 N곡`은 46을 더 쓴다
+  const songs = (n: number) => Array.from({ length: n }, (_, i) => row(i + 1));
+  const build = (n: number, up = false) =>
+    buildShareModel({ settlement: settlement({ rows: songs(n), ...(up ? { startTier: SILVER } : {}) }), options: opts(), nickname: null, t: koT });
+
+  it.each([
+    // [곡 수, 승급, 첫 줄 y, 마지막 줄 y, 구분선, 바닥글, 높이]
+    [1, false, 256, 256, 354, 388, 412],
+    [2, false, 256, 334, 432, 466, 490],
+    [10, false, 256, 958, 1056, 1090, 1114],
+    [13, false, 256, 958, 1102, 1136, 1160],
+    [1, true, 306, 306, 404, 438, 462],
+    [13, true, 306, 1008, 1152, 1186, 1210],
+  ])("%i곡(승급 %s)", (n, up, first, last, line, foot, height) => {
+    const m = build(n, up);
+    expect(m.width).toBe(800);
+    expect(m.pad).toBe(36);
+    expect(m.rows[0].y).toBe(first);
+    expect(m.rows.at(-1)?.y).toBe(last);
+    expect([m.footLineY, m.footTextY, m.height]).toEqual([line, foot, height]);
+  });
+
+  it("`외 N곡`은 마지막 줄 끝(1030)과 구분선(1102) 사이에 있다", () => {
+    const m = build(13);
+    expect(m.moreText).toBe("외 3곡");
+    expect(m.moreY).toBe(1064);
+  });
+
+  it("곡이 없는 범위도 안내 한 줄 자리를 남긴다", () => {
+    const m = build(0);
+    expect(m.emptyText).not.toBeNull();
+    expect([m.rowsTop, m.footLineY, m.height]).toEqual([256, 354, 412]);
+  });
+});
+
 describe("머리글", () => {
   it("날짜는 플레이 하루가 아니라 시작 시각을 Asia/Seoul로 쓴다", () => {
     // 서울 2026-12-23 04:30은 플레이 하루로는 12-22지만 이미지에는 시작 시각 그대로 적는다
