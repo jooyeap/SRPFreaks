@@ -162,8 +162,8 @@ describe("HomeDashboard", () => {
     fireEvent.click(within(guide).getByRole("button", { name: "시작 안내 숨기기" }));
     expect(screen.queryByRole("region", { name: "시작하기" })).toBeNull();
     expect(localStorage.getItem(WELCOME_HIDDEN_KEY)).toBe("1");
-    // 숨기면 평소의 가져오기 카드가 돌아온다
-    expect(screen.getByRole("link", { name: /최근 플레이 가져오기/ })).toBeInTheDocument();
+    // 숨기면 평소의 가져오기 카드가 돌아온다(홈은 설명 문장도 그대로 있다)
+    expect(screen.getByRole("link", { name: /최근 플레이 가져오기.*한 번에 기록으로/ })).toBeInTheDocument();
   });
 
   it("레이팅 목록에 기록이 있으면 시작 안내를 보이지 않는다", async () => {

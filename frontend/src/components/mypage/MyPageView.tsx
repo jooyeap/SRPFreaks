@@ -23,9 +23,10 @@ export function MyPageView({ userId, state, onStateChange }: { userId: number; s
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-xl font-semibold text-fg">{t("MyPage.title")}</h1>
-
-      <ImportEntryLink />
+      <div className="flex flex-col gap-3">
+        <h1 className="text-xl font-semibold text-fg">{t("MyPage.title")}</h1>
+        <ImportEntryLink compact />
+      </div>
 
       <div className="flex flex-col gap-3">
         {/* 상위 탭 네 개는 360px(일본어 포함)에서도 한 줄에 들어간다. 선택은 색만이 아니라 굵은 글씨와 아래 밑줄(두께)로도 보인다. */}
