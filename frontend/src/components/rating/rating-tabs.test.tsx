@@ -67,7 +67,7 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("탭 `레이팅 | 후보곡 | 저장 내역 | 플레이 결산`이 상태 줄·도구 칩 아래에 있고, 처음에는 레이팅 목록이 보인다", async () => {
+  it("탭 `레이팅 | 후보곡 | 저장 내역 | 플레이 결산`이 요약 카드 바로 다음에 있고, 처음에는 레이팅 목록이 보인다", async () => {
     renderView();
     const list = await screen.findByRole("tablist", { name: "레이팅 보기" });
     const tabs = within(list).getAllByRole("tab");
@@ -76,15 +76,47 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
     expect(list).toHaveClass("flex", "gap-0.5", "rounded-xl", "border", "border-line", "bg-card", "p-0.5");
     expect(tabs[0]).toHaveClass("min-h-10", "flex-1", "rounded-lg", "px-1", "text-[13px]", "bg-chip-on-bg", "text-chip-on-fg", "font-bold");
     expect(tabs[1]).toHaveClass("text-fg-sub");
+    // 탭 글자는 한 줄이다(일본어 `レーティング`이 360px에서 꺾이던 문제)
+    for (const tab of tabs) expect(tab).toHaveClass("whitespace-nowrap");
     const panel = screen.getByRole("tabpanel", { name: "레이팅" });
     expect(tabs[0]).toHaveAttribute("aria-controls", panel.id);
     expect(within(panel).getByRole("region", { name: "단일" })).toBeInTheDocument();
     expect(within(panel).getByRole("region", { name: "복합·이중·삼중" })).toBeInTheDocument();
-    // 탭 줄은 도구 칩 아래에 있다(문서 순서)
-    const chip = screen.getByRole("button", { name: /카드 이미지/ });
-    expect(chip.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 요약 카드 바로 다음이 탭 줄이고, 그 다음이 탭 내용이다
+    expect(screen.getByRole("region", { name: "내 레이팅" }).nextElementSibling).toBe(list);
+    expect(list.nextElementSibling).toBe(panel);
     // 열기 전에는 후보곡을 받지 않는다
     expect(calls("/candidates")).toHaveLength(0);
+  });
+
+  it("상태 줄·도구 칩은 레이팅 탭 내용의 맨 위(목록 앞)에 있고, 다른 탭에서는 보이지 않는다", async () => {
+    renderView();
+    const status = await screen.findByRole("region", { name: "레이팅 현황" });
+    const panel = screen.getByRole("tabpanel", { name: "레이팅" });
+    const chip = within(panel).getByRole("button", { name: /목표 추산/ });
+    expect(panel.firstElementChild).toBe(status);
+    expect(status.nextElementSibling).toContainElement(chip);
+    const single = within(panel).getByRole("region", { name: "단일" });
+    expect(chip.compareDocumentPosition(single) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    for (const name of ["후보곡", "저장 내역", "플레이 결산"]) {
+      fireEvent.click(screen.getByRole("tab", { name }));
+      expect(screen.queryByRole("region", { name: "레이팅 현황" }), name).toBeNull();
+      expect(screen.queryByRole("button", { name: /목표 추산|예상 값|카드 이미지/ }), name).toBeNull();
+      // 요약 카드는 어느 탭에서나 보인다
+      expect(screen.getByRole("region", { name: "내 레이팅" })).toBeInTheDocument();
+    }
+  });
+
+  it("다른 탭에 다녀오면 상태 줄·도구 칩이 다시 보이고, 펼쳐 둔 도구는 닫혀 있다", async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: /목표 추산/ }));
+    expect(screen.getByRole("button", { name: /목표 추산/ })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("tab", { name: "후보곡" }));
+    fireEvent.click(screen.getByRole("tab", { name: "레이팅" }));
+    expect(screen.getByRole("button", { name: /목표 추산/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("region", { name: "레이팅 현황" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
   });
 
   it("플레이 결산 탭(D129): 이 기기에 저장된 기록 안내가 보이고 서버에는 따로 요청하지 않는다", async () => {

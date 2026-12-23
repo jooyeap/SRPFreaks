@@ -166,28 +166,35 @@ export function RatingView({ userId }: { userId: number }) {
     );
   }
 
-  // gap-3: 요약·상태 줄·도구 칩·탭 사이 간격(첫 화면에 목록이 더 올라오게, 2026-11-13). 내 레이팅 화면 전용이다.
-  // 2026-11-30(시안 Me3, D112): 상태 줄·도구 칩 아래에 탭 `레이팅 | 후보곡 | 저장 내역`을 두고, 목록·후보곡·레이팅 추이를 탭 안으로 옮겼다.
+  // 탭을 요약 카드 바로 아래에 둔다(D112 개정, 2026-12-24).
+  // 전에는 상태 줄·도구 칩이 탭 위에 있어서, 360px에서 탭을 눌러도 바뀐 내용이 화면 밖에 있었다.
+  // 상태 줄·도구 칩은 `레이팅` 탭 내용의 맨 위에 있고 다른 탭에서는 그리지 않는다.
+  // 그래서 다른 탭에 다녀오면 펼친 비교·도구와 목표 점수 입력값은 처음 상태로 돌아간다.
+  //
+  // gap-3: 요약·탭·탭 내용 사이 간격(첫 화면에 목록이 더 올라오게, 2026-11-13).
+  // 내 레이팅 화면 전용이다.
   return (
     <div className={`flex flex-col gap-3 ${fade}`}>
       <RatingSummary skill={data} />
-      <RatingInsights userId={userId} />
-      <RatingToolChips userId={userId} skill={data} />
       <RatingTabs value={tab} onChange={setTab} />
       <div role="tabpanel" id={RATING_PANEL_ID} aria-labelledby={ratingTabId(tab)} className="flex flex-col gap-3">
         {tab === "list" ? (
-          <RatingLists
-            skill={data}
-            emptyHint={
-              <>
-                {t("Rating.noRatedRecords")}{" "}
-                <Link href="/table" className="underline">
-                  {t("Home.tableTitle")}
-                </Link>
-                {t("Rating.enterRecordsAt")}
-              </>
-            }
-          />
+          <>
+            <RatingInsights userId={userId} />
+            <RatingToolChips userId={userId} skill={data} />
+            <RatingLists
+              skill={data}
+              emptyHint={
+                <>
+                  {t("Rating.noRatedRecords")}{" "}
+                  <Link href="/table" className="underline">
+                    {t("Home.tableTitle")}
+                  </Link>
+                  {t("Rating.enterRecordsAt")}
+                </>
+              }
+            />
+          </>
         ) : tab === "candidates" ? (
           <RatingCandidates userId={userId} />
         ) : tab === "history" ? (

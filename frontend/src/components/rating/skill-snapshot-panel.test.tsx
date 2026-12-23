@@ -68,6 +68,20 @@ describe("SkillSnapshotPanel", () => {
     expect(within(card).getByText("레이팅을 저장해 두면 날짜별로 얼마나 올랐는지 비교할 수 있습니다. 저장은 하루에 한 번, 점수가 달라졌을 때만 가능합니다.")).toBeInTheDocument();
   });
 
+  it("날짜, 총점·증감, 비교 버튼 글자는 줄 중간에서 꺾이지 않고, 좁은 화면에서는 날짜 아래에 총점·증감이 온다", async () => {
+    rows = [row(2, "2026-12-23", 10210.98, 121.7), row(1, "2026-12-21", 10089.28, null)];
+    renderPanel();
+    const date = await screen.findByText("2026-12-23");
+    expect(date).toHaveClass("whitespace-nowrap");
+    // 기호와 숫자는 한 덩어리 글자다
+    const numbers = screen.getByText("▲ +121.70").parentElement;
+    expect(numbers).toHaveClass("whitespace-nowrap");
+    expect(numbers).toHaveTextContent("10210.98");
+    expect(date.nextElementSibling).toBe(numbers);
+    expect(date.parentElement).toHaveClass("flex-col", "sm:flex-row");
+    expect(screen.getByRole("button", { name: "2026-12-23 저장을 이전 저장과 비교" })).toHaveClass("whitespace-nowrap", "shrink-0");
+  });
+
   it("날짜별 목록과 증감을 글자로 보여 준다 (오름 ▲ +, 첫 기록 –)", async () => {
     renderPanel();
     const list = await screen.findByRole("list", { name: "레이팅 저장 내역" });

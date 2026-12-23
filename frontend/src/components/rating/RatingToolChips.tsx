@@ -21,7 +21,7 @@ const CHIP_ON = "border-chip-on-bg bg-chip-on-bg text-chip-on-fg";
  *  - `카드 이미지 저장`은 기존 대화상자를 연다(RatingCardButton). 기록이 하나도 없으면 이 칩은 없다.
  * 2026-11-30(시안 Me3, D112): 칩 글자를 `목표 추산 ▾ | 예상 값 ▾ | 카드 이미지`로 줄여 360px(일본어 포함)에서도 한 줄에 정돈했다.
  * 펼침 안의 제목(aria-label)은 예전 이름(`목표 레이팅 추산`, `레이팅 예상 값`) 그대로다.
- * 펼침 상태는 저장하지 않는다(새로고침하면 닫혀 있다). 펼침 안의 계산·내용은 그대로이고, 열렸을 때만 그려서 서열표 요청도 이때 처음 보낸다.
+ * 펼침 상태는 저장하지 않는다(새로고침하거나 다른 레이팅 탭에 다녀오면 닫혀 있다). 펼침 안의 계산·내용은 그대로이고, 열렸을 때만 그려서 서열표 요청도 이때 처음 보낸다.
  */
 export function RatingToolChips({ userId, skill }: { userId: number; skill: SkillResponse }) {
   const t = useTranslations();

@@ -94,32 +94,37 @@ export function SkillSnapshotPanel({ userId }: { userId: number }) {
               const opened = openId === row.id;
               return (
                 <li key={row.id} className="flex flex-col gap-2 border-t border-line py-2 first:border-t-0">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-num text-sm text-fg-sub">{row.date}</span>
-                    <span className="flex items-center gap-2">
-                      {/* 총점은 그 점수의 플레이어 티어 색 글자다(레이팅 카드와 같은 규칙). 숫자가 그대로 보이므로 색만으로 전달하지 않는다 */}
-                      <span data-tier={playerTierKey(row.totalScore)} className="tier-score font-num text-base font-semibold">
-                        {formatScore(row.totalScore)}
+                  {/* 360px에서는 날짜·총점·증감·버튼이 한 줄에 다 들어가지 않는다(총점이 5자리일 때).
+                      그래서 sm 미만은 왼쪽을 두 줄(날짜 / 총점·증감)로 쌓고 버튼은 오른쪽에 둔다.
+                      날짜, 숫자, 버튼 글자는 whitespace-nowrap이라 중간에서 꺾이지 않는다. */}
+                  <div className="flex items-center gap-3 sm:gap-2">
+                    <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                      <span className="whitespace-nowrap font-num text-sm text-fg-sub">{row.date}</span>
+                      <span className="flex items-baseline gap-2 whitespace-nowrap sm:items-center">
+                        {/* 총점은 그 점수의 플레이어 티어 색 글자다(레이팅 카드와 같은 규칙). 숫자가 그대로 보이므로 색만으로 전달하지 않는다 */}
+                        <span data-tier={playerTierKey(row.totalScore)} className="tier-score font-num text-base font-semibold">
+                          {formatScore(row.totalScore)}
+                        </span>
+                        {/* 증감은 부호 글자(▲ +/▼ -)가 있어서 색은 보조다 */}
+                        <span data-direction={change.direction} className={`font-num text-sm sm:w-20 sm:text-right ${change.direction === "up" ? "text-done-text" : "text-fg-sub"}`}>
+                          {change.text}
+                        </span>
                       </span>
-                      {/* 증감은 부호 글자(▲ +/▼ -)가 있어서 색은 보조다 */}
-                      <span data-direction={change.direction} className={`font-num w-20 text-right text-sm ${change.direction === "up" ? "text-done-text" : "text-fg-sub"}`}>
-                        {change.text}
-                      </span>
-                      {/* 첫 기록은 비교할 이전 기록이 없어서 버튼이 없다 */}
-                      {row.change !== null ? (
-                        <button
-                          type="button"
-                          aria-expanded={opened}
-                          aria-label={t("Rating.compareWithPrevAria", { date: row.date })}
-                          onClick={() => setOpenId(opened ? null : row.id)}
-                          className="min-h-9 rounded-lg border border-ctl px-3 text-sm text-fg-sub hover:text-fg"
-                        >
-                          {opened ? t("Table.close") : t("Rating.compare")}
-                        </button>
-                      ) : (
-                        <span className="w-[3.25rem]" aria-hidden="true" />
-                      )}
                     </span>
+                    {/* 첫 기록은 비교할 이전 기록이 없어서 버튼이 없다 */}
+                    {row.change !== null ? (
+                      <button
+                        type="button"
+                        aria-expanded={opened}
+                        aria-label={t("Rating.compareWithPrevAria", { date: row.date })}
+                        onClick={() => setOpenId(opened ? null : row.id)}
+                        className="min-h-9 shrink-0 whitespace-nowrap rounded-lg border border-ctl px-3 text-sm text-fg-sub hover:text-fg"
+                      >
+                        {opened ? t("Table.close") : t("Rating.compare")}
+                      </button>
+                    ) : (
+                      <span className="w-[3.25rem] shrink-0" aria-hidden="true" />
+                    )}
                   </div>
                   {opened ? <SnapshotCompare userId={userId} snapshotId={row.id} /> : null}
                 </li>

@@ -90,6 +90,12 @@ describe("MyPageView", () => {
     expect(screen.queryByRole("region", { name: "전체 달성 현황" })).toBeNull();
   });
 
+  it("최근 플레이 가져오기 링크는 설명 없이 제목만 보인다", () => {
+    renderView("rating");
+    expect(screen.getByRole("link", { name: "최근 플레이 가져오기" })).toHaveAttribute("href", "/import");
+    expect(screen.queryByText(/공식 페이지의 최근 플레이/)).toBeNull();
+  });
+
   it("통계 탭 맨 위에 전체 달성 현황(합산한 단계별 개수)을 보여 준다", async () => {
     renderView("stats");
     const overall = await screen.findByRole("region", { name: "전체 달성 현황" });
