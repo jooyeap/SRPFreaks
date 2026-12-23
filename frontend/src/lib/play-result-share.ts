@@ -113,16 +113,86 @@ export function shareDateLine(settlement: PlaySettlement, t: Translator): string
 
 // ---- 이미지 모델 --------------------------------------------------------------------------------
 
-/** 4:5 세로, 약 1080×1350 실제 픽셀. 화면 미리보기는 줄여서 보인다. */
-export const SHARE_WIDTH = 1080;
-export const SHARE_HEIGHT = 1350;
-export const SHARE_PAD = 60;
+/**
+ * 폭은 고정하고 높이만 곡 수에 맞춘다.
+ * 왜: 높이까지 고정하면 곡이 적을 때 절반 이상이 빈칸이 된다.
+ * 곡 줄의 크기는 곡 수와 상관없이 같다.
+ */
+export const SHARE_WIDTH = 800;
+export const SHARE_PAD = 36;
+/** 저장 파일은 논리 크기의 2배로 그린다(폭 1600px, 휴대폰에서 또렷하게). */
+export const SHARE_SCALE = 2;
 export const SHARE_ROW_H = 72;
 export const SHARE_ROW_GAP = 6;
 /** 곡 줄 왼쪽의 재킷 칸(또는 생성 타일) 한 변 */
 export const SHARE_TILE = 56;
-/** 맨 아래 구분선 위치 */
-export const SHARE_FOOT_LINE_Y = 1266;
+/** 머리 부분의 글자 크기(px)와 기준선 y. */
+export const SHARE_HEAD = {
+  brandY: 56,
+  brandSize: 24,
+  brandSubSize: 19,
+  brandGap: 10,
+  nicknameSize: 22,
+  nicknameMax: 260,
+  dateY: 92,
+  dateSize: 19,
+  deltaY: 190,
+  deltaSize: 84,
+  /** 총점 변화가 폭을 넘으면 이 크기까지 글자만 줄인다 */
+  deltaMinSize: 48,
+  totalsY: 230,
+  totalsSize: 24,
+} as const;
+/** 티어 줄(승급일 때만). 칩은 y 250~280이다. */
+export const SHARE_TIER = {
+  y: 250,
+  chipH: 30,
+  chipSize: 17,
+  textY: 272,
+  arrowSize: 20,
+  /** 첫 칩 끝 → 화살표, 첫 칩 끝 → 둘째 칩, 둘째 칩 끝 → 글자 */
+  arrowGap: 10,
+  chipGap: 40,
+  textGap: 14,
+  /** 승급 글자는 이 범위에서 줄이고, 그래도 넘치면 뺀다 */
+  textSize: 20,
+  textMinSize: 14,
+} as const;
+/** 곡 줄이 시작하는 y. 승급이면 티어 줄만큼 내려간다. */
+export const SHARE_ROWS_TOP = 256;
+export const SHARE_ROWS_TOP_TIER_UP = 306;
+/** `외 N곡`: 마지막 줄 끝에서 글자 기준선까지, 그리고 차지하는 높이 */
+export const SHARE_MORE_BASELINE = 34;
+export const SHARE_MORE_H = 46;
+/** 바닥글: 내용 끝 → 구분선 → 글자 기준선 → 이미지 끝 */
+export const SHARE_FOOT_GAP = 26;
+export const SHARE_FOOT_TEXT = 34;
+export const SHARE_FOOT_BOTTOM = 24;
+export const SHARE_FOOT_SIZE = 16;
+/** 곡 줄 아랫줄에서 왼쪽 글자와 오른쪽 묶음 사이의 최소 간격 */
+export const SHARE_ROW_TEXT_GAP = 12;
+
+export interface ShareLayout {
+  rowsTop: number;
+  /** `외 N곡` 글자 기준선 */
+  moreY: number;
+  footLineY: number;
+  footTextY: number;
+  height: number;
+}
+
+/**
+ * 곡 줄 수로 세로 위치와 이미지 높이를 정한다.
+ * 곡이 없으면 안내 글자가 한 줄 자리를 쓰므로 한 줄로 센다.
+ */
+export function shareLayout(rowCount: number, tierUp: boolean, hasMore: boolean): ShareLayout {
+  const rowsTop = tierUp ? SHARE_ROWS_TOP_TIER_UP : SHARE_ROWS_TOP;
+  const lines = Math.max(rowCount, 1);
+  const rowsEnd = rowsTop + lines * (SHARE_ROW_H + SHARE_ROW_GAP) - SHARE_ROW_GAP;
+  const footLineY = rowsEnd + (hasMore ? SHARE_MORE_H : 0) + SHARE_FOOT_GAP;
+  const footTextY = footLineY + SHARE_FOOT_TEXT;
+  return { rowsTop, moreY: rowsEnd + SHARE_MORE_BASELINE, footLineY, footTextY, height: footTextY + SHARE_FOOT_BOTTOM };
+}
 
 export interface ShareRowView {
   chartId: number;
@@ -156,8 +226,10 @@ export interface ShareRowView {
 }
 
 export interface ShareModel {
+  /** 논리 크기. 실제 캔버스는 여기에 scale을 곱한다 */
   width: number;
   height: number;
+  scale: number;
   pad: number;
   brand: string;
   nickname: string | null;
@@ -176,6 +248,9 @@ export interface ShareModel {
   /** `외 3곡`과 그 위치 */
   moreText: string | null;
   moreY: number;
+  /** 바닥글 구분선과 글자 기준선 */
+  footLineY: number;
+  footTextY: number;
   footerLeft: string;
   footerRight: string;
   /** 재킷 이미지를 그리는 이미지인가(그릴 주소가 하나라도 있는지는 rows의 jacketUrl) */
@@ -232,15 +307,15 @@ export function buildShareModel(input: ShareInput): ShareModel {
   const jacketOn = options.jacket && options.songInfo && input.jacketUrlOf !== undefined;
 
   const up = tierWentUp(settlement);
-  const rowsTop = up ? 432 : 380;
+  const { rowsTop, moreY, footLineY, footTextY, height } = shareLayout(shown.length, up, hidden > 0);
   const step = SHARE_ROW_H + SHARE_ROW_GAP;
   const rows = shown.map((row, index) => rowView(row, index, rowsTop + index * step, input, jacketOn));
-  const rowsEnd = rowsTop + shown.length * step - SHARE_ROW_GAP;
   const delta = settlement.delta;
 
   return {
     width: SHARE_WIDTH,
-    height: SHARE_HEIGHT,
+    height,
+    scale: SHARE_SCALE,
     pad: SHARE_PAD,
     brand: t("PlayShare.imageTitle"),
     nickname: options.nickname && input.nickname ? input.nickname : null,
@@ -264,7 +339,9 @@ export function buildShareModel(input: ShareInput): ShareModel {
     rows,
     emptyText: shown.length === 0 ? t("PlayShare.emptyRow") : null,
     moreText: hidden > 0 ? t("PlayShare.more", { n: hidden }) : null,
-    moreY: rowsEnd + 34,
+    moreY,
+    footLineY,
+    footTextY,
     footerLeft: t("RatingCard.footer"),
     footerRight: new URL(siteUrl()).host,
     jacketOn,
