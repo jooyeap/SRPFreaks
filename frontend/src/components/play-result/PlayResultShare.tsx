@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useOptionalUser } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
@@ -31,7 +31,7 @@ import { ownEvent } from "@/lib/use-exit-presence";
 type Status = "preparing" | "ready" | "failed";
 
 /**
- * 플레이 결산 공유 시트(D130). 범위·표시 항목을 고르면 브라우저 캔버스로 4:5 이미지를 만들어 미리 보여 준다.
+ * 플레이 결산 공유 시트(D130). 범위·표시 항목을 고르면 브라우저 캔버스로 이미지를 만들어 미리 보여 준다.
  * 서버로 보내는 것은 없다. 이전에 고른 값은 기억하지 않아서 열 때마다 기본값(레이팅이 변한 곡만, 닉네임·곡 정보 켜짐)으로 시작한다.
  * 미리보기는 `toDataURL`(CSP가 `img-src 'self' data:`라 blob: 주소는 막힌다), 저장·공유·복사는 `toBlob`이다(D44와 같다).
  */
@@ -218,7 +218,7 @@ export function PlayResultShare({ settlement, onClose }: { settlement: PlaySettl
       </fieldset>
 
       <div role="group" aria-label={t("PlayShare.actionsLabel")} className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={() => void save()} disabled={!ready} className={buttonClass}>
+        <button type="button" onClick={() => void save()} disabled={!ready} className="h-11 w-full rounded-xl bg-chip-on-bg px-3 text-sm font-bold text-chip-on-fg disabled:opacity-60">
           {t("PlayShare.save")}
         </button>
         {support.share ? (
@@ -246,12 +246,32 @@ export function PlayResultShare({ settlement, onClose }: { settlement: PlaySettl
   );
 }
 
-/** 라벨이 붙은 스위치 한 줄(누르는 영역 44px). 켜짐/꺼짐은 role="switch"의 aria-checked로 전한다. */
+/**
+ * 라벨이 붙은 스위치 한 줄. 모양은 설정 화면(JacketDisplayForm)과 같다.
+ * 스위치가 작아서 줄 전체(높이 44px)를 label로 감싼다: 어디를 눌러도 바뀐다.
+ * 켜짐/꺼짐은 role="switch"의 aria-checked로 전한다.
+ */
 function SwitchRow({ label, checked, disabled = false, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
+  const labelId = useId();
   return (
-    <label className={`flex min-h-11 items-center justify-between gap-3 text-sm ${disabled ? "text-fg-dim" : "text-fg"}`}>
-      <span className="min-w-0">{label}</span>
-      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} className="size-5 shrink-0" />
+    <label className={`flex min-h-11 items-center justify-between gap-3 text-sm ${disabled ? "text-fg-dim" : "cursor-pointer text-fg"}`}>
+      <span id={labelId} className="min-w-0">
+        {label}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-labelledby={labelId}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={`relative h-6 w-11 shrink-0 rounded-lg border border-ctl motion-switch-track disabled:opacity-60 ${checked ? "bg-chip-on-bg" : "bg-table-head"}`}
+      >
+        <span
+          aria-hidden="true"
+          className={`absolute top-0.5 left-0.5 h-4.5 w-4.5 rounded-full motion-switch-thumb ${checked ? "translate-x-5 bg-chip-on-fg" : "bg-fg-dim"}`}
+        />
+      </button>
     </label>
   );
 }

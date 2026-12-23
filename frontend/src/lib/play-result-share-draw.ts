@@ -11,7 +11,16 @@ import {
   TEXT_SUB,
 } from "@/lib/rating-card-draw";
 import { fitTitle, PART_TEXT_COLORS, truncateText } from "@/lib/rating-card";
-import { SHARE_FOOT_LINE_Y, SHARE_ROW_H, SHARE_TILE, type ShareModel, type ShareRowView } from "@/lib/play-result-share";
+import {
+  SHARE_FOOT_SIZE,
+  SHARE_HEAD,
+  SHARE_ROW_H,
+  SHARE_ROW_TEXT_GAP,
+  SHARE_TIER,
+  SHARE_TILE,
+  type ShareModel,
+  type ShareRowView,
+} from "@/lib/play-result-share";
 import { tierChipOf, tierChipWidth } from "@/lib/tier-chip";
 
 /**
@@ -96,37 +105,54 @@ function toneColor(tone: "up" | "down" | "flat"): string {
 }
 
 function drawHeader(ctx: Ctx, m: ShareModel, f: CardFonts): void {
+  const h = SHARE_HEAD;
   const x0 = m.pad;
   const right = m.width - m.pad;
 
-  text(ctx, "SRPFreaks", x0, 96, `700 30px ${f.num}`, TEXT);
-  const brandW = width(ctx, "SRPFreaks", `700 30px ${f.num}`);
-  text(ctx, `· ${m.brand}`, x0 + brandW + 14, 96, `500 24px ${f.sans}`, TEXT_MUTED);
+  const brandFont = `700 ${h.brandSize}px ${f.num}`;
+  text(ctx, "SRPFreaks", x0, h.brandY, brandFont, TEXT);
+  text(ctx, `· ${m.brand}`, x0 + width(ctx, "SRPFreaks", brandFont) + h.brandGap, h.brandY, `500 ${h.brandSubSize}px ${f.sans}`, TEXT_MUTED);
 
   if (m.nickname) {
-    const name = truncateText(m.nickname, 360, (s) => width(ctx, s, `700 28px ${f.sans}`));
-    text(ctx, name, right, 96, `700 28px ${f.sans}`, TEXT, "right");
+    const font = `700 ${h.nicknameSize}px ${f.sans}`;
+    text(ctx, truncateText(m.nickname, h.nicknameMax, (s) => width(ctx, s, font)), right, h.brandY, font, TEXT, "right");
   }
-  text(ctx, m.dateLine, x0, 148, `500 26px ${f.sans}`, TEXT_SUB);
+  text(ctx, m.dateLine, x0, h.dateY, `500 ${h.dateSize}px ${f.sans}`, TEXT_SUB);
 
-  // 총점 변화: 기호와 숫자를 한 글자열로 한 번에 그려 줄바꿈으로 떨어질 수 없다. 넓으면 글자 크기만 줄인다
-  let size = 128;
-  while (size > 64 && width(ctx, m.deltaText, `700 ${size}px ${f.num}`) > m.width - 2 * m.pad) {
+  // 총점 변화: 기호와 숫자를 한 글자열로 그려 서로 떨어지지 않게 한다.
+  // 폭을 넘으면 글자 크기만 줄인다.
+  let size: number = h.deltaSize;
+  while (size > h.deltaMinSize && width(ctx, m.deltaText, `700 ${size}px ${f.num}`) > right - x0) {
     size -= 4;
   }
-  text(ctx, m.deltaText, x0, 292, `700 ${size}px ${f.num}`, toneColor(m.deltaTone));
-  text(ctx, m.totalsText, x0, 346, `600 32px ${f.num}`, TEXT_SUB);
+  text(ctx, m.deltaText, x0, h.deltaY, `700 ${size}px ${f.num}`, toneColor(m.deltaTone));
+  text(ctx, m.totalsText, x0, h.totalsY, `600 ${h.totalsSize}px ${f.num}`, TEXT_SUB);
 
   if (m.tierUp) {
-    const fs = 20;
-    const chipH = 34;
-    const chipW = tierChipWidth(fs);
-    const y = 372;
-    drawTierChip(ctx, tierChipOf(m.tierUp.fromKey), m.tierUp.fromName, x0, y, chipW, chipH, fs, f);
-    text(ctx, "→", x0 + chipW + 14, y + 25, `700 24px ${f.num}`, TEXT_SUB);
-    const toX = x0 + chipW + 14 + 30;
-    drawTierChip(ctx, tierChipOf(m.tierUp.toKey), m.tierUp.toName, toX, y, chipW, chipH, fs, f);
-    text(ctx, m.tierUp.text, toX + chipW + 16, y + 26, `700 26px ${f.sans}`, TEXT);
+    drawTierUp(ctx, m.tierUp, x0, right, f);
+  }
+}
+
+/**
+ * 티어 줄: `[Silver] → [Gold] Silver → Gold 승급`.
+ * 티어 이름은 칩에도 있으므로, 글자는 남은 폭에 맞춰 줄이고
+ * 가장 작은 크기로도 넘치면 뺀다.
+ */
+function drawTierUp(ctx: Ctx, up: NonNullable<ShareModel["tierUp"]>, x: number, right: number, f: CardFonts): void {
+  const s = SHARE_TIER;
+  const chipW = tierChipWidth(s.chipSize);
+  const toX = x + chipW + s.chipGap;
+  drawTierChip(ctx, tierChipOf(up.fromKey), up.fromName, x, s.y, chipW, s.chipH, s.chipSize, f);
+  text(ctx, "→", x + chipW + s.arrowGap, s.textY, `700 ${s.arrowSize}px ${f.num}`, TEXT_SUB);
+  drawTierChip(ctx, tierChipOf(up.toKey), up.toName, toX, s.y, chipW, s.chipH, s.chipSize, f);
+
+  const textX = toX + chipW + s.textGap;
+  for (let size: number = s.textSize; size >= s.textMinSize; size -= 1) {
+    const font = `700 ${size}px ${f.sans}`;
+    if (width(ctx, up.text, font) <= right - textX) {
+      text(ctx, up.text, textX, s.textY, font, TEXT);
+      return;
+    }
   }
 }
 
@@ -181,15 +207,6 @@ function drawRow(ctx: Ctx, m: ShareModel, row: ShareRowView, f: CardFonts, image
     text(ctx, m.enteredText, bx + badgeW / 2, y + 30, `700 15px ${f.sans}`, SHARE_GAIN, "center");
   }
 
-  // 왼쪽 아랫줄: `Guitar MAS 9.45 · 서열표 5.7 · 단일` (곡 정보를 껐으면 없음)
-  if (row.partText !== null && row.chartText !== null) {
-    const partColor = row.partText === "Bass" ? PART_TEXT_COLORS.BASS : PART_TEXT_COLORS.GUITAR;
-    text(ctx, row.partText, left, y + 60, `700 17px ${f.num}`, partColor);
-    const partW = width(ctx, row.partText, `700 17px ${f.num}`);
-    const rest = truncateText(` ${row.chartText}`, 380 - partW, (s) => width(ctx, s, `500 17px ${f.sans}`));
-    text(ctx, rest, left + partW, y + 60, `500 17px ${f.sans}`, TEXT_SUB);
-  }
-
   // 오른쪽 아랫줄: `87.50 → 95.10 [SS] ▲ +7.60%`. 오른쪽 끝부터 거꾸로 놓는다
   let cursor = right;
   if (row.changeText) {
@@ -215,9 +232,26 @@ function drawRow(ctx: Ctx, m: ShareModel, row: ShareRowView, f: CardFonts, image
   cursor -= width(ctx, "→", `500 18px ${f.num}`) + 8;
   const fromFont = row.fromIsRate ? `500 20px ${f.num}` : `500 17px ${f.sans}`;
   text(ctx, row.fromText, cursor, y + 62, fromFont, TEXT_SUB, "right");
+  cursor -= width(ctx, row.fromText, fromFont);
+
+  // 왼쪽 아랫줄: `Guitar MAS 9.45 · 서열표 5.7 · 단일` (곡 정보를 껐으면 없음)
+  // 오른쪽 묶음의 폭은 글자마다 달라서(`첫 기록`, `MAX`, 일본어 등)
+  // 오른쪽을 먼저 놓고 남은 폭에 맞춰 줄인다.
+  if (row.partText !== null && row.chartText !== null) {
+    const partFont = `700 17px ${f.num}`;
+    const chartFont = `500 17px ${f.sans}`;
+    const partColor = row.partText === "Bass" ? PART_TEXT_COLORS.BASS : PART_TEXT_COLORS.GUITAR;
+    text(ctx, row.partText, left, y + 60, partFont, partColor);
+    const partEnd = left + width(ctx, row.partText, partFont);
+    const rest = truncateText(` ${row.chartText}`, cursor - SHARE_ROW_TEXT_GAP - partEnd, (s) => width(ctx, s, chartFont));
+    text(ctx, rest, partEnd, y + 60, chartFont, TEXT_SUB);
+  }
 }
 
-/** 카드 전체를 그린다. 캔버스 크기는 호출하는 쪽이 model.width × model.height로 맞춰 둔다. */
+/**
+ * 카드 전체를 논리 좌표(model.width × model.height)로 그린다.
+ * 캔버스 크기와 배율은 호출하는 쪽(renderShareCard)이 맞춰 둔다.
+ */
 export function drawShareCard(ctx: Ctx, m: ShareModel, fonts: CardFonts, images: Map<string, HTMLImageElement> = new Map()): void {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, m.width, m.height);
@@ -235,10 +269,9 @@ export function drawShareCard(ctx: Ctx, m: ShareModel, fonts: CardFonts, images:
   }
 
   ctx.fillStyle = LINE;
-  ctx.fillRect(m.pad, SHARE_FOOT_LINE_Y, m.width - 2 * m.pad, 1);
-  const footY = SHARE_FOOT_LINE_Y + 42;
-  text(ctx, m.footerLeft, m.pad, footY, `500 19px ${fonts.sans}`, TEXT_MUTED);
-  text(ctx, m.footerRight, m.width - m.pad, footY, `500 19px ${fonts.num}`, TEXT_MUTED, "right");
+  ctx.fillRect(m.pad, m.footLineY, m.width - 2 * m.pad, 1);
+  text(ctx, m.footerLeft, m.pad, m.footTextY, `500 ${SHARE_FOOT_SIZE}px ${fonts.sans}`, TEXT_MUTED);
+  text(ctx, m.footerRight, m.width - m.pad, m.footTextY, `500 ${SHARE_FOOT_SIZE}px ${fonts.num}`, TEXT_MUTED, "right");
 }
 
 /** 캔버스를 만들어 그린 뒤 돌려준다. 브라우저에서만 호출한다. */
@@ -247,12 +280,13 @@ export async function renderShareCard(model: ShareModel): Promise<HTMLCanvasElem
   await loadShareFonts(model, fonts);
   const images = await loadShareJackets(model);
   const canvas = document.createElement("canvas");
-  canvas.width = model.width;
-  canvas.height = model.height;
+  canvas.width = model.width * model.scale;
+  canvas.height = model.height * model.scale;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     throw new Error("canvas 2d is not available");
   }
+  ctx.scale(model.scale, model.scale);
   drawShareCard(ctx, model, fonts, images);
   return canvas;
 }
