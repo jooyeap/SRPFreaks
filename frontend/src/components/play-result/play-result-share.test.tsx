@@ -75,6 +75,26 @@ describe("PlayResultShare 시트", () => {
     });
   });
 
+  it("스위치는 버튼이고, 스위치나 줄 글자를 누르면 한 번씩 바뀐다", () => {
+    render(<PlayResultShare settlement={settlement([row(1)])} onClose={() => {}} />);
+    const nickname = screen.getByRole("switch", { name: "닉네임 표시" });
+    expect(nickname.tagName).toBe("BUTTON");
+    expect(nickname.closest("label")).toHaveClass("min-h-11");
+    fireEvent.click(nickname);
+    expect(nickname).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(screen.getByText("닉네임 표시"));
+    expect(nickname).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("잠긴 재킷 스위치는 줄 글자를 눌러도 바뀌지 않는다", () => {
+    render(<PlayResultShare settlement={settlement([row(1)])} onClose={() => {}} />);
+    const info = screen.getByRole("switch", { name: "곡명 · 서열표 정보" });
+    fireEvent.click(info);
+    fireEvent.click(screen.getByText("재킷 이미지"));
+    fireEvent.click(info);
+    expect(screen.getByRole("switch", { name: "재킷 이미지" })).toHaveAttribute("aria-checked", "true");
+  });
+
   it("범위를 바꾸면 곡 목록이 바뀌고, 곡이 없는 범위에는 안내 문구가 나온다", async () => {
     render(<PlayResultShare settlement={settlement([row(1, { ratingDelta: null, rated: false })])} onClose={() => {}} />);
     expect(screen.getByText("이 범위에 해당하는 곡이 없습니다. 다른 범위를 선택해 보세요.")).toBeInTheDocument();
@@ -101,7 +121,10 @@ describe("공유 버튼", () => {
   it("저장은 항상 보이고, Web Share·클립보드가 없는 브라우저에서는 공유·이미지 복사·글 복사가 숨겨진다", async () => {
     render(<PlayResultShare settlement={settlement([row(1)])} onClose={() => {}} />);
     await screen.findByAltText("플레이 결산 공유 이미지 미리보기");
-    expect(screen.getByRole("button", { name: "이미지 저장" })).toBeEnabled();
+    const save = screen.getByRole("button", { name: "이미지 저장" });
+    expect(save).toBeEnabled();
+    // 주 버튼: 채운 색 + 전폭
+    expect(save).toHaveClass("w-full", "bg-chip-on-bg", "text-chip-on-fg");
     expect(screen.queryByRole("button", { name: "공유" })).toBeNull();
     expect(screen.queryByRole("button", { name: "이미지 복사" })).toBeNull();
     expect(screen.queryByRole("button", { name: "글 복사" })).toBeNull();
