@@ -76,6 +76,8 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
     expect(list).toHaveClass("flex", "gap-0.5", "rounded-xl", "border", "border-line", "bg-card", "p-0.5");
     expect(tabs[0]).toHaveClass("min-h-10", "flex-1", "rounded-lg", "px-1", "text-[13px]", "bg-chip-on-bg", "text-chip-on-fg", "font-bold");
     expect(tabs[1]).toHaveClass("text-fg-sub");
+    // 탭 글자는 한 줄이다(일본어 `レーティング`이 360px에서 꺾이던 문제)
+    for (const tab of tabs) expect(tab).toHaveClass("whitespace-nowrap");
     const panel = screen.getByRole("tabpanel", { name: "레이팅" });
     expect(tabs[0]).toHaveAttribute("aria-controls", panel.id);
     expect(within(panel).getByRole("region", { name: "단일" })).toBeInTheDocument();
