@@ -88,14 +88,16 @@ function ButtonInner({ userId, songDifficultyId, title, fill }: { userId: number
         onClick={() => (noLists || lists.isError ? quick.mutate() : setOpen(true))}
         aria-haspopup={noLists || lists.isError ? undefined : "dialog"}
         aria-label={t("MyList.addAria", { title })}
-        // 보이는 높이는 32px 그대로, ::after로 누를 수 있는 영역만 넓힌다(옆 버튼과 겹치지 않게 가로는 4px만)
-        className={`relative flex h-9 items-center gap-1 rounded-lg border border-ctl px-3 text-sm text-fg after:absolute after:-inset-x-1 after:-inset-y-1 after:content-[''] enabled:hover:bg-table-head disabled:text-disabled ${fill ? "min-w-0 flex-1 justify-center" : "shrink-0"}`}
+        // 보이는 높이가 44px라 누르는 영역을 따로 넓히지 않는다(2026-12-24)
+        className={`flex h-11 items-center gap-1 rounded-xl border border-ctl px-3 text-sm font-bold text-fg enabled:hover:bg-table-head disabled:text-disabled ${fill ? "min-w-0 flex-1 justify-center" : "shrink-0"}`}
       >
         {marked ? (
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 12l5 5 9-10" />
           </svg>
-        ) : null}
+        ) : (
+          <span aria-hidden="true">+</span>
+        )}
         {t("MyList.addToList")}
       </button>
       <ListAddSheet

@@ -11,6 +11,7 @@ import { SongEditDialog, type SongEditTarget } from "@/components/song/SongEditD
 import { SongManageDialog } from "@/components/song/SongManageDialog";
 import { JacketUploadDialog } from "@/components/song/JacketUploadDialog";
 import { useJackets } from "@/lib/jackets";
+import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { MyRecordCard } from "@/components/song/MyRecordCard";
 import { RivalRecordsCard } from "@/components/rivals/RivalRecordsCard";
 import { ChartStatsCard } from "@/components/song/ChartStatsCard";
@@ -208,6 +209,7 @@ export function SongDetailView({
     <MyRecordCard
       mine={found?.entry.mine ?? null}
       best={bestRecord}
+      noRecordKnown={best.isSuccess && bestRecord === null}
       chart={chart ? { part: chart.instrumentPart, difficulty: chart.difficultyType, level: chart.level } : null}
       emphasizeSrn={isTable}
       arrival={arrival}
@@ -215,10 +217,10 @@ export function SongDetailView({
     />
   ) : (
     // 비로그인 방문자(D43): 곡 정보는 보이지만 내 기록은 로그인해야 입력·표시된다
-    <section aria-label={t("Song.myRecord")} className="flex flex-col items-start gap-3 rounded-lg border border-line bg-card p-4">
-      <h2 className="text-sm font-semibold text-fg-sub">{t("Song.myRecord")}</h2>
+    <section aria-label={t("Song.myRecord")} className={`flex flex-col items-start gap-3 ${SONG_CARD}`}>
+      <h2 className={SONG_CARD_TITLE}>{t("Song.myRecord")}</h2>
       <p className="text-sm text-fg-sub">{t("Songs.loginToRecord")}</p>
-      <LoginLink className="min-h-9 rounded-lg border border-ctl px-3 py-1 text-sm text-fg hover:bg-table-head">
+      <LoginLink className="inline-flex min-h-11 items-center rounded-xl border border-ctl px-4 text-sm text-fg hover:bg-table-head">
         {t("Nav.login")}
       </LoginLink>
     </section>
@@ -251,7 +253,7 @@ export function SongDetailView({
                       <button
                         type="button"
                         onClick={() => setManageOpen(true)}
-                        className="min-h-9 w-[88px] shrink-0 rounded-lg border border-ctl px-3 py-1 text-sm text-fg-sub hover:text-fg"
+                        className="h-11 w-[88px] shrink-0 rounded-xl border border-ctl px-3 py-1 text-sm text-fg-sub hover:text-fg"
                       >
                         {t("Song.manage")}
                       </button>
@@ -275,7 +277,7 @@ export function SongDetailView({
                     {chart && canEditTable ? <ChartStatsCard chartId={chart.id} viewerId={userId} /> : null}
                   </>
                 ) : (
-                  <p className="rounded-lg border border-line bg-card p-4 text-sm text-fg-sub">
+                  <p className={`text-sm text-fg-sub ${SONG_CARD}`}>
                     {groupsQuery.isPending && tableId !== null
                       ? t("Song.tableLoading")
                       : t("Song.notInTable")}
