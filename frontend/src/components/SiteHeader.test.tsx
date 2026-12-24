@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { clearAccessToken } from "@/lib/auth-token";
 
 let pathname = "/";
-vi.mock("next/navigation", () => ({ usePathname: () => pathname, useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => pathname, useRouter: () => ({ refresh: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/google", () => ({ loadGoogleIdentity: vi.fn(() => Promise.resolve({ disableAutoSelect: vi.fn() })) }));
 
 describe("SiteHeader", () => {

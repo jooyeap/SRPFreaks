@@ -100,7 +100,7 @@ describe("전체 순위 화면 주소", () => {
     renderPage();
 
     expect(screen.getByText("전체 순위는 로그인한 뒤에 볼 수 있습니다.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Fsongs%2F5%2Franking%3Fchart%3D12");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

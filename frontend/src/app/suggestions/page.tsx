@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { LoginLink } from "@/components/LoginLink";
 import { SuggestionsView } from "@/components/suggestions/SuggestionsView";
 import { parseCategory, parseChartRequest } from "@/lib/suggestions";
 import { useTranslations } from "next-intl";
@@ -26,9 +26,9 @@ function SuggestionsContent() {
       <section className="flex min-h-[40svh] flex-col items-start justify-center gap-3">
         <h1 className="text-xl font-semibold text-fg">{t("Suggestions.heading")}</h1>
         <p className="text-sm text-fg-sub">{t("Pages.suggestionsLead")}</p>
-        <Link href="/login" className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
+        <LoginLink className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
           {t("Nav.login")}
-        </Link>
+        </LoginLink>
       </section>
     );
   }

@@ -8,7 +8,7 @@ import { clearAccessToken } from "@/lib/auth-token";
 import { clearHandoff, resetHandoffCache } from "@/lib/import-handoff";
 import { loaderPath, LOADER_MANIFEST } from "@/lib/import-loader";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }), usePathname: () => "/import" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }), usePathname: () => "/import", useSearchParams: () => new URLSearchParams() }));
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -47,7 +47,7 @@ describe("최근 플레이 가져오기 안내 화면", () => {
     fetchMock.mockResolvedValue(json({ code: "AUTH_FAILED", message: "x" }, 401)); // 시작 복구 실패(로그인 안 된 상태)
     renderIt();
     const login = await screen.findByRole("link", { name: "로그인" });
-    expect(login).toHaveAttribute("href", "/login");
+    expect(login).toHaveAttribute("href", "/login?next=%2Fimport");
     // 푸터는 맨 아래에 붙어 있어서, 짧은 안내 화면의 내용을 가운데에 두어야 로그인 버튼 아래만 비어 보이지 않는다
     const section = login.closest("section");
     expect(section).toHaveClass("justify-center");

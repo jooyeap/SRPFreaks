@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { LoginLink } from "@/components/LoginLink";
 import { SongPageTitle } from "@/components/song/SongPageTitle";
 import { SongRankingView } from "@/components/song/SongRankingView";
 import { parseRankingPage } from "@/lib/song-ranking";
@@ -33,9 +33,9 @@ function RankingContent() {
       <section className="flex min-h-[40svh] flex-col items-start justify-center gap-3">
         <h1 className="text-xl font-semibold text-fg">{t("SongRanking.all")}</h1>
         <p className="text-sm text-fg-sub">{t("SongRanking.loginLead")}</p>
-        <Link href="/login" className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
+        <LoginLink className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
           {t("Nav.login")}
-        </Link>
+        </LoginLink>
       </section>
     );
   }

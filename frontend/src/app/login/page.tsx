@@ -5,9 +5,15 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { GoogleLoginButton } from "@/components/GoogleLoginButton";
+import { returnPathFromSearch } from "@/lib/login-return";
 import { useTranslations } from "next-intl";
 
-/** 로그인 화면. 이미 로그인한 상태로 들어오면 홈으로 보낸다. */
+/**
+ * 로그인 화면. 로그인이 끝나면(이미 로그인한 상태로 들어와도) 보던 화면으로 돌려보낸다.
+ * 돌아갈 곳이 없거나 허용하지 않는 주소면 홈으로 간다(판단은 lib/login-return.ts 한 곳).
+ * 주소는 이동하는 순간에만 필요해서 window에서 읽는다.
+ * useSearchParams를 쓰면 화면 전체를 Suspense로 감싸야 한다.
+ */
 export default function LoginPage() {
   const t = useTranslations("Login");
   const router = useRouter();
@@ -15,7 +21,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (status === "authenticated") {
-      router.replace("/");
+      router.replace(returnPathFromSearch(window.location.search));
     }
   }, [status, router]);
 

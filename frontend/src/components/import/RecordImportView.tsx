@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { LoginLink } from "@/components/LoginLink";
 import { PhotoEntryLink } from "@/components/recognize/PhotoEntryLink";
 import { useToast } from "@/components/Toast";
 import type { Locale } from "@/i18n/config";
@@ -295,9 +295,9 @@ export function RecordImportGate() {
       <section className="flex min-h-[40svh] flex-col items-start justify-center gap-3">
         <h1 className="text-xl font-semibold text-fg">{t("Import.title")}</h1>
         <p className="break-keep text-sm text-fg-sub">{t("Import.loginLead")}</p>
-        <Link href="/login" className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
+        <LoginLink className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
           {t("Import.login")}
-        </Link>
+        </LoginLink>
       </section>
     );
   }
