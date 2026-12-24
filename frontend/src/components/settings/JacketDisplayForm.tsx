@@ -13,13 +13,12 @@ export function JacketDisplayForm() {
   const checked = useShowJacketsSetting();
   if (!enabled) return null;
   return (
-    <section aria-label={t("jacketHeading")} className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4">
-      <h2 className="text-xs font-bold text-fg-sub">{t("jacketHeading")}</h2>
+    <div className="flex flex-col gap-2 py-3.5">
       <div className="flex items-center justify-between gap-3">
-        <span id="jacket-label" className="text-sm font-semibold text-fg">
+        <h2 id="jacket-label" className="min-w-0 break-keep text-[15px] font-bold text-fg">
           {t("jacketLabel")}
-        </span>
-        <span className="flex items-center gap-2">
+        </h2>
+        <span className="flex shrink-0 items-center gap-2">
           <span aria-hidden="true" className="text-xs text-fg-sub">
             {checked ? t("jacketOn") : t("jacketOff")}
           </span>
@@ -42,6 +41,6 @@ export function JacketDisplayForm() {
       <p id="jacket-help" className="break-keep text-xs leading-relaxed text-fg-dim">
         {t("jacketHelp")}
       </p>
-    </section>
+    </div>
   );
 }

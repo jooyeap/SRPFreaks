@@ -54,16 +54,15 @@ export default function SettingsPage() {
       <section aria-label={t("SettingsPage.nicknameAria")} className={card}>
         <NicknameForm initialNickname={user.nickname} />
       </section>
-      <section aria-label={t("SettingsPage.visibilityAria")} className={card}>
+      {/* 켜고 끄는 설정은 카드 하나에 선으로 나눠 모은다.
+          스위치마다 카드와 작은 제목을 두면 같은 말이 두 번 나오고 화면만 길어진다.
+          재킷 줄은 운영 설정이 꺼져 있으면 그려지지 않는데, 선은 줄 사이에만 생기므로 빈 선이 남지 않는다. */}
+      <div data-testid="settings-switches" className="divide-y divide-row-line rounded-2xl border border-line bg-card px-4">
         <ProfileVisibilityForm user={user} />
-      </section>
-      <section aria-label={t("Settings.rivalNotifyHeading")} className={card}>
         <RivalNotifyForm user={user} />
-      </section>
-      <section aria-label={t("Settings.tierNotifyHeading")} className={card}>
         <TierNotifyForm user={user} />
-      </section>
-      <JacketDisplayForm />
+        <JacketDisplayForm />
+      </div>
       {canUseImport(user.role) ? (
         <section aria-label={t("Nav.import")} className={card}>
           <h2 className="text-xs font-bold text-fg-sub">{t("Nav.import")}</h2>
