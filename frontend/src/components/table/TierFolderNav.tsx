@@ -7,12 +7,16 @@ import { formatTier } from "@/lib/format";
 import type { TierGroupResponse } from "@/lib/api-types";
 import { useTranslations } from "next-intl";
 
+/** 양 끝을 흐리게 하는 폭(px). globals.css의 .tier-strip과 같은 값이다 */
+const FADE_PX = 44;
+
 /**
  * 서열표 폴더 화면의 난이도 칩 띠(2026-11-05 PR 2에서 머리의 `‹ ›` 버튼은 없앴다. 이웃 이동은 좌우 스와이프와 화면 맨 아래 링크도 맡는다).
  * 모든 난이도를 가로로 늘어놓고 지금 것을 강조한다(내 기록 `n/전체`). 열 때 지금 칩이 가운데 보이게 맞춘다.
  *
  * 이동은 모두 `replace`다. push로 가면 5.7 → 5.8 → 5.9를 누를 때마다 기록이 쌓여서 뒤로 가기를 여러 번 눌러야 서열표로 돌아간다
  * ("위에 쌓이는 느낌"). replace는 지금 주소를 갈아 끼우므로 뒤로 가기 한 번이 곧 서열표/곡 상세다.
+ * 모바일 폭은 아래 검색칸과 같고, 칩이 더 있는 쪽 끝 44px을 흐리게 한다(D113 개정, 2026-12-24).
  * groups는 서버 순서(높은 난이도 먼저)이고, 화면은 왼쪽이 낮은 난이도, 오른쪽이 높은 난이도(숫자가 커지는 방향)다.
  */
 export function TierFolderNav({
@@ -36,6 +40,7 @@ export function TierFolderNav({
 }) {
   const t = useTranslations();
   const currentRef = useRef<HTMLAnchorElement>(null);
+  const stripRef = useRef<HTMLUListElement>(null);
   const index = groups.findIndex((g) => g.tier === currentTier);
 
   // 칩 띠가 가로로 길어서(약 20개) 지금 칩이 화면 밖일 수 있다. 가운데로 맞춘다.
@@ -50,6 +55,46 @@ export function TierFolderNav({
     strip.scrollLeft += c.left + c.width / 2 - (s.left + s.width / 2);
   }, [currentTier]);
 
+  // 더 스크롤할 칩이 남은 쪽만 흐리게 한다(모양은 globals.css의 .tier-strip).
+  // state로 두면 스크롤할 때마다 칩 전체를 다시 그리므로, 값이 바뀔 때만 속성을 직접 쓴다.
+  // 가운데 맞춤 다음에 와야 한다: 맞춘 뒤의 위치로 첫 값을 잰다.
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    let frame: number | null = null;
+    const update = () => {
+      frame = null;
+      const end = strip.scrollWidth - strip.clientWidth;
+      // 1px 여유: 화면 배율에 따라 scrollLeft가 소수라 끝에서도 딱 맞지 않는다
+      strip.toggleAttribute("data-more-left", strip.scrollLeft > 1);
+      strip.toggleAttribute("data-more-right", strip.scrollLeft < end - 1);
+    };
+    const schedule = () => {
+      if (frame === null) frame = requestAnimationFrame(update); // 한 프레임에 한 번만 잰다
+    };
+    // Tab으로 간 칩이 흐린 자리에 걸리면 안쪽으로 옮긴다.
+    // Chrome은 칩이 이미 띠 안에 보이면 scroll-padding이 있어도 스크롤하지 않아서 직접 맞춘다.
+    const onFocus = (event: FocusEvent) => {
+      const chip = event.target;
+      if (!(chip instanceof HTMLElement) || !chip.matches(":focus-visible")) return;
+      const c = chip.getBoundingClientRect();
+      const s = strip.getBoundingClientRect();
+      if (c.left < s.left + FADE_PX) strip.scrollLeft += c.left - (s.left + FADE_PX);
+      else if (c.right > s.right - FADE_PX) strip.scrollLeft += c.right - (s.right - FADE_PX);
+    };
+    update();
+    strip.addEventListener("focusin", onFocus);
+    strip.addEventListener("scroll", schedule, { passive: true });
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
+    observer?.observe(strip);
+    return () => {
+      strip.removeEventListener("focusin", onFocus);
+      strip.removeEventListener("scroll", schedule);
+      observer?.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [groups, currentTier]);
+
   if (index < 0) {
     return null;
   }
@@ -57,7 +102,7 @@ export function TierFolderNav({
   return (
     <div className="flex flex-col gap-2">
       <nav aria-label={t("Table.tierList")}>
-        <ul className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+        <ul ref={stripRef} className="tier-strip flex gap-1.5 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible">
           {[...groups].reverse().map((g) => {
             const here = g.tier === currentTier;
             const done = g.total > 0 && g.recorded >= g.total;

@@ -684,6 +684,30 @@ div.motion-value-swap { display: block; }
 }
 
 /*
+ * 서열표 폴더의 난이도 칩 띠(TierFolderNav, 2026-12-24).
+ * 칩이 더 있는 쪽(data-more-*) 끝 44px만 흐리게 한다.
+ * 배경색을 덮지 않고 마스크로 투명하게 만들어 다크·라이트에 그대로 맞는다(#000은 색이 아니라 "보임"을 뜻한다).
+ * 여러 줄로 펼치는 md 이상에는 쓰지 않는다.
+ */
+@media (width < 48rem) {
+  .tier-strip {
+    --fade-left: 0px;
+    --fade-right: 0px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent 100%);
+    /* Tab으로 간 칩이 흐린 자리에 걸리지 않게 그만큼 안쪽으로 스크롤한다 */
+    scroll-padding-inline: 44px;
+    /* 안드로이드 Chrome의 회색 스크롤 막대를 숨긴다. 밀기와 키보드 이동은 그대로다 */
+    scrollbar-width: none;
+  }
+  .tier-strip::-webkit-scrollbar { display: none; }
+  .tier-strip[data-more-left] { --fade-left: 44px; }
+  .tier-strip[data-more-right] { --fade-right: 44px; }
+  /* 띠 밖으로 나간 초점 링은 잘리므로 칩 안쪽에 그린다 */
+  .tier-strip a:focus-visible { outline-offset: -2px; }
+}
+
+/*
  * 데스크톱 컨트롤 높이 (2026-10-31): 버튼·칩·선택칸은 모바일 기준 44px(min-h-11)·40px(min-h-10)로 만들어져 있어
  * 마우스로 쓰는 넓은 화면에서는 위아래가 너무 길었다. 같은 조건(compact)에서만 36px로 줄인다.
  * 컴포넌트마다 클래스를 고치지 않고 여기 한 곳에서 맞춘다(되돌릴 때도 이 블록만 지우면 된다).
