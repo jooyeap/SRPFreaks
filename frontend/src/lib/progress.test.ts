@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChartFolderResponse } from "@/lib/api-types";
 import type { ProgressGroup } from "@/lib/difficulty-table";
-import { emptyHighCount, folderProgress, groupsNearAverage, lowestFullStage, nextGoal, percentOf, tileTint, weakestGroup, weakestGroupNear } from "@/lib/progress";
+import { emptyHighCount, folderProgress, lowestFullStage, nextGoal, percentOf, tileTint, weakestGroup, weakestGroupNear } from "@/lib/progress";
 
 function folder(over: Partial<ChartFolderResponse>): ChartFolderResponse {
   return { lo: 9.5, hi: 9.99, total: 10, recorded: 6, exc: 1, fc: 1, ss: 1, sPlus: 0, s: 2, belowS: 1, averageRecorded: 90, averageWithZero: 54, subFolders: [], ...over };
@@ -163,24 +163,5 @@ describe("lowestFullStage (전곡 완료 난이도 색)", () => {
   it("채보가 없거나 단계별 개수의 합이 전체와 다르면 색이 없다", () => {
     expect(lowestFullStage(g({ total: 0, recorded: 0 }))).toBeNull();
     expect(lowestFullStage(g({ exc: 2 }))).toBeNull();
-  });
-});
-
-describe("groupsNearAverage (홈 난이도 표 ±0.2)", () => {
-  const row = (key: string) => pg({ key, label: key });
-  const rows = [row("merged-high"), ...["6.4", "6.3", "6.2", "6.1", "5.9", "5.8", "5.7", "5.6", "5.5", "5.4"].map(row), row("undecided")];
-  const keys = (average: number) => groupsNearAverage(rows, average).groups.map((g) => g.key);
-
-  it("평균을 0.1 단위로 맞춘 뒤 위아래 두 칸까지 최대 5줄을 순서대로 고른다", () => {
-    expect(keys(5.7)).toEqual(["5.9", "5.8", "5.7", "5.6", "5.5"]);
-    expect(keys(5.74)).toEqual(["5.9", "5.8", "5.7", "5.6", "5.5"]);
-    expect(groupsNearAverage(rows, 5.74).center).toBe(5.7);
-  });
-  it("합쳐진 `6.5 이상` 줄은 범위가 6.5에 닿을 때만 들어가고 미정은 들어가지 않는다", () => {
-    expect(keys(6.3)).toEqual(["merged-high", "6.4", "6.3", "6.2", "6.1"]);
-    expect(keys(6.2)).toEqual(["6.4", "6.3", "6.2", "6.1"]);
-  });
-  it("근처에 줄이 없으면 빈 목록이다", () => {
-    expect(keys(3.0)).toEqual([]);
   });
 });

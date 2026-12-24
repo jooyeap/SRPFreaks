@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { useSkeletonFade } from "@/lib/use-skeleton-fade";
 import { patternLabel } from "@/lib/chart-labels";
 import { HIT_HEAD } from "@/lib/hit-area";
-import { emptyHighCount, groupsNearAverage, nextGoal, type ProgressSummary } from "@/lib/progress";
+import { emptyHighCount, nextGoal, type ProgressSummary } from "@/lib/progress";
 import type { PatternCounts, ProgressPattern } from "@/lib/progress-pattern";
 import { useTranslations } from "next-intl";
 
@@ -22,7 +22,7 @@ export type ProgressPanel =
 
 /**
  * 홈 진행도 카드: 서열표 진행도 하나만 보여 준다(2026-12-24 개정, 곡 목록 전환은 뺐다).
- * 위에서부터 도넛(전체 달성 비율), 속성 칩, 내 평균 근처 난이도 표, `전체 난이도 보기`, `다음 목표`다.
+ * 위에서부터 도넛(전체 달성 비율), 속성 칩, 난이도 표(전체 난이도), `다음 목표`다.
  * 숫자는 모두 서버가 준 개수를 합치거나 비교한 값이다(채보를 화면에서 다시 세지 않는다).
  */
 export function ProgressCard({
@@ -33,7 +33,7 @@ export function ProgressCard({
   patternCounts = null,
 }: {
   table: ProgressPanel;
-  /** 내 평균 난이도(서열표 기준). 있으면 난이도 표를 이 값 ±0.2로 좁히고, 모르면 전체를 보여 준다 */
+  /** 내 평균 난이도(서열표 기준). 있으면 난이도 표 맨 위의 기록 없는 먼 높은 구간을 접어 둔다 */
   average?: number | null;
   /** 속성 필터(D85): 지금 고른 속성. 도넛·`다음 목표`·난이도 표가 모두 이 속성만으로 만들어진 panel이다 */
   pattern?: ProgressPattern;
@@ -114,28 +114,15 @@ function PanelBody({
     return shell(heading, <p className="text-sm text-fg-sub">{t("patternEmpty")}</p>);
   }
   const goal = nextGoal(progress);
-  // 평균을 모르거나, 고른 속성의 채보가 평균 근처에 하나도 없으면 예전처럼 전체 난이도를 보여 준다(빈 표를 두지 않는다)
-  const nearby = average === null ? null : groupsNearAverage(progress.groups, average);
-  const near = nearby !== null && nearby.groups.length > 0 ? nearby : null;
-  // 전체를 보여 주면서 평균을 알 때만, 맨 위의 기록 없는 먼 높은 구간을 접어 둔다(2026-10-27)
-  const foldCount = near === null && average !== null ? emptyHighCount(progress.groups, average) : 0;
+  // 평균을 알면, 맨 위의 기록 없는 먼 높은 구간을 접어 둔다(2026-10-27)
+  const foldCount = average !== null ? emptyHighCount(progress.groups, average) : 0;
   return shell(
     <ProgressDonut progress={progress} heading={heading} />,
     <>
       {progress.groups.length > 0 ? (
         <div className="flex flex-col gap-1">
-          <h3 className="px-0.5 text-[11px] font-bold text-fg-dim">
-            {near ? t("nearTitle", { average: near.center.toFixed(1) }) : t("tableMapTitle")}
-          </h3>
-          <ProgressTiles groups={near ? near.groups : progress.groups} label={t("tableMapLabel")} foldCount={foldCount} />
-          {near ? (
-            <Link
-              href="/table"
-              className="mt-1 flex min-h-11 items-center justify-center rounded-xl border border-line text-[13px] font-semibold text-fg-sub hover:bg-table-head hover:text-fg"
-            >
-              {t("viewAllTiers")}
-            </Link>
-          ) : null}
+          <h3 className="px-0.5 text-[11px] font-bold text-fg-dim">{t("tableMapTitle")}</h3>
+          <ProgressTiles groups={progress.groups} label={t("tableMapLabel")} foldCount={foldCount} />
         </div>
       ) : null}
 
