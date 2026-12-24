@@ -35,14 +35,13 @@ export function ProfileVisibilityForm({ user }: { user: UserResponse }) {
     failure instanceof ApiError ? failure.message : failure ? t("Common.saveFailed") : null;
 
   return (
-    <div className="flex flex-col gap-3">
-      <h2 className="text-xs font-bold text-fg-sub">{t("Settings.visibilityHeading")}</h2>
+    <div className="flex flex-col gap-2 py-3.5">
       <div className="flex items-center justify-between gap-3">
-        <span id="visibility-label" className="text-sm font-semibold text-fg">
+        <h2 id="visibility-label" className="min-w-0 break-keep text-[15px] font-bold text-fg">
           {t("Settings.visibilityLabel")}
-        </span>
+        </h2>
         {/* 색만으로 상태를 전하지 않도록 오른쪽에 글자(공개 / 비공개)를 함께 둔다 */}
-        <span className="flex items-center gap-2">
+        <span className="flex shrink-0 items-center gap-2">
           <span aria-hidden="true" className="text-xs text-fg-sub">
             {checked ? t("Settings.visibilityOn") : t("Settings.visibilityOff")}
           </span>
@@ -51,7 +50,7 @@ export function ProfileVisibilityForm({ user }: { user: UserResponse }) {
             role="switch"
             aria-checked={checked}
             aria-labelledby="visibility-label"
-            aria-describedby="visibility-help visibility-error"
+            aria-describedby={message ? "visibility-help visibility-error" : "visibility-help"}
             disabled={mutation.isPending || blocked}
             onClick={() => mutation.mutate(!checked)}
             className={`relative h-6 w-11 shrink-0 rounded-lg border border-ctl motion-switch-track disabled:opacity-50 ${
@@ -77,9 +76,12 @@ export function ProfileVisibilityForm({ user }: { user: UserResponse }) {
         </p>
       ) : null}
       {blocked ? <p className="text-xs text-fg-sub">{t("Settings.needNickname")}</p> : null}
-      <p id="visibility-error" role="alert" className="min-h-4 text-xs text-danger">
-        {message}
-      </p>
+      {/* 오류가 났을 때만 자리를 차지한다. role="alert"는 나타나는 순간 화면 읽기가 읽는다 */}
+      {message ? (
+        <p id="visibility-error" role="alert" className="text-xs text-danger">
+          {message}
+        </p>
+      ) : null}
     </div>
   );
 }

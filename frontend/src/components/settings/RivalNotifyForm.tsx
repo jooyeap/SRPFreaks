@@ -9,7 +9,7 @@ import { updateMyRivalNotify } from "@/lib/users";
 import { useTranslations } from "next-intl";
 
 /**
- * `라이벌 알림 받기`(D56). 누르는 즉시 저장된다(공개 설정과 같은 스위치). 끄면 나에게 오는 역전 알림만 멈춘다.
+ * `라이벌 알림`(D56). 누르는 즉시 저장된다(공개 설정과 같은 스위치). 끄면 나에게 오는 역전 알림만 멈춘다.
  * 상태는 스위치 옆 글자(받음 / 받지 않음)로도 보인다.
  */
 export function RivalNotifyForm({ user }: { user: UserResponse }) {
@@ -29,13 +29,12 @@ export function RivalNotifyForm({ user }: { user: UserResponse }) {
   const message = failure instanceof ApiError ? failure.message : failure ? tc("saveFailed") : null;
 
   return (
-    <div className="flex flex-col gap-3">
-      <h2 className="text-xs font-bold text-fg-sub">{t("rivalNotifyHeading")}</h2>
+    <div className="flex flex-col gap-2 py-3.5">
       <div className="flex items-center justify-between gap-3">
-        <span id="rival-notify-label" className="text-sm font-semibold text-fg">
+        <h2 id="rival-notify-label" className="min-w-0 break-keep text-[15px] font-bold text-fg">
           {t("rivalNotifyLabel")}
-        </span>
-        <span className="flex items-center gap-2">
+        </h2>
+        <span className="flex shrink-0 items-center gap-2">
           <span aria-hidden="true" className="text-xs text-fg-sub">
             {checked ? t("rivalNotifyOn") : t("rivalNotifyOff")}
           </span>
@@ -61,9 +60,12 @@ export function RivalNotifyForm({ user }: { user: UserResponse }) {
       <p id="rival-notify-help" className="break-keep text-xs leading-relaxed text-fg-dim">
         {t("rivalNotifyHelp")}
       </p>
-      <p role="alert" className="min-h-4 text-xs text-danger">
-        {message}
-      </p>
+      {/* 오류가 났을 때만 자리를 차지한다. role="alert"는 나타나는 순간 화면 읽기가 읽는다 */}
+      {message ? (
+        <p role="alert" className="text-xs text-danger">
+          {message}
+        </p>
+      ) : null}
     </div>
   );
 }

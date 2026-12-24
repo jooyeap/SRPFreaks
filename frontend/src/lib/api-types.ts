@@ -13,7 +13,7 @@ export interface UserResponse {
   profilePublic: boolean;
   /** 라이벌 역전 알림 받기(D56). 기본 true. */
   rivalNotify: boolean;
-  /** `서열표 변경 알림 받기`(D61). 기본 켜짐 */
+  /** `서열표 변경 알림`(D61). 기본 켜짐 */
   tierNotify: boolean;
   createdAt: string; // ISO 8601, UTC
 }
