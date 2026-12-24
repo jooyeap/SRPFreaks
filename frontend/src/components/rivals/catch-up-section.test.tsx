@@ -73,10 +73,12 @@ afterEach(() => {
 });
 
 describe("달성률 격차 (D66 개편, 2026-12-22)", () => {
-  it("내가 뒤진 곡만 차이가 작은 순으로 최대 3곡을 보이고, 제목·요약을 쓴다", async () => {
+  it("내가 뒤진 곡만 차이가 작은 순으로 최대 3곡을 보이고, 순서 안내·요약을 쓴다", async () => {
     show([row(1, -4.37), row(2, -1.85), row(3, 2.28)], [row(4, -0.5), row(5, -9), row(6, -3)]);
     const box = await section();
-    expect(within(box).getByRole("heading", { name: "달성률 격차" })).toBeInTheDocument();
+    // 전환 칸 이름이 곧 제목이라 구역 안에 제목을 다시 쓰지 않는다(2026-12-24)
+    expect(within(box).queryByRole("heading")).toBeNull();
+    expect(within(box).getByText("차이가 작은 순")).toBeInTheDocument();
     // 요약: 뒤진 곡은 격차 4.37·1.85·0.5·9·3.00 다섯 곡이고 3% 이내는 1.85·0.5·3.00(경계 포함) 세 곡.
     // 평균 격차 = (1.85 + 0.50 + 3.00) / 3 = 1.7833… → 소수 첫째 자리 1.8%
     expect(within(box).getByText("Rumi보다 달성률이 낮은 곡 중 격차 3% 이내 3곡 · 평균 1.8% 부족")).toBeInTheDocument();
@@ -154,11 +156,27 @@ describe("달성률 격차 (D66 개편, 2026-12-22)", () => {
     expect(within(box).getByText("S+ → SS까지 1.00%")).toBeInTheDocument();
   });
 
-  it("뒤진 곡이 하나도 없으면 구역을 숨긴다", async () => {
+  it("뒤진 곡이 하나도 없으면 빈 화면 대신 안내 한 줄을 보인다", async () => {
     show([row(1, 3), row(2, 0)]);
-    await screen.findByText(/^\+는 내가 앞/);
-    expect(screen.queryByRole("region", { name: "달성률 격차" })).toBeNull();
-    expect(screen.queryByText("달성률 격차")).toBeNull();
+    const box = await section();
+    expect(box).toHaveTextContent(/^Rumi보다 달성률이 낮은 곡이 없습니다\.$/);
+    expect(within(box).queryByRole("listitem")).toBeNull();
+  });
+
+  it("격차가 0.01%여도 두 점이 다 보인다: 상대는 더 큰 빈 원, 나는 그 위에 그리는 작은 점이고 위치는 옮기지 않는다", async () => {
+    show([row(1, -0.01)]);
+    const box = await section();
+    const mine = within(box).getByTestId("dot-mine");
+    const theirs = within(box).getByTestId("dot-theirs");
+    // 20px 원(테두리 2px, 안쪽 16px) 안에 10px 점이 들어간다
+    expect(theirs).toHaveClass("size-5", "border-2");
+    expect(mine).toHaveClass("size-2.5", "bg-fg");
+    // 나중에 그린 쪽이 위에 온다
+    expect(theirs.compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 실제 격차 그대로의 자리: (5 − 0.01) / 6
+    expect(parseFloat(mine.style.left)).toBeCloseTo(83.17, 1);
+    expect(parseFloat(theirs.style.left)).toBeCloseTo(83.33, 1);
+    expect(within(box).getByTestId("rate-shortfall")).toHaveTextContent("0.01% 부족");
   });
 
   it("줄마다 `+ 기록` 버튼이 있고 이 구역에는 `담기`·`담김`이 없다(세트리스트 담기 버튼 없음)", async () => {
@@ -202,11 +220,11 @@ describe("달성률 격차 (D66 개편, 2026-12-22)", () => {
     expect(box.querySelector("li .bg-jacket")).not.toBeNull();
   });
 
-  it("일본어: 제목·요약·버튼이 번역된다", async () => {
+  it("일본어: 순서 안내·요약·버튼이 번역된다", async () => {
     state.locale = "ja";
     show([row(1, -2.1)]);
     const box = await section();
-    expect(within(box).getByRole("heading", { name: "達成率の差" })).toBeInTheDocument();
+    expect(within(box).getByText("差が小さい順")).toBeInTheDocument();
     expect(within(box).getByText("Rumiより達成率が低い曲のうち、差3%以内 1曲 · 平均 2.1% 不足")).toBeInTheDocument();
     expect(within(box).getByTestId("rate-shortfall")).toHaveTextContent("2.10% 不足");
     expect(within(box).getByRole("button", { name: "Song 1の記録を入力" })).toHaveTextContent("+ 記録");
