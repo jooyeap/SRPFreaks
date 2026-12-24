@@ -2463,6 +2463,8 @@
     "barFinish": "결산하기",
     "barFinishing": "집계 중",
     "barCancelAria": "플레이 취소",
+    "finishTitle": "플레이를 끝내고 결산할까요?",
+    "finishMessage": "끝낸 플레이는 이어서 할 수 없습니다. 갱신한 기록이 있으면 결산이 이 기기에 저장됩니다.",
     "finishFailed": "결산을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
     "cancelTitle": "플레이를 취소할까요?",
     "cancelMessage": "시작 기록만 지워지고 결산은 남지 않습니다. 이미 저장한 기록은 그대로입니다.",
