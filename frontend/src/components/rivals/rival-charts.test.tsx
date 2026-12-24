@@ -235,7 +235,7 @@ describe("차트 전환 칸", () => {
     const buttons = within(group).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(["막대", "점 분포", "레이더"]);
     expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
-    expect(within(box).getByText(/막대: 왼쪽 패/)).toBeInTheDocument();
+    expect(within(box).getByRole("list", { name: "속성별 승패" })).toBeInTheDocument();
   });
 
   it("점 분포·레이더 버튼을 누르면 부모(주소)에 차트 값을 알린다", async () => {
@@ -256,7 +256,7 @@ describe("차트 전환 칸", () => {
     show("radar");
     const box2 = await screen.findByRole("region", { name: "라이벌 대시보드" });
     expect(within(box2).getByRole("img")).toHaveAccessibleName(/레이더 차트/);
-    expect(within(box2).queryByText(/막대: 왼쪽 패/)).toBeNull();
+    expect(within(box2).queryByRole("list", { name: "속성별 승패" })).toBeNull();
   });
 
   it("대시보드의 점 분포는 달성률 차 분포(rateDistribution)로 그리고 옛 점수 차 분포(distribution)는 쓰지 않는다", async () => {

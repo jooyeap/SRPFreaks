@@ -6,7 +6,7 @@ import ja from "../../../messages/ja.json";
 import ko from "../../../messages/ko.json";
 import { resetShowJacketsForTest, setJacketData } from "@/lib/jackets";
 
-// 라이벌 속성별 비교 보강(2026-11-10): 결론 문장 카드, 속성 줄 기록·점수 차, 난이도대별 막대, `상대만` 필터, 곡별 승패 공통 줄.
+// 라이벌 속성별 비교 보강(2026-11-10): 결론·기록 수 계산, 난이도대별 막대, `상대만` 필터, 곡별 승패 공통 줄.
 const state = vi.hoisted(() => ({ locale: "ko" as "ko" | "ja" }));
 vi.mock("next-intl", () => ({
   useTranslations: (namespace?: string) =>
@@ -60,25 +60,6 @@ const emptyDetail = (p: RivalPatternSummary): RivalSummaryDetailResponse => ({
   rows: { content: [], page: 0, size: 2, totalElements: 0, totalPages: 0 },
 });
 
-function showDashboard(patterns: RivalPatternSummary[] = PATTERNS) {
-  fetchMock.mockImplementation(async (input) => {
-    const url = new URL(String(input), "http://localhost");
-    const detail = /\/compare\/summary\/([A-Z_]+)$/.exec(url.pathname);
-    if (detail) return json(emptyDetail(patterns.find((p) => p.key === detail[1]) ?? patterns[0]));
-    if (url.pathname.endsWith("/compare/summary")) return json(summaryOf(patterns));
-    if (url.pathname.endsWith("/compare/rating")) return json(rating);
-    if (url.pathname.endsWith("/setlist")) return json({ content: [], totalElements: 0, totalPages: 1, number: 0, size: 30 });
-    return json({}, 404);
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  Element.prototype.scrollIntoView = vi.fn();
-  return render(
-    <QueryClientProvider client={client}>
-      <RivalCompareView viewerId={1} targetId={7} />
-    </QueryClientProvider>,
-  );
-}
-
 beforeEach(() => {
   state.locale = "ko";
   localStorage.clear();
@@ -112,63 +93,6 @@ describe("결론 문장·기록 수 계산 (순수 함수)", () => {
     expect(formatScoreDiffTenths(64)?.text).toBe("+64.0");
     expect(formatScoreDiffTenths(0.04)?.text).toBe("±0.0");
     expect(formatScoreDiffTenths(null)).toBeNull();
-  });
-});
-
-describe("대시보드 결론 문장 카드와 속성 줄 기록 수", () => {
-  it("첫 줄 `단일 +1.8% 우세 · 삼중 −3.2% 열세`, 둘째 줄 `삼중은 상대가 7곡 더 기록했습니다.`(총점 차 문장은 없다)", async () => {
-    showDashboard();
-    const card = await screen.findByTestId("rival-conclusion");
-    expect(card).toHaveTextContent(`단일 +1.8% 우세 · 삼중 ${MINUS}3.2% 열세`);
-    expect(card).toHaveTextContent("삼중은 상대가 7곡 더 기록했습니다.");
-    expect(card).not.toHaveTextContent("총점 차");
-    expect(card).not.toHaveTextContent("중 삼중이");
-    expect(card).not.toHaveTextContent("앞서");
-    expect(card).not.toHaveTextContent("뒤져");
-  });
-
-  it("열세 속성에서 내 기록이 더 많으면 둘째 줄 자체를 숨기고 첫 줄만 보인다", async () => {
-    showDashboard([
-      pattern("SINGLE", "단일", { wins: 6, sharedCount: 9, rateDiffAvg: 1.8, ratingScoreDiff: 12.34 }),
-      pattern("COMPOUND", "복합"), pattern("COMPOSITE_SINGLE", "복합(단일)"), pattern("DOUBLE", "이중"),
-      pattern("TRIPLE", "삼중", { losses: 3, sharedCount: 5, rateDiffAvg: -3.2, onlyMine: 4, onlyTheirs: 1, ratingScoreDiff: -222.04 }),
-    ]);
-    const card = await screen.findByTestId("rival-conclusion");
-    expect(card).toHaveTextContent(`단일 +1.8% 우세 · 삼중 ${MINUS}3.2% 열세`);
-    expect(card).not.toHaveTextContent("더 기록했습니다");
-    expect(card).not.toHaveTextContent("총점 차");
-    expect(card.querySelectorAll("p")).toHaveLength(1);
-  });
-
-  it("옛 응답(ratingScoreDiff·onlyX 없음)이면 둘째 줄이 없고 첫 줄만 보인다. 속성 줄에는 기록 수만 있다", async () => {
-    showDashboard([
-      pattern("SINGLE", "단일", { wins: 6, sharedCount: 9, rateDiffAvg: 1.8 }),
-      pattern("COMPOUND", "복합"), pattern("COMPOSITE_SINGLE", "복합(단일)"), pattern("DOUBLE", "이중"), pattern("TRIPLE", "삼중"),
-    ]);
-    const card = await screen.findByTestId("rival-conclusion");
-    expect(card).toHaveTextContent("단일 +1.8% 우세");
-    expect(card).not.toHaveTextContent("총점 차");
-    expect(screen.getByRole("link", { name: /단일/ })).toHaveTextContent("기록 나 9 · 상대 9곡");
-    expect(screen.getByRole("link", { name: /단일/ })).not.toHaveTextContent("점수 차");
-  });
-
-  it("속성 줄 아래에는 `기록 나 6 · 상대 13곡`만 나오고 점수 차는 나오지 않는다(응답에 ratingScoreDiff가 있어도)", async () => {
-    showDashboard();
-    fireEvent.click(await screen.findByRole("button", { name: "열세 1" }));
-    const link = await screen.findByRole("link", { name: /삼중/ });
-    expect(link).toHaveTextContent("기록 나 6 · 상대 13곡");
-    expect(link).not.toHaveTextContent("점수 차");
-    expect(link).not.toHaveTextContent(`${MINUS}222.0`);
-  });
-
-  it("일본어는 우세·劣勢와 초안 문구로 같은 구조", async () => {
-    state.locale = "ja";
-    showDashboard();
-    const card = await screen.findByTestId("rival-conclusion");
-    expect(card).toHaveTextContent(`優勢`);
-    expect(card).toHaveTextContent(`劣勢`);
-    expect(card).toHaveTextContent("相手が7曲多く記録しています。");
-    expect(card).not.toHaveTextContent("総合点差");
   });
 });
 

@@ -15,11 +15,12 @@ import { RivalDashboard } from "@/components/rivals/RivalDashboard";
 import { RateDiffChip } from "@/components/rivals/RateDiffChip";
 import { CompareScoreAside } from "@/components/rivals/CompareScoreAside";
 import { Segment } from "@/components/rivals/Segment";
-import { DEFAULT_CHART, DEFAULT_TAB, type DashChart, type DashTab } from "@/lib/rival-dashboard";
+import { DEFAULT_CHART, type DashChart } from "@/lib/rival-dashboard";
 import { fetchCompareCharts, fetchCompareRating, rivalKeys } from "@/lib/rivals";
 import { useTranslations } from "next-intl";
 
-type View = "rating" | "charts";
+/** 아래쪽 전환: 달성률 격차(기본) | 레이팅 목록 | 곡별 승패 */
+export type CompareView = "gap" | "rating" | "charts";
 type Group = "single" | "other";
 
 const RESULTS: readonly { value: RivalResult; key: "resultWin" | "resultLose" | "resultTie" | "resultTheirs"; count: "win" | "lose" | "tie" | "theirsOnly" }[] = [
@@ -75,36 +76,32 @@ function RatingCompareLine({ row, jackets }: { row: RivalRatingRow; jackets: Ret
 }
 
 /**
- * 라이벌 비교 화면(D56). 머리: 나 총점 · 승·패·무 · 상대 총점. 보기: 상대 레이팅 목록에 내 점수 나란히 / 곡별 승패.
+ * 라이벌 비교 화면(D56). 위는 대시보드(점수 비교 · 속성별 승패), 아래는 세 칸 전환이다.
+ * `달성률 격차`(기본) | `레이팅 목록`(상대 목록에 내 점수 나란히, 단일/그 외) | `곡별 승패`.
+ * 고른 칸의 내용만 보인다(2026-12-24 개정, D67).
  * 승패·점수는 서버가 계산한 값을 그대로 쓴다(화면에서 다시 계산하지 않는다).
  */
 export function RivalCompareView({
   viewerId,
   targetId,
-  initialView = "rating",
-  tab: tabProp,
-  onTabChange,
+  initialView = "gap",
   chart: chartProp,
   onChartChange,
 }: {
   viewerId: number;
   targetId: number;
-  initialView?: View;
-  /** 대시보드의 탭·차트. 주소(`?tab=&chart=`)가 쥐는 값이다. 주지 않으면 이 화면이 스스로 갖는다(처음은 우세·막대) */
-  tab?: DashTab;
-  onTabChange?: (tab: DashTab) => void;
+  initialView?: CompareView;
+  /** 대시보드의 차트. 주소(`?chart=`)가 쥐는 값이다. 주지 않으면 이 화면이 스스로 갖는다(처음은 막대) */
   chart?: DashChart;
   onChartChange?: (chart: DashChart) => void;
 }) {
   const t = useTranslations("Rival");
   const tc = useTranslations();
-  const [view, setView] = useState<View>(initialView);
+  const [view, setView] = useState<CompareView>(initialView);
   const [group, setGroup] = useState<Group>("single");
   const [result, setResult] = useState<RivalResult>("LOSE");
   const [page, setPage] = useState(0);
-  const [localTab, setLocalTab] = useState<DashTab>(DEFAULT_TAB);
   const [localChart, setLocalChart] = useState<DashChart>(DEFAULT_CHART);
-  const tab = tabProp ?? localTab;
   const chart = chartProp ?? localChart;
   const jackets = useJackets();
 
@@ -161,24 +158,25 @@ export function RivalCompareView({
         viewerId={viewerId}
         targetId={targetId}
         rating={data}
-        tab={tab}
-        onTabChange={(next) => (onTabChange ? onTabChange(next) : setLocalTab(next))}
         chart={chart}
         onChartChange={(next) => (onChartChange ? onChartChange(next) : setLocalChart(next))}
-        jackets={jackets}
       />
 
-      <Segment<View>
+      <Segment<CompareView>
+        tall
+        fit
         label={t("viewAria")}
-        items={[{ value: "rating", text: t("viewRating") }, { value: "charts", text: t("viewCharts") }]}
+        items={[{ value: "gap", text: t("rateGapTitle") }, { value: "rating", text: t("viewRating") }, { value: "charts", text: t("viewCharts") }]}
         value={view}
         onChange={setView}
       />
 
-      {view === "rating" ? (
+      {view === "gap" ? (
+        <CatchUpSection nickname={data.nickname} rows={[...data.single, ...data.other]} jackets={jackets} />
+      ) : view === "rating" ? (
         <section aria-label={t("viewRating")} className="flex flex-col gap-3">
-          <CatchUpSection nickname={data.nickname} rows={[...data.single, ...data.other]} jackets={jackets} />
           <Segment<Group>
+            tall
             label={t("groupAria")}
             items={[{ value: "single", text: t("groupSingle") }, { value: "other", text: t("groupOther") }]}
             value={group}
@@ -199,6 +197,7 @@ export function RivalCompareView({
         <section aria-label={t("viewCharts")} className="flex flex-col gap-3">
           <Segment<RivalResult>
             nowrap
+            tall
             label={t("resultAria")}
             items={RESULTS.map((r) => ({ value: r.value, text: t(r.key, { n: counts ? counts[r.count] : "–" }) }))}
             value={result}

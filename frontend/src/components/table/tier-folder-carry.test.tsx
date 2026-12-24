@@ -67,15 +67,15 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
   describe("필터가 이동에 실린다", () => {
     it("싣고 온 속성 필터로 시작해 그 폴더에서 같은 필터로 결과를 보여 준다", async () => {
       renderView(COMPLEX);
-      expect(await screen.findByRole("heading", { name: /5\.8\s*1개/ })).toBeInTheDocument(); // 2곡 중 복합 1곡
+      expect(await screen.findByText("기록 0/1")).toBeInTheDocument(); // 2곡 중 복합 1곡
       expect(screen.getAllByText("5.8복합곡").length).toBeGreaterThan(0);
       expect(screen.queryByText("5.8단일곡")).toBeNull();
     });
 
-    it("아래 이웃 버튼: 걸린 필터를 쿼리로 싣고 replace 한다", async () => {
+    it("목록 끝의 이웃 링크: 걸린 필터를 쿼리로 싣고 replace 한다", async () => {
       renderView(COMPLEX);
-      await screen.findByRole("heading", { name: /5\.8\s*1개/ });
-      fireEvent.click(within(bar()).getByRole("button", { name: "다음 난이도 5.9" }));
+      await screen.findByText("기록 0/1");
+      fireEvent.click(within(bar()).getByRole("link", { name: "다음 난이도 5.9" }));
       expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/5.9?rec=all&pat=%EB%B3%B5%ED%95%A9", { scroll: false });
       expect(peekFilterCarried()).toBe(true);
       // 실린 주소를 도착 화면이 그대로 읽는다
@@ -85,7 +85,7 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
 
     it("좌우 스와이프도 같은 주소로 이동한다 (기존 스와이프 규칙 그대로)", async () => {
       renderView(COMPLEX);
-      await screen.findByRole("heading", { name: /5\.8\s*1개/ });
+      await screen.findByText("기록 0/1");
       fireEvent.touchStart(area(), { touches: [{ clientX: 200, clientY: 300 }] });
       fireEvent.touchEnd(area(), { changedTouches: [{ clientX: 120, clientY: 300 }] });
       expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/5.9?rec=all&pat=%EB%B3%B5%ED%95%A9", { scroll: false });
@@ -96,7 +96,7 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
 
     it("난이도 칩 띠의 링크 주소에도 필터가 실린다", async () => {
       renderView(COMPLEX);
-      await screen.findByRole("heading", { name: /5\.8\s*1개/ });
+      await screen.findByText("기록 0/1");
       const link = within(screen.getByRole("navigation", { name: "난이도 목록" })).getByRole("link", { name: /5\.9/ });
       expect(decodeURIComponent(link.getAttribute("href") ?? "")).toBe("/table/folder/5.9?rec=all&pat=복합");
       fireEvent.click(link);
@@ -105,8 +105,8 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
 
     it("정렬·평균 계산도 같이 간다", async () => {
       renderView({ ...COMPLEX, sort: "title", includeZero: true });
-      await screen.findByRole("heading", { name: /5\.8\s*1개/ });
-      fireEvent.click(within(bar()).getByRole("button", { name: "다음 난이도 5.9" }));
+      await screen.findByText("기록 0/1");
+      fireEvent.click(within(bar()).getByRole("link", { name: "다음 난이도 5.9" }));
       const query = new URLSearchParams((replaceMock.mock.calls[0][0] as string).split("?")[1]);
       expect(query.get("sort")).toBe("title");
       expect(query.get("zero")).toBe("1");
@@ -114,8 +114,8 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
 
     it("필터가 없으면 주소는 예전과 같고 표시도 남기지 않는다", async () => {
       renderView(null);
-      await screen.findByRole("heading", { name: /5\.8\s*2개/ });
-      fireEvent.click(within(bar()).getByRole("button", { name: "다음 난이도 5.9" }));
+      await screen.findByText("기록 0/2");
+      fireEvent.click(within(bar()).getByRole("link", { name: "다음 난이도 5.9" }));
       expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/5.9", { scroll: false });
       expect(peekFilterCarried()).toBe(false);
     });
@@ -125,30 +125,30 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
     it("필터를 싣고 옮겨 온 직후에만 뜬다", async () => {
       markFilterCarried(); // 이동 직전에 이전 화면이 남기는 표시
       renderView(COMPLEX);
-      await screen.findByRole("heading", { name: /5\.8\s*1개/ });
+      await screen.findByText("기록 0/1");
       expect(await screen.findByText("필터가 적용되어 있습니다. 초기화할까요?")).toBeInTheDocument();
       expect(peekFilterCarried()).toBe(false); // 한 번 쓰면 지워진다 -> 같은 이동에 다시 뜨지 않는다
     });
 
     it("표시 없이 열면(새로고침·링크 열기) 필터가 실려 있어도 뜨지 않는다", async () => {
       renderView(COMPLEX);
-      await screen.findByRole("heading", { name: /5\.8\s*1개/ });
+      await screen.findByText("기록 0/1");
       expect(regionNotice()).toBeNull();
     });
 
     it("필터가 없으면 뜨지 않는다", async () => {
       markFilterCarried();
       renderView(EMPTY);
-      await screen.findByRole("heading", { name: /5\.8\s*2개/ });
+      await screen.findByText("기록 0/2");
       expect(regionNotice()).toBeNull();
     });
 
     it("`초기화`를 누르면 필터가 풀려 전체 곡이 보이고 안내가 사라진다", async () => {
       markFilterCarried();
       renderView(COMPLEX);
-      await screen.findByRole("heading", { name: /5\.8\s*1개/ });
+      await screen.findByText("기록 0/1");
       fireEvent.click(await screen.findByRole("button", { name: "필터 초기화" }));
-      expect(await screen.findByRole("heading", { name: /5\.8\s*2개/ })).toBeInTheDocument();
+      expect(await screen.findByText("기록 0/2")).toBeInTheDocument();
       expect(screen.getAllByText("5.8단일곡").length).toBeGreaterThan(0);
       expect(regionNotice()).toBeNull();
     });
@@ -158,13 +158,13 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
     it("첫 이동에서는 뜨고, 초기화하지 않고 다시 옮기면(필터는 이어진 채) 뜨지 않는다", async () => {
       markFilterCarried();
       const first = renderView(COMPLEX);
-      await screen.findByRole("heading", { name: /5\.8\s*1개/ });
+      await screen.findByText("기록 0/1");
       expect(await screen.findByText("필터가 적용되어 있습니다. 초기화할까요?")).toBeInTheDocument();
       first.unmount();
 
       markFilterCarried(); // 두 번째 이동: 필터는 그대로 실려 온다
       renderView(COMPLEX, "5.9");
-      await screen.findByRole("heading", { name: /5\.9\s*1개/ });
+      await screen.findByText("기록 0/1");
       expect(screen.getAllByText("5.9복합곡").length).toBeGreaterThan(0); // 필터는 계속 이어진다
       expect(regionNotice()).toBeNull();
       expect(peekFilterCarried()).toBe(false); // 표시는 그래도 지워진다
@@ -179,7 +179,7 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
       const guard = render(<TableAreaGuard />); // /table 레이아웃이 살아 있는 동안은 지우지 않는다
       markFilterCarried();
       const second = renderView(COMPLEX, "5.9");
-      await screen.findByRole("heading", { name: /5\.9\s*1개/ });
+      await screen.findByText("기록 0/1");
       expect(regionNotice()).toBeNull();
       second.unmount();
 
@@ -193,7 +193,7 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
       markFilterCarried();
       const first = renderView(COMPLEX);
       fireEvent.click(await screen.findByRole("button", { name: "필터 초기화" }));
-      await screen.findByRole("heading", { name: /5\.8\s*2개/ });
+      await screen.findByText("기록 0/2");
       first.unmount();
 
       markFilterCarried();
@@ -204,7 +204,7 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
     it("필터가 없어 안내가 뜨지 않은 이동은 \"보여 줬다\"로 치지 않는다", async () => {
       markFilterCarried();
       const first = renderView(EMPTY);
-      await screen.findByRole("heading", { name: /5\.8\s*2개/ });
+      await screen.findByText("기록 0/2");
       first.unmount();
 
       markFilterCarried();

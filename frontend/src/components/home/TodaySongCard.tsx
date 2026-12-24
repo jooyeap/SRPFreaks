@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ErrorRetry } from "@/components/ErrorRetry";
@@ -8,23 +9,20 @@ import { RecordDialog } from "@/components/record/RecordDialog";
 import type { RecordChart } from "@/components/record/RecordForm";
 import { SongJacket } from "@/components/SongJacket";
 import { ChartBadge } from "@/components/table/Badges";
-import { StageBadge } from "@/components/table/StageBadge";
 import type { TierGroupResponse } from "@/lib/api-types";
 import { allGroupsKey, decidedGroups, fetchAllTierGroups, fetchDifficultyTables, pickRatingTable, tableKeys } from "@/lib/difficulty-table";
-import { patternLabel } from "@/lib/chart-labels";
-import { formatRate, formatTier } from "@/lib/format";
+import { formatTier } from "@/lib/format";
 import { useJackets } from "@/lib/jackets";
 import { playDayKey } from "@/lib/play-day";
 import { fetchMyPlayLevel, skillKeys } from "@/lib/rating";
 import { rateWithUnit } from "@/lib/rating-simulation";
-import { fetchSongDetail, formatBpm, songKeys } from "@/lib/songs";
 import { findPinned, pickTodaySong, type TodayPick } from "@/lib/today-song";
-import { readTodayCollapsed, readTodayPin, writeTodayCollapsed, writeTodayPin } from "@/lib/today-song-store";
+import { readTodayPin, writeTodayPin } from "@/lib/today-song-store";
 
 /**
- * 홈의 `오늘의 노래` 카드 (D126). 레이팅 요약 아래, 내 평균 난이도 폴더 위에 놓인다.
+ * 홈의 `오늘의 노래` 한 줄 (D126, 2026-12-24 개정). 묶음 카드(HomePlayCard)의 윗줄이라 테두리는 그리지 않는다.
  * 데이터는 홈이 이미 쓰는 쿼리(서열표 전체 묶음, 내 평균 난이도)와 같은 키라서 캐시를 함께 쓰고, 새 API는 없다.
- * 평균을 모르거나(기록이 적음) 고를 곡이 없으면 카드를 그리지 않는다(폴더 히어로와 같은 방식).
+ * 평균을 모르거나(기록이 적음) 고를 곡이 없으면 이 줄을 그리지 않는다(폴더 카드와 같은 방식).
  * 불러오는 동안에도 그리지 않는다: 틀을 먼저 그리면 숨겨질 때 화면이 밀려서다.
  */
 export function TodaySongCard({ userId }: { userId: number }) {
@@ -53,6 +51,7 @@ export function TodaySongCard({ userId }: { userId: number }) {
           void groups.refetch();
         }}
         retrying={tables.isFetching || groups.isFetching}
+        className="p-3"
       >
         {t("loadFailed")}
       </ErrorRetry>
@@ -96,62 +95,19 @@ function TodaySongBody({ userId, groups, average }: { userId: number; groups: re
   if (!pick) {
     return null;
   }
-  return <TodaySongView userId={userId} pick={pick} />;
+  return <TodaySongView pick={pick} />;
 }
 
-/**
- * 접기·펼치기 버튼의 두 줄 화살표(chevrons-up / chevrons-down 모양).
- * 다른 아이콘(BackArrow 등)처럼 인라인 SVG로 그리고, 색은 글자색(currentColor)을 따른다.
- * 글자(`접기`/`펼치기`)가 버튼 이름이라 화살표는 장식이다(aria-hidden).
- */
-function ChevronsIcon({ up }: { up: boolean }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {up ? <path d="m17 11-5-5-5 5m10 7-5-5-5 5" /> : <path d="m7 6 5 5 5-5M7 13l5 5 5-5" />}
-    </svg>
-  );
-}
-
-function TodaySongView({ userId, pick }: { userId: number; pick: TodayPick }) {
+/** 재킷 · 곡 정보 · `+ 기록` 한 줄. 아티스트·BPM·속성은 곡 상세에 있어 여기서는 뺐다. */
+function TodaySongView({ pick }: { pick: TodayPick }) {
   const t = useTranslations("TodaySong");
   const tRoot = useTranslations();
   const jackets = useJackets();
   const { entry, tier } = pick;
-  const [collapsed, setCollapsed] = useState(() => readTodayCollapsed(userId));
   const [recording, setRecording] = useState<RecordChart | null>(null);
 
-  const toggle = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    writeTodayCollapsed(userId, next);
-  };
-
   const mine = entry.mine;
-  const stateText = mine ? `${mine.stage} ${rateText(mine.rate)}` : t("unplayed");
   const jacketUrl = jackets.urlOf(entry.songId);
-  // 이미지가 없을 때(설정이 꺼져 있거나 재킷이 없는 곡)는 곡명 첫 글자 타일이 자리를 지킨다
-  const jacket = (size: string) => (
-    <SongJacket url={jacketUrl} title={entry.title} className={`${size} rounded-xl`}>
-      {jacketUrl ? null : (
-        <span className="absolute inset-0 flex items-center justify-center font-num text-lg font-bold text-fg-sub">
-          {Array.from(entry.title)[0] ?? ""}
-        </span>
-      )}
-    </SongJacket>
-  );
-  const toggleButton = (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-expanded={!collapsed}
-      aria-controls="today-song-body"
-      className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-ctl px-3 text-[13px] font-semibold text-fg hover:bg-table-head"
-    >
-      {collapsed ? t("expand") : t("collapse")}
-      <ChevronsIcon up={!collapsed} />
-    </button>
-  );
-
   const chart: RecordChart = {
     songDifficultyId: entry.songDifficultyId,
     songId: entry.songId,
@@ -165,95 +121,43 @@ function TodaySongView({ userId, pick }: { userId: number; pick: TodayPick }) {
   };
 
   return (
-    <section aria-label={t("title")} className="rounded-2xl border border-line bg-card p-4">
-      {collapsed ? (
-        <div className="flex items-center gap-3">
-          {jacket("size-10")}
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[11px] font-semibold text-fg-sub">{t("title")}</h2>
-            <p className="truncate text-sm font-bold text-fg">{entry.title}</p>
-            <p className="truncate text-xs text-fg-sub">
-              {t("collapsedLine", { tier: formatTier(tier, tRoot), pattern: entry.pattern ? patternLabel(entry.pattern, tRoot) : "", state: stateText })}
-            </p>
-          </div>
-          {toggleButton}
-        </div>
-      ) : (
-        <div id="today-song-body" className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-fg-sub">{t("title")}</h2>
-            {toggleButton}
-          </div>
-          <div className="flex gap-3">
-            {jacket("size-[72px]")}
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 break-keep text-lg font-bold leading-snug text-fg">{entry.title}</p>
-              <SongMeta songId={entry.songId} />
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <ChartBadge part={entry.part} difficulty={entry.difficulty} level={entry.level} />
-              </p>
-            </div>
-          </div>
-          <p className="flex flex-wrap gap-2 text-xs text-fg">
-            <Pill>
-              {t("tierLabel")} <b className="font-num">{formatTier(tier, tRoot)}</b>
-            </Pill>
-            {entry.pattern ? <Pill>{patternLabel(entry.pattern, tRoot)}</Pill> : null}
+    <section aria-label={t("title")} className="flex items-center gap-3 p-3">
+      <div className="relative flex min-w-0 flex-1 items-center gap-3">
+        {/* 이미지가 없을 때(설정이 꺼져 있거나 재킷이 없는 곡)는 곡명 첫 글자 타일이 자리를 지킨다 */}
+        <SongJacket url={jacketUrl} title={entry.title} className="size-14 rounded-xl">
+          {jacketUrl ? null : (
+            <span className="absolute inset-0 flex items-center justify-center font-num text-lg font-bold text-fg-sub">
+              {Array.from(entry.title)[0] ?? ""}
+            </span>
+          )}
+        </SongJacket>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[11px] font-semibold text-fg-sub">
+            {t("title")} · <span className="whitespace-nowrap">{mine ? `${mine.stage} ${rateWithUnit(mine.rate)}` : t("unplayed")}</span>
+          </h2>
+          <p className="truncate text-[15px] font-bold text-fg">
+            {/* 링크 이름은 곡명만 두고, 투명한 ::after로 재킷과 글자 전체를 누르는 칸으로 넓힌다 */}
+            <Link href={`/songs/${entry.songId}?from=table&chart=${entry.songDifficultyId}`} className="after:absolute after:inset-0 after:content-['']">
+              {entry.title}
+            </Link>
           </p>
-          <MyRecordBox pick={pick} />
-          <button
-            type="button"
-            onClick={() => setRecording(chart)}
-            className="min-h-11 rounded-xl bg-chip-on-bg px-4 text-sm font-bold text-chip-on-fg hover:opacity-90"
-          >
-            {t("record")}
-          </button>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-sub">
+            <ChartBadge part={entry.part} difficulty={entry.difficulty} level={entry.level} />
+            <span className="whitespace-nowrap font-num font-semibold">
+              <span className="sr-only">{t("tierLabel")} </span>
+              {formatTier(tier, tRoot)}
+            </span>
+          </p>
         </div>
-      )}
+      </div>
+      <button
+        type="button"
+        onClick={() => setRecording(chart)}
+        className="min-h-11 shrink-0 whitespace-nowrap rounded-xl border border-ctl px-3 text-[13px] font-bold text-fg hover:bg-table-head"
+      >
+        {t("record")}
+      </button>
       <RecordDialog chart={recording} onClose={() => setRecording(null)} />
     </section>
-  );
-}
-
-const Pill = ({ children }: { children: React.ReactNode }) => (
-  <span className="inline-flex min-h-6 items-center gap-1 rounded-lg border border-line px-2.5">{children}</span>
-);
-
-const rateText = (rate: number) => rateWithUnit(rate);
-
-/** 아티스트 · BPM. 곡 상세(캐시 공유)에서 읽고, 못 받거나 값이 없으면 그 부분을 생략한다. */
-function SongMeta({ songId }: { songId: number }) {
-  const song = useQuery({ queryKey: songKeys.detail(songId), queryFn: ({ signal }) => fetchSongDetail(songId, signal), staleTime: 60_000 });
-  const t = useTranslations("TodaySong");
-  const parts: string[] = [];
-  if (song.data?.artist) {
-    parts.push(song.data.artist);
-  }
-  if (song.data && (song.data.bpmMin !== null || song.data.bpmMax !== null)) {
-    parts.push(t("bpm", { bpm: formatBpm(song.data.bpmMin, song.data.bpmMax) }));
-  }
-  return parts.length > 0 ? <p className="mt-0.5 break-keep text-sm text-fg-sub">{parts.join(" · ")}</p> : null;
-}
-
-/**
- * `내 기록` 상자: 단계 + 달성률, 기록이 없으면 `미플레이`.
- * 목표 달성률과 `달성 시 레이팅`은 사용자 요청으로 뺐다(2026-12-23).
- * 한쪽만 남아 상자는 왼쪽 정렬로 전폭을 쓴다(360px에서도 한 줄).
- */
-function MyRecordBox({ pick }: { pick: TodayPick }) {
-  const t = useTranslations("TodaySong");
-  const mine = pick.entry.mine;
-  return (
-    <div className="rounded-xl bg-table-head p-3">
-      <p className="text-xs text-fg-sub">{t("myRecord")}</p>
-      {mine ? (
-        <p className="mt-1 flex items-center gap-2">
-          <StageBadge stage={mine.stage} />
-          <span className="font-num text-base font-bold text-fg">{mine.rate >= 100 ? formatRate(mine.rate) : rateWithUnit(mine.rate)}</span>
-        </p>
-      ) : (
-        <p className="mt-1 text-base font-bold text-fg">{t("unplayed")}</p>
-      )}
-    </div>
   );
 }
