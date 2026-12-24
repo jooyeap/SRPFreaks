@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeDashboard } from "@/components/home/HomeDashboard";
 import { ProgressTiles } from "@/components/home/ProgressTiles";
-import type { ChartFolderListResponse, ChartFolderResponse, DifficultyTableResponse, PageResponse, SkillResponse, TableEntryResponse, TierGroupResponse } from "@/lib/api-types";
+import type { DifficultyTableResponse, PageResponse, SkillResponse, TableEntryResponse, TierGroupResponse } from "@/lib/api-types";
 import type { ProgressGroup } from "@/lib/difficulty-table";
 import { PROGRESS_PATTERN_KEY, resetProgressPatternForTest } from "@/lib/progress-pattern";
 import { WELCOME_HIDDEN_KEY, resetWelcomeGuideForTest } from "@/lib/welcome-guide";
@@ -26,12 +26,6 @@ const groups = [
   tierGroup(5.0, [entry("이중", "S+"), entry("레이팅 제외", "EXC")]),
 ];
 
-function folder(over: Partial<ChartFolderResponse>): ChartFolderResponse {
-  return { lo: 9.5, hi: 9.99, total: 10, recorded: 6, exc: 1, fc: 1, ss: 1, sPlus: 0, s: 2, belowS: 1, averageRecorded: 90, averageWithZero: 54, subFolders: [], ...over };
-}
-const allFolders: ChartFolderListResponse = { totalSongs: 30, totalCharts: 30, versions: [], folders: [folder({ total: 30 })], patternCounts: { 단일: 12, 복합: 10, 이중: 5, 삼중: 1 } };
-const singleFolders: ChartFolderListResponse = { ...allFolders, totalCharts: 12, folders: [folder({ total: 12, recorded: 2, exc: 2, fc: 0, ss: 0, s: 0, belowS: 0 })] };
-
 /** 도넛 오른쪽 `기록 4 / 5곡`. 숫자가 여러 노드로 나뉘어 있어 글자 전체로 찾는다 */
 const donutRecord = (text: string) => {
   const [recorded, total] = text.split("/");
@@ -41,7 +35,6 @@ const donutRecord = (text: string) => {
 describe("홈 진행도 속성 필터", () => {
   const fetchMock = vi.fn<typeof fetch>();
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
-  const folderUrls: string[] = [];
 
   function renderHome() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -54,7 +47,6 @@ describe("홈 진행도 속성 필터", () => {
 
   beforeEach(() => {
     fetchMock.mockReset();
-    folderUrls.length = 0;
     vi.stubGlobal("fetch", fetchMock);
     localStorage.clear();
     resetProgressPatternForTest();
@@ -62,10 +54,6 @@ describe("홈 진행도 속성 필터", () => {
     localStorage.setItem(WELCOME_HIDDEN_KEY, "1");
     fetchMock.mockImplementation((input) => {
       const url = String(input);
-      if (url.includes("/songs/chart-folders")) {
-        folderUrls.push(url);
-        return Promise.resolve(json(url.includes("pattern=") ? singleFolders : allFolders));
-      }
       if (url.includes("/skills/me")) return Promise.resolve(json(skill));
       if (url.includes("/notices") || url.includes("/players")) return Promise.resolve(json({ content: [], page: 0, size: 5, totalElements: 0, totalPages: 0 } as PageResponse<unknown>));
       if (url.includes("/entries")) return Promise.resolve(json({ content: groups, page: 0, size: 20, totalElements: 2, totalPages: 1 } as PageResponse<TierGroupResponse>));
@@ -81,7 +69,7 @@ describe("홈 진행도 속성 필터", () => {
     return within(await screen.findByRole("group", { name: "속성 필터" }));
   }
 
-  it("서열표 탭: 칩마다 채보 수가 붙고(속성 없는 채보는 전체에만), 속성을 고르면 링·난이도 행이 다시 집계되고 채보 없는 행은 숨는다", async () => {
+  it("칩마다 채보 수가 붙고(속성 없는 채보는 전체에만), 속성을 고르면 링·난이도 행이 다시 집계되고 채보 없는 행은 숨는다", async () => {
     renderHome();
     const bar = await chips();
     expect(bar.getByRole("button", { name: "전체 5" })).toHaveAttribute("aria-pressed", "true");
@@ -134,24 +122,6 @@ describe("홈 진행도 속성 필터", () => {
     expect(bar.getByRole("button", { name: "전체 5" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(bar.getByRole("button", { name: "단일 2" }));
     expect(bar.getByRole("button", { name: "단일 2" })).toHaveAttribute("aria-pressed", "true");
-  });
-
-  it("곡 목록 탭: 칩 숫자는 서버의 속성별 개수이고, 속성을 고르면 서버에 pattern을 보내 다시 받는다", async () => {
-    renderHome();
-    fireEvent.click(await screen.findByRole("button", { name: "곡 목록" }));
-    const bar = await chips();
-    expect(bar.getByRole("button", { name: "전체 30" })).toBeInTheDocument();
-    expect(bar.getByRole("button", { name: "단일 12" })).toBeInTheDocument();
-    // 처음에는 속성 없이 받는다
-    expect(folderUrls.every((u) => !u.includes("pattern="))).toBe(true);
-
-    const singleChip = bar.getByRole("button", { name: "단일 12" });
-    fireEvent.click(singleChip);
-    await waitFor(() => expect(folderUrls.some((u) => u.includes("pattern=%EB%8B%A8%EC%9D%BC"))).toBe(true));
-    expect(await donutRecord("2/12")).toBeInTheDocument(); // 서버가 거른 폴더 합계
-    // 새 속성을 받는 동안 카드가 불러오는 상태를 거쳐도 칩은 다시 만들어지지 않는다(키보드 초점 유지)
-    expect(singleChip).toBeInTheDocument();
-    expect(bar.getByRole("button", { name: "전체 30" })).toBeInTheDocument(); // 칩 숫자는 흔들리지 않는다
   });
 
   it("고른 속성의 채보가 없으면 빈 도넛 대신 안내를 보인다", async () => {
