@@ -7,6 +7,7 @@ import { RecordDeleteProvider } from "@/components/RecordDeleteProvider";
 import { ToastProvider } from "@/components/Toast";
 import type { RecordChart } from "@/components/record/RecordForm";
 import { clearAccessToken } from "@/lib/auth-token";
+import { resetHistoryLayersForTest } from "@/lib/history-layers";
 import type { RecordResponse } from "@/lib/records";
 
 const chart: RecordChart = { songDifficultyId: 42, title: "테스트곡", part: "GUITAR", difficulty: "MASTER", level: 9.5 };
@@ -44,7 +45,10 @@ describe("기록 수정 / 삭제", () => {
   const onClose = vi.fn();
   let client: QueryClient;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // 앞 테스트의 창이 사라지며 부른 history.back()이 늦게 도착해 이 테스트의 창을 닫지 않게 기다린다
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    resetHistoryLayersForTest();
     clearAccessToken();
     fetchMock.mockReset();
     onClose.mockReset();
@@ -155,17 +159,124 @@ describe("기록 수정 / 삭제", () => {
     expect(screen.getByLabelText("달성률")).toHaveValue("9125");
   });
 
-  it("입력한 값이 있으면 창 바깥을 눌러도 닫히지 않고, 달성률 칸에 커서가 있다", async () => {
-    renderDialog();
-    await openEdit();
-    expect(screen.getByLabelText("달성률")).toHaveFocus();
-    const dialog = screen.getByRole("dialog", { hidden: true });
-    fireEvent.click(dialog); // 바깥(::backdrop) 클릭은 dialog 자신이 target이다. 아직 값이 같으니 닫힌다
-    expect(onClose).toHaveBeenCalledTimes(1);
-    onClose.mockClear();
-    fireEvent.change(screen.getByLabelText("달성률"), { target: { value: "95" } });
-    fireEvent.click(dialog);
-    await waitFor(() => expect(onClose).not.toHaveBeenCalled());
+  describe("입력 중인 값 지키기", () => {
+    const outer = () => screen.getByRole("dialog", { name: /기록 (등록|수정)/, hidden: true });
+    const discard = () => screen.queryByRole("dialog", { name: "입력한 내용을 버릴까요?" });
+    // 실제 브라우저가 Esc를 눌렀을 때 창에 보내는 이벤트(jsdom은 Esc로 dialog를 닫지 않는다)
+    const pressEsc = () => fireEvent(outer(), new Event("cancel", { cancelable: true }));
+    const waysToClose: [string, () => void][] = [
+      ["Esc", () => void pressEsc()],
+      ["취소 버튼", () => void fireEvent.click(screen.getByRole("button", { name: "취소" }))],
+      ["바깥 누르기", () => void fireEvent.click(outer())], // ::backdrop 클릭은 dialog 자신이 target이다
+    ];
+    const type = (value: string) => fireEvent.change(screen.getByLabelText("달성률"), { target: { value } });
+
+    it("열면 달성률 칸에 커서가 있다", async () => {
+      renderDialog();
+      await openEdit();
+      expect(screen.getByLabelText("달성률")).toHaveFocus();
+    });
+
+    it.each(waysToClose)("%s: 바뀐 값이 없으면 묻지 않고 바로 닫는다", async (_name, closeBy) => {
+      renderDialog();
+      await openEdit();
+      closeBy();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(discard()).toBeNull();
+    });
+
+    it.each(waysToClose)("%s: 고친 값이 있으면 먼저 묻고, 취소하면 값과 초점이 그대로다", async (_name, closeBy) => {
+      renderDialog();
+      await openEdit();
+      type("95");
+      closeBy();
+      const confirm = discard();
+      expect(confirm).not.toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+
+      fireEvent.click(within(confirm!).getByRole("button", { name: "취소" }));
+      await waitFor(() => expect(discard()).toBeNull());
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("달성률")).toHaveValue("95");
+      expect(screen.getByLabelText("달성률")).toHaveFocus();
+    });
+
+    it("`입력 버리기`를 누르면 닫는다", async () => {
+      renderDialog();
+      await openEdit();
+      type("95");
+      pressEsc();
+      fireEvent.click(within(discard()!).getByRole("button", { name: "입력 버리기" }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("고쳤다가 처음 값으로 되돌리면 묻지 않는다", async () => {
+      renderDialog();
+      await openEdit();
+      type("95");
+      type("9125");
+      pressEsc();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("새 기록 등록에서 메모만 적어도 묻는다", async () => {
+      renderDialog();
+      await screen.findByRole("button", { name: "기존 기록 수정" }); // 기록을 다 불러온 뒤의 폼
+      await screen.findByLabelText("달성률");
+      fireEvent.change(screen.getByLabelText("메모 (선택)"), { target: { value: "메모" } });
+      pressEsc();
+      expect(discard()).not.toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("뒤로 가기: 고친 값이 있으면 닫지 않고 묻고, 취소한 뒤 다시 뒤로 가도 또 묻는다", async () => {
+      renderDialog();
+      await openEdit();
+      type("95");
+      window.history.back();
+      await waitFor(() => expect(discard()).not.toBeNull());
+      fireEvent.click(within(discard()!).getByRole("button", { name: "취소" }));
+      await waitFor(() => expect(discard()).toBeNull());
+      // 확인 창이 쌓은 칸이 걷힐 때까지 기다린다(뒤로 가기가 겹치지 않게)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      window.history.back();
+      await waitFor(() => expect(discard()).not.toBeNull());
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("달성률")).toHaveValue("95");
+    });
+
+    it("브라우저가 창을 직접 닫아 버려도 고친 값이 있으면 다시 연다", async () => {
+      const showModal = vi.fn(function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      });
+      HTMLDialogElement.prototype.showModal = showModal;
+      try {
+        renderDialog();
+        await openEdit();
+        type("95");
+        const dialog = outer();
+        showModal.mockClear();
+        dialog.removeAttribute("open");
+        fireEvent(dialog, new Event("close"));
+        expect(showModal).toHaveBeenCalledTimes(1);
+        expect(onClose).not.toHaveBeenCalled();
+        expect(screen.getByLabelText("달성률")).toHaveValue("95");
+      } finally {
+        Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+      }
+    });
+
+    it("저장하고 나면 묻지 않는다", async () => {
+      renderDialog();
+      await openEdit();
+      type("9500");
+      fireEvent.click(screen.getByRole("button", { name: "수정 저장" }));
+      await screen.findByText("저장했습니다");
+      fireEvent(screen.getAllByRole("dialog", { hidden: true })[0], new Event("cancel", { cancelable: true }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(discard()).toBeNull();
+    });
   });
 
   it("수정 중인 기록의 등록 날짜를 보여 주고, 고친 적이 있으면 수정 날짜와 `수정됨`도 보여 준다", async () => {

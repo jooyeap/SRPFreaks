@@ -105,7 +105,7 @@ export function RecordForm({
   onSaved: (saved: RecordResponse, outcome: SaveOutcome) => void;
   onDeleted?: () => void;
   onCancel: () => void;
-  /** 입력값이 처음과 달라졌는지 알린다. 창이 바깥 클릭으로 닫혀 입력이 사라지는 일을 막는 데 쓴다 */
+  /** 입력값이 처음과 달라졌는지 알린다. 창이 확인 없이 닫혀 입력이 사라지는 일을 막는 데 쓴다 */
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useTranslations();
