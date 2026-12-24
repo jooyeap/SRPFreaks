@@ -1282,7 +1282,9 @@
     "listLead": "공개를 선택한 유저만 보입니다. 내 레이팅은 <l>설정</l>에서 공개할 수 있습니다.",
     "deleteModeOn": "기록 삭제 모드",
     "deleteModeOff": "삭제 모드 끝내기",
-    "me": "나"
+    "me": "나",
+    "myRank": "내 순위",
+    "goMyRow": "목록의 내 줄로 이동"
   },
   "Settings": {
     "nicknameSaved": "닉네임을 저장했습니다.",

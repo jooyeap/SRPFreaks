@@ -258,6 +258,11 @@ export interface PlayerSummaryResponse {
   totalScore: number;
 }
 
+/** 공개 목록에서의 내 줄(본인 전용, `/players/me`). 공개하지 않은 사용자면 player가 null이다. */
+export interface MyPlayerRankResponse {
+  player: PlayerSummaryResponse | null;
+}
+
 /** 유저 상세(읽기 전용): 닉네임과 그 유저의 레이팅 목록. 내 레이팅(/skills/me)과 같은 모양이다. */
 export interface PlayerDetailResponse {
   userId: number;

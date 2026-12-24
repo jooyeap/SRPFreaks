@@ -13,5 +13,6 @@ export default function PlayersPage() {
   if (status === "loading") {
     return <p className="text-sm text-fg-sub">{t("Common.loading")}</p>;
   }
-  return <PlayerListView viewerId={user?.id ?? ANONYMOUS_VIEWER_ID} />;
+  // 내 순위는 로그인했고 공개 프로필일 때만 요청한다
+  return <PlayerListView viewerId={user?.id ?? ANONYMOUS_VIEWER_ID} showMyRank={user?.profilePublic ?? false} />;
 }
