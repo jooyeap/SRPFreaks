@@ -225,13 +225,11 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
     expect(list).toHaveFocus();
   });
 
-  it("상태 줄의 `저장` 버튼과 도구 칩은 같은 계열의 테두리 칸이다", async () => {
+  it("상태 줄의 `저장`은 밑줄 글자 버튼이고 도구 칩은 테두리 칸이다", async () => {
     renderView();
     const save = await screen.findByRole("button", { name: "저장" });
-    const chip = screen.getByRole("button", { name: /목표 추산/ });
-    for (const cls of ["border", "border-ctl", "text-fg-sub", "rounded-xl", "font-bold", "text-[13px]"]) {
-      expect(save).toHaveClass(cls);
-      expect(chip).toHaveClass(cls);
-    }
+    expect(save).toHaveClass("underline", "min-h-11", "min-w-11");
+    expect(save).not.toHaveClass("border");
+    expect(screen.getByRole("button", { name: /목표 추산/ })).toHaveClass("border", "border-ctl", "rounded-xl");
   });
 });
