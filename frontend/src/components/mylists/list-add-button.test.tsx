@@ -95,6 +95,20 @@ describe("ListAddButton (곡 상세의 리스트에 추가, D76)", () => {
     expect(push).toHaveBeenCalledWith("/me?tab=list&view=mine");
   });
 
+  it("담기 전에는 `+ 리스트에 추가`, 담겨 있으면 `+` 대신 체크 아이콘이다 (높이 44px)", async () => {
+    const { unmount } = renderButton();
+    let button = await pressButton();
+    expect(button).toHaveTextContent("+리스트에 추가");
+    expect(button).toHaveClass("h-11", "rounded-xl");
+    unmount();
+
+    setlist = [setlistItem(10, 110)];
+    renderButton();
+    button = await pressButton();
+    expect(button).toHaveTextContent(/^리스트에 추가$/);
+    expect(button.querySelector("svg")).not.toBeNull();
+  });
+
   it("리스트가 0개이고 이미 세트리스트에 있으면 누를 때 세트리스트에서 뺀다 (예전 토글과 같다)", async () => {
     setlist = [setlistItem(10, 110)];
     renderButton();
