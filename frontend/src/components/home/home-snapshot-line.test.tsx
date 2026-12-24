@@ -57,6 +57,19 @@ describe("HomeSnapshotLine", () => {
     expect(screen.getByRole("button", { name: "오늘 기록 갱신" })).toBeInTheDocument();
   });
 
+  it("저장에 실패하면 서버 안내를 같은 줄 아래에 보이고 다시 누를 수 있다", async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) =>
+      init?.method === "POST"
+        ? Promise.resolve(json({ code: "CONFLICT", message: "저장할 수 없습니다.", timestamp: "t" }, 409))
+        : base(input, init),
+    );
+    renderLine();
+    fireEvent.click(await screen.findByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("저장할 수 없습니다.");
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
   it("점수가 같아 기록할 수 없으면 아무것도 그리지 않는다", async () => {
     status = { available: false, reason: "NO_CHANGE", replacesToday: false };
     const { container } = renderLine();

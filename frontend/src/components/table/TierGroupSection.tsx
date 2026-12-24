@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Collapse } from "@/components/Collapse";
 import { EntryCard } from "@/components/table/EntryCard";
 import { EntryRow, TableHeadRow } from "@/components/table/EntryRow";
+import { FolderSummaryBar } from "@/components/table/FolderSummaryBar";
 import { groupAverage } from "@/lib/difficulty-table";
 import { visiblePatternParts, type PatternPart } from "@/lib/folder-pattern-stats";
 import { patternLabel } from "@/lib/chart-labels";
@@ -92,7 +93,14 @@ export function TierGroupSection({
   showRecord = true,
   patternGroups = false,
   patternFilter = [],
+  progressHeader = false,
 }: {
+  /**
+   * true면 머리를 진행도 요약(FolderSummaryBar)으로 바꾼다. 폴더 화면(TierFolderView)만 쓴다(D113 개정).
+   * 기본(false)은 `5.8 48개` + 단계 칩 + 기록·평균 머리 그대로라 다른 화면은 바뀌지 않는다.
+   * 접고 펼치는 묶음(collapsible)에는 쓰지 않는다: 이 머리에는 펼치기 버튼이 없다.
+   */
+  progressHeader?: boolean;
   /**
    * true면 채보를 속성별 그룹(단일 → 복합 → 이중 → 삼중 → 기타)으로 나눠 그룹 머리글을 둔다(폴더 `목록` 탭, D114). 정렬(sort)은 그룹 안에서만 적용된다.
    * 0곡인 그룹은 흐리게 하고 곡 줄 없이 머리글만 둔다. 서열표 첫 화면(펼치는 묶음)은 false라 예전 그대로다.
@@ -171,6 +179,16 @@ export function TierGroupSection({
   return (
     <section aria-label={t("Chart.tierAria", { tier: title })} className="overflow-hidden rounded-2xl border border-line bg-card">
       {/* 묶음 전체가 한 단계 이상이면 곡 카드와 같은 왼쪽 막대와 배경을 머리에 준다. 단계 글자는 칩이 이미 보여 준다 */}
+      {progressHeader ? (
+        <header
+          data-stage={reached ?? undefined}
+          data-group-stage={reached ?? undefined}
+          className={`relative p-3 ${reached ? "stage-tint" : ""}`}
+        >
+          {reached && <span className="stage-bar absolute inset-y-0 left-0 w-1" aria-hidden="true" />}
+          <FolderSummaryBar group={group} includeZero={includeZero} />
+        </header>
+      ) : (
       <header
         data-stage={reached ?? undefined}
         data-group-stage={reached ?? undefined}
@@ -233,6 +251,7 @@ export function TierGroupSection({
           </span>
         </p>
       </header>
+      )}
 
       {collapsible ? (
         // 펼치고 접을 때 높이가 부드럽게 바뀌고 줄이 차례로 나타난다(D82 모션 PR 3, components/Collapse.tsx). 접을 수 없는 묶음(항상 펼침)은 처음부터 있으므로 움직이지 않는다
