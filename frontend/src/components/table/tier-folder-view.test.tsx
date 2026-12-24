@@ -113,10 +113,10 @@ describe("TierFolderView", () => {
     expect(area.className).not.toMatch(/(^| )overflow-x-clip( |$)/); // 조건 없는 clip만 두면 모르는 브라우저에서 통째로 무시된다
   });
 
-  it("묶음 화면에 난이도 칩 띠와 맨 아래 이웃 난이도 링크가 있다", async () => {
+  it("묶음 화면에 난이도 칩 띠와 아래 이웃 난이도 막대가 있다", async () => {
     renderView("5.8");
     await screen.findByText("기록 0/2");
-    expect(screen.getByRole("navigation", { name: "인접 난이도" })).toBeInTheDocument(); // 목록 끝의 이웃 링크
+    expect(screen.getByRole("navigation", { name: "인접 난이도" })).toBeInTheDocument(); // 아래 고정 이웃 버튼
     expect(screen.getByRole("navigation", { name: "난이도 목록" })).toBeInTheDocument();
   });
 
@@ -189,7 +189,7 @@ describe("TierFolderView", () => {
     expect(await screen.findByText("기록 0/1")).toBeInTheDocument();
     expect(screen.getAllByText("가곡").length).toBeGreaterThan(0); // 복합인 곡
     expect(screen.queryByText("나곡")).not.toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "인접 난이도" })).not.toBeInTheDocument(); // 필터에 맞는 이웃이 없으면 링크 줄도 없다
+    expect(screen.getByRole("navigation", { name: "인접 난이도" })).toBeInTheDocument();
   });
 
   it("추천·속성 칩도 걸리고, 조건에 맞는 채보가 없으면 안내를 보여 준다", async () => {
@@ -253,41 +253,59 @@ describe("TierFolderView", () => {
       expect(screen.queryByText("내 평균 난이도")).not.toBeInTheDocument();
     });
 
-    it("하단 고정 막대는 없고, 목록 끝에 고정되지 않은 링크 `‹ 5.0`과 `5.9 ›`가 있다 (D68 개정)", async () => {
+    it("아래 고정 알약: 왼쪽 구역은 바로 아래 난이도, 오른쪽 구역은 바로 위 난이도, 가운데는 지금 난이도와 기록 n/전체", async () => {
       renderView("5.8");
       await screen.findByText("기록 0/2");
-      expect(screen.queryByTestId("folder-pill")).not.toBeInTheDocument();
-      expect(document.documentElement.style.getPropertyValue("--bottom-bar-h")).toBe("");
-      const prev = within(bar()).getByRole("link", { name: "이전 난이도 5.0" });
-      const next = within(bar()).getByRole("link", { name: "다음 난이도 5.9" });
-      expect(prev).toHaveTextContent("‹ 5.0");
-      expect(next).toHaveTextContent("5.9 ›");
-      expect(prev).toHaveAttribute("href", "/table/folder/5.0");
-      expect(bar().className).not.toContain("fixed");
-      expect(prev.className).toContain("min-h-11");
-      expect(area().compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const prev = within(bar()).getByRole("button", { name: "이전 난이도 5.0" });
+      const next = within(bar()).getByRole("button", { name: "다음 난이도 5.9" });
+      expect(prev).toHaveTextContent("5.0");
+      expect(next).toHaveTextContent("5.9");
+      expect(within(bar()).getByTestId("folder-pill-center")).toHaveTextContent("5.80/2");
+      expect(bar().querySelector("button")).toBe(prev); // 왼쪽이 낮은 난이도
     });
 
-    it("링크를 누르면 replace로 이동하고, 새 탭으로 열기(Ctrl)는 가로채지 않는다", async () => {
+    it("구역 전체가 눌린다: 구역 자체와 숫자 라벨을 눌러도 replace로 이동한다 (아이콘만이 아니다)", async () => {
       renderView("5.8");
       await screen.findByText("기록 0/2");
-      const prev = within(bar()).getByRole("link", { name: "이전 난이도 5.0" });
+      const prev = within(bar()).getByRole("button", { name: "이전 난이도 5.0" });
       fireEvent.click(prev);
       expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/5.0", { scroll: false }); // 맨 위로 올리지 않는다(D68)
-      fireEvent.click(prev, { ctrlKey: true });
-      expect(replaceMock).toHaveBeenCalledTimes(1);
+      fireEvent.click(within(prev).getByText("5.0"));
+      expect(replaceMock).toHaveBeenCalledTimes(2);
+      const next = within(bar()).getByRole("button", { name: "다음 난이도 5.9" });
+      fireEvent.click(within(next).getByText("5.9"));
+      expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/5.9", { scroll: false });
     });
 
-    it("가장 높은/낮은 난이도에서는 없는 쪽 링크가 없다", async () => {
+    it("가장 높은/낮은 난이도에서는 없는 쪽 구역이 숨겨지고(접근성 트리에서 빠짐) 자리는 남는다", async () => {
       const { unmount } = renderView("5.9");
       await screen.findByText("기록 0/1");
-      expect(within(bar()).getAllByRole("link")).toHaveLength(1);
-      expect(within(bar()).getByRole("link", { name: "이전 난이도 5.8" })).toBeInTheDocument();
+      expect(within(bar()).queryByRole("button", { name: /다음 난이도/ })).not.toBeInTheDocument();
+      expect(within(bar()).getByRole("button", { name: "이전 난이도 5.8" })).toBeInTheDocument();
+      // 세 칸(왼쪽 구역 · 가운데 · 오른쪽 구역 자리)이 모두 있어서 가운데 라벨이 정중앙이다
+      const pill = within(bar()).getByTestId("folder-pill");
+      expect(pill.children).toHaveLength(3);
+      expect(pill.className).toContain("grid-cols-[1fr_auto_1fr]");
+      const empty = within(bar()).getByTestId("folder-pill-next-empty");
+      expect(empty).toHaveAttribute("aria-hidden", "true");
+      expect(empty).toHaveAttribute("inert");
       unmount();
       renderView("5.0");
       await screen.findByText("기록 0/1");
-      expect(within(bar()).getAllByRole("link")).toHaveLength(1);
-      expect(within(bar()).getByRole("link", { name: "다음 난이도 5.8" }).className).toContain("ml-auto"); // 혼자여도 오른쪽
+      expect(within(bar()).queryByRole("button", { name: /이전 난이도/ })).not.toBeInTheDocument();
+      expect(within(bar()).getByRole("button", { name: "다음 난이도 5.8" })).toBeInTheDocument();
+      expect(within(bar()).getByTestId("folder-pill").children).toHaveLength(3);
+      expect(within(bar()).getByTestId("folder-pill-prev-empty")).toHaveAttribute("aria-hidden", "true");
+    });
+
+    it("화살표 아이콘과 진행 막대는 장식(aria-hidden)이고 n/전체는 글자로 읽힌다", async () => {
+      renderView("5.8");
+      await screen.findByText("기록 0/2");
+      expect(bar().querySelectorAll("svg").length).toBe(2);
+      bar().querySelectorAll("svg").forEach((svg) => expect(svg).toHaveAttribute("aria-hidden", "true"));
+      expect(within(bar()).getByTestId("folder-pill-bar")).toHaveAttribute("aria-hidden", "true");
+      expect(within(bar()).getByTestId("folder-pill-fill")).toHaveStyle({ width: "0%" }); // 기록 0/2
+      expect(within(bar()).getByText("0/2")).toBeInTheDocument();
     });
 
     it("곡 목록 영역을 왼쪽으로 80px 이상 쓸면 더 높은 난이도로, 오른쪽이면 더 낮은 난이도로 replace 이동한다 (맨 위로 올리지 않는다)", async () => {
@@ -445,7 +463,7 @@ describe("TierFolderView", () => {
       expect(screen.getByTestId("folder-drag-pill")).toHaveTextContent("‹ 5.0");
     });
 
-    it("80px 전에는 알약 `5.7 ›`와 흐린 타일 테두리, 넘기면 `놓으면 이동`과 진한 테두리가 된다", async () => {
+    it("80px 전에는 알약 `5.7 ›`와 흐린 타일 테두리, 넘기면 `놓으면 이동`과 진한 테두리, 스테퍼의 이웃 숫자가 선택 상태가 된다", async () => {
       renderView("5.8");
       await screen.findByText("기록 0/2");
       start(area());
@@ -455,11 +473,15 @@ describe("TierFolderView", () => {
       expect(pill).not.toHaveTextContent("놓으면 이동");
       expect(tileHint()).toHaveAttribute("data-drag-hint", "weak");
       expect(tileHint()).toHaveTextContent("5.9");
+      expect(bar().querySelector("[data-selected]")).toBeNull();
 
       move(area(), -90, 0);
       await waitFor(() => expect(screen.getByTestId("folder-drag-pill")).toHaveTextContent("놓으면 이동"));
       expect(screen.getByTestId("folder-drag-pill")).toHaveTextContent("5.9 ›");
       expect(tileHint()).toHaveAttribute("data-drag-hint", "strong");
+      const selected = bar().querySelector("[data-selected]");
+      expect(selected).toHaveTextContent("5.9");
+      expect(within(bar()).getByRole("button", { name: "다음 난이도 5.9" })).toContainElement(selected as HTMLElement);
     });
 
     it("80px 이상 놓으면 현재 목록이 밀려 나간 뒤(약 200ms) replace로 이동한다 (scroll: false)", async () => {
@@ -506,7 +528,7 @@ describe("TierFolderView", () => {
       expect(replaceMock).not.toHaveBeenCalled();
     });
 
-    it("움직임 줄이기: 목록은 움직이지 않고 이웃 목록도 없다. 타일 테두리·알약만 보이고, 놓으면 즉시 이동한다", async () => {
+    it("움직임 줄이기: 목록은 움직이지 않고 이웃 목록도 없다. 타일 테두리·스테퍼 강조·알약만 보이고, 놓으면 즉시 이동한다", async () => {
       vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("prefers-reduced-motion"), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
       renderView("5.8");
       await screen.findByText("기록 0/2");
@@ -515,6 +537,7 @@ describe("TierFolderView", () => {
       move(area(), -100, 0);
       expect(await screen.findByTestId("folder-drag-pill")).toHaveTextContent("놓으면 이동");
       expect(tileHint()).toHaveAttribute("data-drag-hint", "strong");
+      expect(bar().querySelector("[data-selected]")).toHaveTextContent("5.9");
       expect(slider().style.transform).toBe("");
       expect(screen.queryByTestId("folder-neighbor-list")).not.toBeInTheDocument();
       end(area(), -100, 0);
@@ -570,11 +593,11 @@ describe("TierFolderView", () => {
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
-    it("스와이프 이동과 아래 링크 이동은 모두 이동 직전에 스크롤 맞춤 표시를 남긴다", async () => {
+    it("스와이프 이동과 아래 버튼 이동은 모두 이동 직전에 스크롤 맞춤 표시를 남긴다", async () => {
       takeFolderScrollAdjust(); // 다른 테스트가 남긴 표시 정리
       renderView("5.8");
       await screen.findByText("기록 0/2");
-      fireEvent.click(within(bar()).getByRole("link", { name: "다음 난이도 5.9" }));
+      fireEvent.click(within(bar()).getByRole("button", { name: "다음 난이도 5.9" }));
       expect(takeFolderScrollAdjust()).toBe(true);
       start(area());
       end(area(), -100, 0);
