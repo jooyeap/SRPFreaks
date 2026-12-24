@@ -88,6 +88,37 @@ describe("/players/{id}/compare 주소 상태", () => {
     expect(await screen.findByRole("button", { name: "곡별 승패" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("`?view=rating`은 레이팅 목록이 열리고, 모르는 값은 달성률 격차로 본다", async () => {
+    nav.search = new URLSearchParams("view=rating");
+    const first = renderPage(<ComparePage />);
+    expect(await screen.findByRole("button", { name: "레이팅 목록" })).toHaveAttribute("aria-pressed", "true");
+    first.unmount();
+    nav.search = new URLSearchParams("view=zzz");
+    renderPage(<ComparePage />);
+    expect(await screen.findByRole("button", { name: "달성률 격차" })).toHaveAttribute("aria-pressed", "true");
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("아래쪽 칸을 누르면 `view`만 바꿔 replace하고(기록을 쌓지 않는다) 다른 쿼리는 그대로 둔다", async () => {
+    nav.search = new URLSearchParams("chart=dot");
+    renderPage(<ComparePage />);
+    fireEvent.click(await screen.findByRole("button", { name: "레이팅 목록" }));
+    expect(nav.replace).toHaveBeenLastCalledWith("/players/7/compare?chart=dot&view=rating", { scroll: false });
+    fireEvent.click(screen.getByRole("button", { name: "곡별 승패" }));
+    expect(nav.replace).toHaveBeenLastCalledWith("/players/7/compare?chart=dot&view=charts", { scroll: false });
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["view=charts", "/players/7/compare"],
+    ["view=rating&chart=radar", "/players/7/compare?chart=radar"],
+  ])("`?%s`에서 기본 칸(달성률 격차)을 누르면 `view`를 지운다", async (query, href) => {
+    nav.search = new URLSearchParams(query);
+    renderPage(<ComparePage />);
+    fireEvent.click(await screen.findByRole("button", { name: "달성률 격차" }));
+    expect(nav.replace).toHaveBeenLastCalledWith(href, { scroll: false });
+  });
+
   it("주소의 `?chart=radar`로 레이더가 열린 채 시작하고, 모르는 차트 값은 막대로 본다", async () => {
     nav.search = new URLSearchParams("chart=radar");
     const first = renderPage(<ComparePage />);

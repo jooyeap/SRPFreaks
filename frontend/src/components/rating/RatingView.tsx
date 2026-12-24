@@ -14,10 +14,11 @@ import { RatingInsights } from "@/components/rating/RatingInsights";
 import { RatingToolChips } from "@/components/rating/RatingToolChips";
 import { RatingCandidates } from "@/components/rating/RatingCandidates";
 import { PlayResultLog } from "@/components/play-result/PlayResultLog";
-import { RATING_PANEL_ID, RatingTabs, ratingTabId, type RatingTabKey } from "@/components/rating/RatingTabs";
+import { RATING_PANEL_ID, RatingTabs, ratingTabId } from "@/components/rating/RatingTabs";
 import { ApiError } from "@/lib/api";
 import type { SkillEntryResponse, SkillResponse } from "@/lib/api-types";
 import { formatScore } from "@/lib/format";
+import type { RatingTabKey } from "@/lib/my-page";
 import { fetchMySkill, skillKeys } from "@/lib/rating";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { useTranslations } from "next-intl";
@@ -139,10 +140,21 @@ export function RatingBody({
 /**
  * 마이페이지의 레이팅 탭 본문(제목과 탭은 MyPageView가 그린다). 로그인한 사용자만 이 컴포넌트를 그린다. 서버는 항상 토큰의 사용자 본인 목록만 돌려준다.
  */
-export function RatingView({ userId }: { userId: number }) {
+export function RatingView({
+  userId,
+  tab: tabProp,
+  onTabChange,
+}: {
+  userId: number;
+  /** 고른 탭. 마이페이지가 주소(`?sub=`)에서 읽어 넘긴다. 주지 않으면 이 화면이 스스로 갖는다(처음은 `레이팅`) */
+  tab?: RatingTabKey;
+  onTabChange?: (tab: RatingTabKey) => void;
+}) {
   const t = useTranslations();
-  // 선택한 탭은 이 화면 안 상태다(주소·기기에 저장하지 않는다, D112). 위 상위 탭·하위 전환(`내 레이팅 · 분석`)은 주소 쿼리라 서로 겹치지 않는다. Hook이라 early return 앞에 둔다.
-  const [tab, setTab] = useState<RatingTabKey>("list");
+  // 주소를 바꾸는 일은 페이지가 맡는다. 이 화면만 따로 그릴 때(테스트 등)는 아래 상태를 쓴다.
+  // Hook이라 early return 앞에 둔다.
+  const [localTab, setLocalTab] = useState<RatingTabKey>("list");
+  const tab = tabProp ?? localTab;
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: skillKeys.me(userId),
     queryFn: ({ signal }) => fetchMySkill(signal),
@@ -176,7 +188,7 @@ export function RatingView({ userId }: { userId: number }) {
   return (
     <div className={`flex flex-col gap-3 ${fade}`}>
       <RatingSummary skill={data} />
-      <RatingTabs value={tab} onChange={setTab} />
+      <RatingTabs value={tab} onChange={(next) => (onTabChange ? onTabChange(next) : setLocalTab(next))} />
       <div role="tabpanel" id={RATING_PANEL_ID} aria-labelledby={ratingTabId(tab)} className="flex flex-col gap-3">
         {tab === "list" ? (
           <>

@@ -104,7 +104,7 @@ export function MyPageView({ userId, state, onStateChange }: { userId: number; s
           state.view === "analysis" ? (
             <AnalysisTab userId={userId} />
           ) : (
-            <RatingView userId={userId} />
+            <RatingView userId={userId} tab={state.ratingTab ?? "list"} onTabChange={(ratingTab) => onStateChange({ ...state, ratingTab })} />
           )
         ) : tab === "list" ? (
           state.view === "mine" ? (

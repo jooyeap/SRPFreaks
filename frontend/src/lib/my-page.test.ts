@@ -8,6 +8,7 @@ import {
   myPageStateFromParams,
   myPageStateToQuery,
   overallStages,
+  parseRatingTab,
   tabFromParam,
 } from "@/lib/my-page";
 
@@ -75,6 +76,35 @@ describe("myPageState 주소 변환", () => {
     const analysis = myPageStateFromParams(new URLSearchParams("tab=analysis"));
     expect(analysis).toEqual({ tab: "rating", axis: "level", view: "analysis" });
     expect(myPageStateToQuery(analysis)).toBe("tab=rating&view=analysis");
+  });
+});
+
+describe("`내 레이팅` 안의 탭(sub)", () => {
+  const read = (query: string) => myPageStateFromParams(new URLSearchParams(query));
+
+  it("기본 탭은 주소에 쓰지 않고, 나머지는 ?tab=rating&sub= 로 쓴다", () => {
+    const base = { tab: "rating", axis: "level", view: null } as const;
+    expect(myPageStateToQuery({ ...base, ratingTab: "list" })).toBe("");
+    for (const ratingTab of ["candidates", "history", "playResult"] as const) {
+      const query = myPageStateToQuery({ ...base, ratingTab });
+      expect(query).toBe(`tab=rating&sub=${ratingTab}`);
+      expect(read(query)).toEqual({ ...base, ratingTab });
+    }
+  });
+
+  it("모르는 값은 기본 탭으로 본다", () => {
+    expect(parseRatingTab("history")).toBe("history");
+    for (const raw of ["History", "<script>", "", null]) expect(parseRatingTab(raw)).toBe("list");
+    expect(read("sub=zzz").ratingTab).toBeUndefined();
+  });
+
+  it("tab이 없어도 읽고, 분석이나 다른 탭에서는 버린다", () => {
+    expect(read("sub=history").ratingTab).toBe("history");
+    expect(read("tab=rating&view=analysis&sub=history")).toEqual({ tab: "rating", axis: "level", view: "analysis" });
+    expect(read("tab=analysis&sub=history")).toEqual({ tab: "rating", axis: "level", view: "analysis" });
+    expect(read("tab=stats&sub=history").ratingTab).toBeUndefined();
+    expect(myPageStateToQuery({ tab: "stats", axis: "level", view: null, ratingTab: "history" })).toBe("tab=stats");
+    expect(myPageStateToQuery({ tab: "rating", axis: "level", view: "analysis", ratingTab: "history" })).toBe("tab=rating&view=analysis");
   });
 });
 

@@ -41,6 +41,16 @@ export function parseChart(value: string | null | undefined): DashChart {
   return (DASH_CHARTS as readonly (string | null | undefined)[]).includes(value) ? (value as DashChart) : DEFAULT_CHART;
 }
 
+/** 비교 화면 아래쪽 전환: 달성률 격차(기본) | 레이팅 목록 | 곡별 승패. 주소의 `?view=`에 쓴다. */
+export type CompareView = "gap" | "rating" | "charts";
+export const COMPARE_VIEWS: readonly CompareView[] = ["gap", "rating", "charts"];
+export const DEFAULT_COMPARE_VIEW: CompareView = "gap";
+
+/** 목록에 있는 값만 받고, 모르는 값은 기본 칸으로 본다. */
+export function parseCompareView(value: string | null | undefined): CompareView {
+  return COMPARE_VIEWS.find((view) => view === value) ?? DEFAULT_COMPARE_VIEW;
+}
+
 /** 공유 곡이 이 수보다 적은 속성은 숫자가 흔들리기 쉬워 `참고용`으로 표시한다. */
 export const SMALL_SAMPLE_LIMIT = 5;
 

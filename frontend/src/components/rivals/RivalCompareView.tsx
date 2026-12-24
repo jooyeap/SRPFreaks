@@ -15,12 +15,10 @@ import { RivalDashboard } from "@/components/rivals/RivalDashboard";
 import { RateDiffChip } from "@/components/rivals/RateDiffChip";
 import { CompareScoreAside } from "@/components/rivals/CompareScoreAside";
 import { Segment } from "@/components/rivals/Segment";
-import { DEFAULT_CHART, type DashChart } from "@/lib/rival-dashboard";
+import { DEFAULT_CHART, DEFAULT_COMPARE_VIEW, type CompareView, type DashChart } from "@/lib/rival-dashboard";
 import { fetchCompareCharts, fetchCompareRating, rivalKeys } from "@/lib/rivals";
 import { useTranslations } from "next-intl";
 
-/** 아래쪽 전환: 달성률 격차(기본) | 레이팅 목록 | 곡별 승패 */
-export type CompareView = "gap" | "rating" | "charts";
 type Group = "single" | "other";
 
 const RESULTS: readonly { value: RivalResult; key: "resultWin" | "resultLose" | "resultTie" | "resultTheirs"; count: "win" | "lose" | "tie" | "theirsOnly" }[] = [
@@ -84,20 +82,24 @@ function RatingCompareLine({ row, jackets }: { row: RivalRatingRow; jackets: Ret
 export function RivalCompareView({
   viewerId,
   targetId,
-  initialView = "gap",
+  view: viewProp,
+  onViewChange,
   chart: chartProp,
   onChartChange,
 }: {
   viewerId: number;
   targetId: number;
-  initialView?: CompareView;
+  /** 아래쪽에서 고른 칸. 주소(`?view=`)가 쥐는 값이다. 주지 않으면 이 화면이 스스로 갖는다(처음은 달성률 격차) */
+  view?: CompareView;
+  onViewChange?: (view: CompareView) => void;
   /** 대시보드의 차트. 주소(`?chart=`)가 쥐는 값이다. 주지 않으면 이 화면이 스스로 갖는다(처음은 막대) */
   chart?: DashChart;
   onChartChange?: (chart: DashChart) => void;
 }) {
   const t = useTranslations("Rival");
   const tc = useTranslations();
-  const [view, setView] = useState<CompareView>(initialView);
+  const [localView, setLocalView] = useState<CompareView>(DEFAULT_COMPARE_VIEW);
+  const view = viewProp ?? localView;
   const [group, setGroup] = useState<Group>("single");
   const [result, setResult] = useState<RivalResult>("LOSE");
   const [page, setPage] = useState(0);
@@ -168,7 +170,7 @@ export function RivalCompareView({
         label={t("viewAria")}
         items={[{ value: "gap", text: t("rateGapTitle") }, { value: "rating", text: t("viewRating") }, { value: "charts", text: t("viewCharts") }]}
         value={view}
-        onChange={setView}
+        onChange={(next) => (onViewChange ? onViewChange(next) : setLocalView(next))}
       />
 
       {view === "gap" ? (
