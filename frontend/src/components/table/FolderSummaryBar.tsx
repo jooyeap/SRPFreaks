@@ -13,9 +13,12 @@ export function formatAverage(value: number | null): string {
 }
 
 /**
- * 폴더 `목록` 탭 맨 위의 한 줄 요약(D113, 시안 Rules6 C안, 높이 약 74px): `5.7 진행도 32%` + `평균 83.51%` / 단계 비율 막대 / 단계 글자 한 줄.
- * 도넛·범례·임계 안내는 `현황` 탭으로 옮겼다. 숫자는 호출하는 쪽이 필터를 건 묶음(group)에서 넘긴다(머리의 `기록 n/전체`와 같은 값).
- * 제목은 제목(heading)이 아니라 글자다(아래 묶음 머리 `5.7 59개`와 같은 이름의 제목이 둘 생기지 않게). 막대는 장식(aria-hidden)이고 같은 숫자가 단계 글자 줄에 글자로 있다(색만으로 전달하지 않는다). 기호+숫자(`32%`, `평균 83.51%`, `19/59`)는 줄 끝에서 쪼개지지 않게 묶는다.
+ * 폴더 `목록` 탭 곡 목록 카드의 머리(D113, 2026-12-24 개정: 따로 있던 요약 카드를 목록 카드 머리로 옮김).
+ * `5.7 진행도 32%` + `평균 83.51%` / 단계 비율 막대 / 단계 글자 한 줄 + `기록 19/59`.
+ * 카드 테두리는 없다. 테두리와 `header` 태그는 감싸는 TierGroupSection이 그린다.
+ * 숫자는 호출하는 쪽이 필터를 건 묶음(group)에서 넘긴다(난이도 칩의 `n/전체`와 같은 값).
+ * 목록 카드의 제목이라 h2다(아래 속성 그룹 머리글이 h3).
+ * 막대는 장식(aria-hidden)이고 같은 숫자가 단계 글자 줄에 글자로 있다(색만으로 전달하지 않는다). 기호+숫자(`32%`, `평균 83.51%`, `19/59`)는 줄 끝에서 쪼개지지 않게 묶는다.
  */
 export function FolderSummaryBar({ group, includeZero }: { group: TierGroupResponse; includeZero: boolean }) {
   const t = useTranslations();
@@ -28,11 +31,11 @@ export function FolderSummaryBar({ group, includeZero }: { group: TierGroupRespo
     { stage: "S", count: group.s },
   ] as const;
   return (
-    <section aria-label={title} className="flex flex-col gap-2 rounded-2xl border border-line bg-card px-3 py-2.5">
+    <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="min-w-0 text-[15px] font-bold text-fg">
+        <h2 className="min-w-0 text-[15px] font-bold text-fg">
           {title} <span className="whitespace-nowrap font-num">{percentOf(group.recorded, group.total)}%</span>
-        </p>
+        </h2>
         <p className="shrink-0 whitespace-nowrap text-xs text-fg-sub">
           {t("Chart.average")} <span className="font-num font-semibold text-fg">{formatAverage(groupAverage(group, includeZero))}</span>
         </p>
@@ -51,6 +54,6 @@ export function FolderSummaryBar({ group, includeZero }: { group: TierGroupRespo
         </li>
         <li className="ml-auto whitespace-nowrap font-num text-[11px] text-fg-dim">{t("Chart.recordedOf", { recorded: group.recorded, total: group.total })}</li>
       </ul>
-    </section>
+    </div>
   );
 }

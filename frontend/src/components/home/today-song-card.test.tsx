@@ -73,65 +73,44 @@ describe("TodaySongCard", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("펼친 카드: 곡·아티스트·BPM·기준 난이도·내 기록이 보이고 목표·달성 시 레이팅·선정 이유 줄은 없다", async () => {
+  it("한 줄에 미플레이·곡명·채보 칩·기준 난이도·기록 버튼이 보이고 아티스트·BPM은 불러오지 않는다", async () => {
     mock([entry()]);
     renderCard();
-    expect(await screen.findByText("Nature", { selector: "p" })).toBeInTheDocument();
-    expect(await screen.findByText("Sample Artist · BPM 150")).toBeInTheDocument();
-    expect(screen.getByText("5.7")).toBeInTheDocument();
-    expect(screen.getByText("미플레이")).toBeInTheDocument();
-    // 사용자 요청으로 목표(다음 단계 문턱)와 `달성 시 레이팅`은 카드에서 뺐다
-    expect(screen.getByText("내 기록")).toBeInTheDocument();
-    expect(screen.queryByText("목표")).toBeNull();
-    expect(screen.queryByText("95.00%")).toBeNull();
-    expect(screen.queryByText(/달성 시 레이팅/)).toBeNull();
-    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/skills/me/simulate"))).toBe(false);
-    // 선정 이유·`매일 오전 5시에 바뀜` 줄은 화면에서 뺐다(고른 곡 고정 값은 그대로)
-    expect(screen.queryByText(/선정 이유/)).toBeNull();
-    expect(screen.queryByText(/오전 5시에 바뀜/)).toBeNull();
+    expect(await screen.findByRole("heading", { name: "오늘의 노래 · 미플레이" })).toBeInTheDocument();
+    expect(screen.getByText("MAS 9.10")).toBeInTheDocument();
+    expect(screen.getByText("5.7")).toHaveTextContent("기준 난이도 5.7");
+    expect(screen.getByRole("button", { name: "+ 기록" })).toBeInTheDocument();
+    expect(screen.queryByText(/Sample Artist/)).toBeNull();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/songs/5"))).toBe(false);
+  });
+
+  it("곡명을 누르면 그 채보의 곡 상세로 간다", async () => {
+    mock([entry()]);
+    renderCard();
+    expect(await screen.findByRole("link", { name: "Nature" })).toHaveAttribute("href", "/songs/5?from=table&chart=11");
   });
 
   it("'추천'이라는 말을 쓰지 않는다 (카드 글자와 문구 모두)", async () => {
     mock([entry()]);
     const { container } = renderCard();
-    await screen.findByText("Nature", { selector: "p" });
+    await screen.findByRole("link", { name: "Nature" });
     expect(container.textContent).not.toContain("추천");
     expect(JSON.stringify(ko.TodaySong)).not.toContain("추천");
     expect(screen.queryByRole("button", { name: /다시 뽑기/ })).toBeNull();
   });
 
-  it("접으면 한 줄로 줄고 이 기기에 기억한다 (사용자별 키), 펼치면 다시 상세", async () => {
-    mock([entry()]);
-    const first = renderCard();
-    const collapse = await screen.findByRole("button", { name: "접기" });
-    expect(collapse).toHaveAttribute("aria-expanded", "true");
-    // 화살표는 장식이라 버튼 이름에 글자만 들어간다
-    expect(collapse.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    fireEvent.click(collapse);
-    expect(screen.getByRole("button", { name: "펼치기" })).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByText("서열표 5.7 · 단일 · 미플레이")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "이 곡 기록 입력" })).toBeNull();
-    expect(localStorage.getItem(todaySongCollapsedKey(1))).toBe("1");
-    expect(localStorage.getItem(todaySongCollapsedKey(2))).toBeNull();
-    first.unmount();
-
-    // 다시 열어도 접힌 채로 시작한다
-    renderCard();
-    fireEvent.click(await screen.findByRole("button", { name: /펼치기/ }));
-    expect(screen.getByRole("button", { name: "이 곡 기록 입력" })).toBeInTheDocument();
-    expect(localStorage.getItem(todaySongCollapsedKey(1))).toBe("0");
-  });
-
-  it("처음에는 펼친 상태다", async () => {
+  it("접기·펼치기는 없고, 예전에 접어 둔 기기에서도 그대로 보인다", async () => {
+    localStorage.setItem(todaySongCollapsedKey(1), "1");
     mock([entry()]);
     renderCard();
-    expect(await screen.findByRole("button", { name: /접기/ })).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByRole("button", { name: "+ 기록" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /접기|펼치기/ })).toBeNull();
   });
 
   it("고른 곡을 오늘 날짜와 함께 고정하고, 다음에 열면 목록이 바뀌어도 같은 곡이다", async () => {
     mock([entry({ songDifficultyId: 11, title: "Nature" }), entry({ songDifficultyId: 12, songId: 6, title: "Other" })]);
     const first = renderCard();
-    await screen.findByRole("button", { name: /접기/ });
+    await screen.findByRole("button", { name: "+ 기록" });
     const key = todaySongPinKey(1);
     await waitFor(() => expect(localStorage.getItem(key)).not.toBeNull());
     const pin = JSON.parse(localStorage.getItem(key) ?? "{}") as { playDay: string; chartId: number };
@@ -141,31 +120,33 @@ describe("TodaySongCard", () => {
 
     // 같은 날 다시 열면 고정한 곡이 그대로 나온다(다른 곡이 미플레이여도 바뀌지 않는다)
     renderCard();
-    expect(await screen.findByText(pinnedTitle, { selector: "p" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: pinnedTitle })).toBeInTheDocument();
   });
 
   it("고정한 곡이 사라졌을 때만 다시 고른다", async () => {
     localStorage.setItem(todaySongPinKey(1), JSON.stringify({ playDay: playDayKey(new Date()), chartId: 999, reason: "UNPLAYED", widened: false }));
     mock([entry({ songDifficultyId: 11, title: "Nature" })]);
     renderCard();
-    expect(await screen.findByText("Nature", { selector: "p" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Nature" })).toBeInTheDocument();
     await waitFor(() => expect(JSON.parse(localStorage.getItem(todaySongPinKey(1)) ?? "{}")).toMatchObject({ chartId: 11 }));
   });
 
-  it("기록이 있으면 단계 칩과 달성률을 보이고 목표는 보이지 않는다", async () => {
+  it("기록이 있으면 단계와 달성률을 보인다 (100.00은 MAX)", async () => {
     const mine: MyRecord = { rate: 96.5, fullCombo: false, stage: "SS" };
     mock([entry({ mine })]);
+    const first = renderCard();
+    expect(await screen.findByRole("heading", { name: "오늘의 노래 · SS 96.50%" })).toBeInTheDocument();
+    first.unmount();
+
+    mock([entry({ mine: { rate: 100, fullCombo: true, stage: "EXC" } })]);
     renderCard();
-    await screen.findByText("96.50%");
-    expect(screen.getByLabelText(/SS/)).toBeInTheDocument();
-    expect(screen.queryByText("MAX")).toBeNull();
-    expect(screen.queryByText("목표")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "오늘의 노래 · EXC MAX" })).toBeInTheDocument();
   });
 
-  it("이 곡 기록 입력을 누르면 그 채보로 기록 입력 창이 열린다", async () => {
+  it("+ 기록을 누르면 그 채보로 기록 입력 창이 열린다", async () => {
     mock([entry()]);
     renderCard();
-    fireEvent.click(await screen.findByRole("button", { name: "이 곡 기록 입력" }));
+    fireEvent.click(await screen.findByRole("button", { name: "+ 기록" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("기록 입력: Nature");
   });
 
