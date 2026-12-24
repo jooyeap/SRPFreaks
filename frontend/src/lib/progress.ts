@@ -113,29 +113,6 @@ export function weakestGroupNear(
   return weakestGroup(near);
 }
 
-/** 홈 난이도 표가 보여 주는 폭: 내 평균에서 위아래로 0.1씩 두 칸(최대 5줄) */
-const SHOWN_NEAR_TENTHS = 2;
-
-/**
- * 홈 난이도 표에 보일 `내 평균 ±0.2` 구간만 고른다(최대 5줄, 순서는 그대로).
- * 평균은 먼저 소수 첫째 자리로 맞춘다. 제목·폴더 카드에 보이는 숫자와 표의 가운데 줄이 같아야 해서다.
- * 비교는 0.1 단위 정수로 한다(부동소수 오차 방지).
- * 합쳐진 `6.5 이상` 줄은 범위가 6.5에 닿을 때만 넣는다. 미정처럼 난이도가 없는 줄은 뺀다.
- */
-export function groupsNearAverage(groups: readonly ProgressGroup[], average: number): { center: number; groups: ProgressGroup[] } {
-  const center = Math.round(average * 10);
-  return {
-    center: center / 10,
-    groups: groups.filter((g) => {
-      if (g.key === MERGED_HIGH_KEY) {
-        return center + SHOWN_NEAR_TENTHS >= Math.round(MERGED_HIGH_FROM * 10);
-      }
-      const tier = Number(g.key);
-      return Number.isFinite(tier) && Math.abs(Math.round(tier * 10) - center) <= SHOWN_NEAR_TENTHS;
-    }),
-  };
-}
-
 /** 내 평균보다 이만큼 넘게 높은 구간부터 "멀리 있는 높은 구간"으로 본다(접기 기준). */
 const FOLD_ABOVE = 0.2;
 

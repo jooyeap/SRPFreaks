@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { HelpTip } from "@/components/HelpTip";
+import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { formatRate, formatScore } from "@/lib/format";
 import { fetchPeerStats, findPeerStat, hasExpectedGain, peerStatsKeys, shortfallKind, type PeerStatsResponse } from "@/lib/peer-stats";
 
@@ -39,9 +40,9 @@ export function PeerStatsCard({ chartId, userId }: { chartId: number; userId: nu
   }
 
   return (
-    <section aria-label={t("title")} className="flex flex-col gap-2.5 rounded-2xl border border-line bg-card px-4 py-3.5">
+    <section aria-label={t("title")} className={`flex flex-col gap-1.5 ${SONG_CARD}`}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[13px] font-bold text-fg">{t("title")}</h2>
+        <h2 className={SONG_CARD_TITLE}>{t("title")}</h2>
         {query.data?.tierName ? (
           <HelpTip
             title={t("helpTitle")}
@@ -50,13 +51,13 @@ export function PeerStatsCard({ chartId, userId }: { chartId: number; userId: nu
           />
         ) : null}
       </div>
-      {query.data?.tierName ? <p className="break-keep text-xs text-fg-sub">{bandText(query.data, t)}</p> : null}
+      {query.data?.tierName ? <p className="break-phrase break-keep text-xs text-fg-sub">{bandText(query.data, t)}</p> : null}
       {query.isError ? (
         <ErrorRetry onRetry={() => void query.refetch()} retrying={query.isFetching}>
           {t("loadFailed")}
         </ErrorRetry>
       ) : stat && query.data ? (
-        <dl className="flex flex-col gap-1.5 text-[13px]">
+        <dl className="flex flex-col divide-y divide-row-line text-sm">
           <Row label={t("users")} value={t("usersValue", { users: stat.users, band: query.data.bandUsers })} />
           <Row label={t("rate")} value={rateText(stat.medianRate)} />
           {stat.inMyList && stat.myRate !== null ? <Row label={t("mine")} value={t("mineValue", { rate: rateText(stat.myRate) })} /> : null}
@@ -90,9 +91,9 @@ function bandText(data: PeerStatsResponse, t: ReturnType<typeof useTranslations>
 
 function Row({ label, value, emphasize = false }: { label: string; value: string; emphasize?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="text-xs text-fg-dim">{label}</dt>
-      <dd className={`font-num font-bold ${emphasize ? "text-done-text" : "text-fg"}`}>{value}</dd>
+    <div className="flex min-h-9 items-center justify-between gap-3 py-1">
+      <dt className="shrink-0 whitespace-nowrap text-xs text-fg-dim">{label}</dt>
+      <dd className={`break-phrase break-keep text-right font-num font-bold ${emphasize ? "text-done-text" : "text-fg"}`}>{value}</dd>
     </div>
   );
 }

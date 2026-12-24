@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChartBadge, RecommendBadge } from "@/components/table/Badges";
+import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { EMPTY_MARK, formatTier } from "@/lib/format";
 import type { SongDetailResponse, TierGroupResponse } from "@/lib/api-types";
 import { findChart, sortCharts } from "@/lib/songs";
@@ -20,14 +21,20 @@ export function InfoCards({ song }: { song: SongDetailResponse }) {
   return (
     <ul className="grid grid-cols-1 gap-2" aria-label={t("Song.songInfoSummary")}>
       {items.map((item) => (
-        <li key={item.label} className="rounded-2xl border border-line bg-card px-3 py-2.5">
-          <p className="text-xs text-fg-dim">{item.label}</p>
-          <p className="mt-0.5 truncate font-num text-base font-bold text-fg">{item.value}</p>
+        <li key={item.label} className={`flex items-center justify-between gap-3 ${SONG_CARD}`}>
+          <p className={`shrink-0 ${SONG_CARD_TITLE}`}>{item.label}</p>
+          <p title={item.value} className="min-w-0 truncate font-num text-sm font-bold text-fg">{item.value}</p>
         </li>
       ))}
     </ul>
   );
 }
+
+/**
+ * 레벨 정보 표의 열. 머리와 줄이 같은 값을 써서 열이 어긋나지 않는다.
+ * 양 끝은 카드 제목과 같은 16px 안쪽 여백에 맞추고, 선택 막대는 그 여백 안에 띄운다.
+ */
+const LEVEL_GRID = "grid grid-cols-[116px_1fr_auto] items-center gap-x-3 px-4";
 
 /**
  * 레벨 정보 표: 채보(파트 · 난이도 · 레벨 알약) · 기준 난이도(서열표 값) · 추천. 곡의 모든 채보를 보여 주고,
@@ -46,10 +53,9 @@ export function LevelTable({
   const t = useTranslations();
   const charts = sortCharts(song.difficulties);
   return (
-    <section aria-label={t("Song.levelInfo")} className="overflow-hidden rounded-lg border border-line bg-card">
-      <h2 className="px-4 py-3 text-sm font-semibold text-fg-sub">{t("Song.levelInfo")}</h2>
-      <div className="grid grid-cols-[4px_116px_1fr_44px] items-center gap-x-2 bg-table-head px-3 py-2 text-xs text-fg-dim" aria-hidden="true">
-        <span />
+    <section aria-label={t("Song.levelInfo")} className="overflow-hidden rounded-2xl border border-line bg-card">
+      <h2 className={`px-4 pb-2.5 pt-3.5 ${SONG_CARD_TITLE}`}>{t("Song.levelInfo")}</h2>
+      <div className={`${LEVEL_GRID} bg-table-head py-2 text-xs text-fg-dim`} aria-hidden="true">
         <span>{t("Song.chart")}</span>
         <span>{t("Song.ratingConstant")}</span>
         <span>{t("Song.recommend")}</span>
@@ -64,11 +70,11 @@ export function LevelTable({
                 replace
                 href={songsDetailHref(song.id, chart.id)}
                 aria-current={selected ? "true" : undefined}
-                className={`grid grid-cols-[4px_116px_1fr_44px] items-center gap-x-2 px-3 py-2 text-sm ${
+                className={`relative ${LEVEL_GRID} min-h-11 py-2 text-sm ${
                   selected ? "bg-table-head" : "hover:bg-table-head"
                 }`}
               >
-                <span className={`h-6 w-1 rounded ${selected ? "bg-chip-on-bg" : "bg-transparent"}`} aria-hidden="true" />
+                <span className={`absolute left-1.5 top-1/2 h-6 w-1 -translate-y-1/2 rounded ${selected ? "bg-chip-on-bg" : "bg-transparent"}`} aria-hidden="true" />
                 <span>
                   <ChartBadge part={chart.instrumentPart} difficulty={chart.difficultyType} level={chart.level} />
                 </span>

@@ -227,6 +227,26 @@ body {
 .stage-name { color: var(--st-name); }
 .stage-tint { background-image: linear-gradient(90deg, var(--st-tint), transparent 65%); }
 .stage-chip { background: var(--st-chip); color: var(--stage-chip-fg); }
+/*
+ * 곡 상세 내 기록 상자(2026-12-24): 단계 색 배경과 테두리.
+ * .stage-tint는 C/B/A에서 투명하고 S 이상도 옅다.
+ * 이 상자는 모든 단계에서 색이 보여야 해서 따로 둔다(다른 화면의 .stage-tint는 그대로).
+ */
+.stage-box {
+  border-color: color-mix(in srgb, var(--st-text) 38%, transparent);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--st-text) 20%, transparent), transparent 85%);
+}
+/* 내 기록 막대의 빈 부분 */
+.stage-track { background: color-mix(in srgb, var(--fg) 12%, transparent); }
+/*
+ * 내 기록 막대의 채운 부분은 단계 칩과 같은 색이다.
+ * 라이트 테마의 C/B/A 칩은 옅은 회색이라 빈 부분과 구분되지 않아 왼쪽 막대의 진한 색을 쓴다.
+ */
+.stage-fill { background: var(--st-chip); }
+:root[data-theme="light"] :is([data-stage="C"], [data-stage="B"], [data-stage="A"]) .stage-fill { background: var(--st-bar); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) :is([data-stage="C"], [data-stage="B"], [data-stage="A"]) .stage-fill { background: var(--st-bar); }
+}
 
 /* 파트 배지: 글자와 테두리 색만 파트별로 다르다. 배경은 채우지 않아 난이도·단계 배지(채움)와 구분된다 */
 [data-part="GUITAR"] { --part: var(--part-guitar); }
@@ -359,6 +379,12 @@ body {
     background-size: auto;
   }
 }
+/*
+ * 곡 상세의 곡별 순위 줄만 글자 빛을 뺀다(D108 개정, 2026-12-24).
+ * 줄 간격을 좁혀 빛이 위아래 줄까지 번져 보였다. 티어 색과 반짝임은 그대로다.
+ * 라이트 테마의 이 8티어는 원래 빛이 없어 바뀌지 않는다.
+ */
+:is([data-tier="GOLD"], [data-tier="RAINBOW"], [data-tier="RAINBOW_GRADIENT"], [data-tier="IRIDESCENT"], [data-tier="SIX_FINGERS"], [data-tier="MUTANT"], [data-tier="ALIEN"], [data-tier="HSB"]).tier-score.tier-score-flat { filter: none; }
 /*
  * 레이팅 카드 왼쪽 세로 띠(.tier-bar-v)의 반짝임(D109). 점수 글자와 같은 8티어·같은 3.5초 주기·같은 색(--tier-fill)이다.
  * 띠 그라데이션은 위→아래(--tier-dir: 180deg)로 흐르므로 배경을 세로로 200% 늘려 위아래로 왕복시킨다(tier-shimmer-v).
@@ -660,6 +686,30 @@ div.motion-value-swap { display: block; }
 }
 
 /*
+ * 서열표 폴더의 난이도 칩 띠(TierFolderNav, 2026-12-24).
+ * 칩이 더 있는 쪽(data-more-*) 끝 44px만 흐리게 한다.
+ * 배경색을 덮지 않고 마스크로 투명하게 만들어 다크·라이트에 그대로 맞는다(#000은 색이 아니라 "보임"을 뜻한다).
+ * 여러 줄로 펼치는 md 이상에는 쓰지 않는다.
+ */
+@media (width < 48rem) {
+  .tier-strip {
+    --fade-left: 0px;
+    --fade-right: 0px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent 100%);
+    /* Tab으로 간 칩이 흐린 자리에 걸리지 않게 그만큼 안쪽으로 스크롤한다 */
+    scroll-padding-inline: 44px;
+    /* 안드로이드 Chrome의 회색 스크롤 막대를 숨긴다. 밀기와 키보드 이동은 그대로다 */
+    scrollbar-width: none;
+  }
+  .tier-strip::-webkit-scrollbar { display: none; }
+  .tier-strip[data-more-left] { --fade-left: 44px; }
+  .tier-strip[data-more-right] { --fade-right: 44px; }
+  /* 띠 밖으로 나간 초점 링은 잘리므로 칩 안쪽에 그린다 */
+  .tier-strip a:focus-visible { outline-offset: -2px; }
+}
+
+/*
  * 데스크톱 컨트롤 높이 (2026-10-31): 버튼·칩·선택칸은 모바일 기준 44px(min-h-11)·40px(min-h-10)로 만들어져 있어
  * 마우스로 쓰는 넓은 화면에서는 위아래가 너무 길었다. 같은 조건(compact)에서만 36px로 줄인다.
  * 컴포넌트마다 클래스를 고치지 않고 여기 한 곳에서 맞춘다(되돌릴 때도 이 블록만 지우면 된다).
@@ -681,6 +731,11 @@ div.motion-value-swap { display: block; }
   word-break: normal;
   overflow-wrap: anywhere;
 }
+/*
+ * 곡 상세 카드의 일본어 문장은 문절 단위로 끊는다(`基準で / す。`처럼 단어 중간에서 꺾이지 않게).
+ * auto-phrase를 모르는 브라우저(Safari 등)는 이 줄을 무시하고 위 규칙대로 끊는다.
+ */
+:lang(ja) .break-phrase { word-break: auto-phrase; }
 
 /*
  * 알림에서 곡 상세로 왔을 때(D61) 바뀐 카드를 잠깐 강조한다.

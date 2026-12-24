@@ -150,12 +150,14 @@ function NoticeList({ viewerId, canWrite }: { viewerId: number; canWrite: boolea
         <p className="text-sm text-fg-sub">{t("Notices.empty")}</p>
       ) : (
         <>
-          {/* 게시판 목록: 제목 한 줄 + 작성일. 본문은 상세 페이지에서만 보인다 */}
+          {/* 게시판 목록: 제목(두 줄까지) + 작성일. 본문은 상세 페이지에서만 보인다.
+              한 줄로 자르면 360px에서 무슨 공지인지 알 수 없어서 두 줄까지 보여 준다.
+              단어 중간에서 끊지 않되(break-keep), 띄어쓰기 없는 긴 글자는 칸 안에서 끊는다(overflow-wrap). */}
           <ul aria-label={t("Notices.listAria")} className="overflow-hidden rounded-2xl border border-line bg-card">
             {data.content.map((notice) => (
               <li key={notice.id} className="border-t border-line first:border-t-0">
                 <Link href={`/notices/${notice.id}`} className="flex min-h-12 items-center justify-between gap-3 px-4 py-3 hover:bg-table-head">
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-fg">{notice.title}</span>
+                  <span className="line-clamp-2 min-w-0 flex-1 break-keep text-[15px] font-medium leading-snug text-fg [overflow-wrap:anywhere]">{notice.title}</span>
                   <time dateTime={notice.createdAt} className="shrink-0 font-num text-xs text-fg-dim">
                     {formatPlayedDate(notice.createdAt)}
                   </time>
