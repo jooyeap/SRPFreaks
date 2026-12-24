@@ -23,6 +23,20 @@ export const MY_PAGE_TABS: readonly { value: MyPageTab; labelKey: MessageKey }[]
   { value: "rival", labelKey: "MyPage.tabRival" },
 ];
 
+/**
+ * `내 레이팅` 안의 탭(`레이팅 | 후보곡 | 저장 내역 | 플레이 결산`). 첫 값이 기본이다.
+ *
+ * 왜 주소에 두나: 곡을 보고 돌아오거나 새로고침해도 보던 탭이 그대로 열리게 한다(D112 개정, 2026-12-24).
+ * `view`는 이미 하위 전환(`분석`)이 쓰므로 이름이 다른 `sub`에 쓴다(`?tab=rating&sub=history`).
+ */
+export const RATING_TAB_KEYS = ["list", "candidates", "history", "playResult"] as const;
+export type RatingTabKey = (typeof RATING_TAB_KEYS)[number];
+
+/** 주소는 사용자가 고칠 수 있으므로 목록에 있는 값만 받고, 나머지는 기본 탭으로 본다. */
+export function parseRatingTab(value: string | null | undefined): RatingTabKey {
+  return RATING_TAB_KEYS.find((key) => key === value) ?? "list";
+}
+
 export interface MyPageSubViewItem {
   /** 기본(첫) 항목은 null */
   value: MyPageSubView | null;
@@ -62,6 +76,8 @@ export interface MyPageState {
   tab: MyPageTab;
   axis: StatsAxis;
   view: MyPageSubView | null;
+  /** `내 레이팅`에서 고른 탭. 없으면 기본(`list`)이다. 다른 탭·`분석`에서는 쓰지 않는다. */
+  ratingTab?: RatingTabKey;
 }
 
 export const DEFAULT_MY_PAGE_STATE: MyPageState = { tab: "rating", axis: "level", view: null };
@@ -78,7 +94,11 @@ export function myPageStateFromParams(params: URLSearchParams): MyPageState {
   // 옛 주소 ?tab=analysis는 「레이팅 탭의 분석」으로 읽는다
   if (rawTab === "analysis") return { tab: "rating", axis, view: "analysis" };
   const tab = tabFromParam(rawTab);
-  return { tab, axis, view: viewFor(tab, params.get("view")) };
+  const view = viewFor(tab, params.get("view"));
+  const ratingTab = parseRatingTab(params.get("sub"));
+  // `sub`는 `내 레이팅`에서만 뜻이 있다. 기본 탭이면 상태에도 적지 않는다(주소와 같은 규칙)
+  if (tab === "rating" && view === null && ratingTab !== "list") return { tab, axis, view, ratingTab };
+  return { tab, axis, view };
 }
 
 /**
@@ -90,7 +110,10 @@ export function isLegacyMyPageQuery(params: URLSearchParams): boolean {
   return tab === "setlist" || tab === "analysis";
 }
 
-/** 기본값(레이팅 탭, 레벨 폴더, 기본 하위 전환)은 주소에 쓰지 않는다. 기준(axis)은 통계 탭일 때만, view는 그 탭에 있는 하위 전환일 때만 쓴다. */
+/**
+ * 기본값(레이팅 탭, 레벨 폴더, 기본 하위 전환, 레이팅 안의 첫 탭)은 주소에 쓰지 않는다.
+ * 기준(axis)은 통계 탭일 때만, view는 그 탭에 있는 하위 전환일 때만, sub는 `내 레이팅`일 때만 쓴다.
+ */
 export function myPageStateToQuery(state: MyPageState): string {
   const params = new URLSearchParams();
   if (state.tab !== "rating") params.set("tab", state.tab);
@@ -99,6 +122,9 @@ export function myPageStateToQuery(state: MyPageState): string {
   if (view) {
     if (state.tab === "rating") params.set("tab", "rating"); // ?tab=rating&view=analysis 처럼 탭을 먼저 쓴다
     params.set("view", view);
+  } else if (state.tab === "rating" && state.ratingTab && state.ratingTab !== "list") {
+    params.set("tab", "rating");
+    params.set("sub", state.ratingTab);
   }
   return params.toString();
 }

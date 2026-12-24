@@ -10,7 +10,9 @@ import { useTranslations } from "next-intl";
 
 /**
  * 마이페이지(예전 레이팅 화면). 내 기록으로 계산하므로 로그인이 필요하다. 옛 주소 /rating은 next.config의 redirect가 여기로 보낸다.
- * 선택한 탭·하위 전환·통계 기준은 주소 쿼리(`/me?tab=stats&axis=tier`, `/me?tab=rating&view=analysis`)에 둔다. useSearchParams는 Suspense 안에서 써야 해서(Next.js 정적 빌드 규칙) 본문을 따로 나눴다.
+ * 선택한 탭·하위 전환·통계 기준은 주소 쿼리(`/me?tab=stats&axis=tier`, `/me?tab=rating&view=analysis`)에 둔다.
+ * `내 레이팅` 안의 탭도 주소에 둔다(`/me?tab=rating&sub=history`).
+ * useSearchParams는 Suspense 안에서 써야 해서(Next.js 정적 빌드 규칙) 본문을 따로 나눴다.
  */
 function MyPageContent() {
   const t = useTranslations();

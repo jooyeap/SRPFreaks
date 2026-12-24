@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, type KeyboardEvent } from "react";
+import type { RatingTabKey } from "@/lib/my-page";
 import { useTranslations } from "next-intl";
 
-/** 마이페이지 레이팅 화면 탭(시안 Me3, D112): `레이팅 | 후보곡 | 저장 내역 | 플레이 결산`(플레이 결산은 D129). 선택은 화면 안 상태일 뿐 주소·기기에 저장하지 않는다. */
-export type RatingTabKey = "list" | "candidates" | "history" | "playResult";
-
+/**
+ * 마이페이지 레이팅 화면 탭(시안 Me3, D112): `레이팅 | 후보곡 | 저장 내역 | 플레이 결산`(플레이 결산은 D129).
+ * 선택은 주소 쿼리(`?sub=`)가 쥔다(2026-12-24 개정). 값 목록과 검사는 lib/my-page.ts에 있다.
+ */
 const TABS: readonly { key: RatingTabKey; labelKey: "Rating.tabList" | "Rating.tabCandidates" | "Rating.tabHistory" | "Rating.tabPlayResult" }[] = [
   { key: "list", labelKey: "Rating.tabList" },
   { key: "candidates", labelKey: "Rating.tabCandidates" },

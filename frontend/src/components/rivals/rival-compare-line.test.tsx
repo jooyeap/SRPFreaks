@@ -40,7 +40,7 @@ function show(rows: RivalRatingRow[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <RivalCompareView viewerId={1} targetId={7} initialView="rating" />
+      <RivalCompareView viewerId={1} targetId={7} view="rating" />
     </QueryClientProvider>,
   );
 }

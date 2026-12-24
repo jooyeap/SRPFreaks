@@ -8,6 +8,7 @@ import {
   isSmallSample,
   mergePreview,
   parseChart,
+  parseCompareView,
   parseDetailFilter,
   parseTab,
   tabPatterns,
@@ -151,6 +152,14 @@ describe("주소 값 해석", () => {
     expect(parseChart("radar")).toBe("radar");
     expect(parseChart("pie")).toBe("bar");
     expect(parseChart(null)).toBe("bar");
+  });
+  it("아래쪽 칸은 허용 값만 받고 모르는 값은 달성률 격차로 본다", () => {
+    expect(parseCompareView("gap")).toBe("gap");
+    expect(parseCompareView("rating")).toBe("rating");
+    expect(parseCompareView("charts")).toBe("charts");
+    expect(parseCompareView("CHARTS")).toBe("gap");
+    expect(parseCompareView("<script>")).toBe("gap");
+    expect(parseCompareView(null)).toBe("gap");
   });
   it("필터는 소문자 값을 서버 값으로 바꾸고 모르는 값은 전체로 본다", () => {
     expect(parseDetailFilter("lose")).toBe("LOSE");
