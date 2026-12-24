@@ -170,6 +170,23 @@ describe("MyPageView", () => {
     }
   });
 
+  it("서버가 S+ 개수를 주면 칩과 막대가 6단계로 나뉜다", async () => {
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/stats/level-rate-folders")) return Promise.resolve(json({ folders: [{ ...rateFolders.folders[0], sPlus: 1 }] }));
+      return Promise.resolve(json({ folders: [] }));
+    });
+    renderView("stats");
+    const card = await screen.findByRole("region", { name: "레벨 9.50 ~ 9.99" });
+    const header = within(card).getByRole("button", { name: /9\.50 ~ 9\.99/ });
+    // S 이상 구간 2개(R90 1 + R80 1) = S+ 1 + S 1
+    for (const text of ["EXC 1", "FC 1", "SS 1", "S+ 1", "S 1", "S 미만 1"]) {
+      expect(header).toHaveTextContent(text);
+    }
+    const bar = header.querySelector("[data-stage-bar]");
+    expect(Array.from(bar?.children ?? []).map((e) => e.getAttribute("data-stage"))).toEqual(["EXC", "FC", "SS", "S+", "S", "A"]);
+  });
+
   it("폴더가 10개를 넘으면 10개씩 나눠 보여 주고 다음 페이지로 넘어간다", async () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ ...rateFolders.folders[0], key: 20 - i }));
     fetchMock.mockImplementation((input) => {

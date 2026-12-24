@@ -22,7 +22,7 @@ export function tableDetailHref(entry: Pick<TableEntryResponse, "songId" | "song
 }
 
 /**
- * 서열표 정보 카드: 기준 난이도 · 추천 · 레벨, 그 아래 `5.3 묶음 48개 · 내 평균 91.20%`와 묶음 안의 EXC/FC/SS/S 개수.
+ * 서열표 정보 카드: 기준 난이도 · 추천 · 레벨, 그 아래 `5.3 묶음 48개 · 내 평균 91.20%`와 묶음 안의 EXC/FC/SS/S+/S 개수.
  * 숫자는 서열표 화면의 묶음 통계와 같은 값(서버 계산)이다. 평균은 기록이 있는 채보만의 평균(`0% 미포함`)이다.
  */
 export function TableInfoCard({
@@ -41,6 +41,7 @@ export function TableInfoCard({
     { label: "EXC", stage: "EXC", count: group.exc },
     { label: "FC", stage: "FC", count: group.fc },
     { label: "SS", stage: "SS", count: group.ss },
+    { label: "S+", stage: "S+", count: group.sPlus },
     { label: "S", stage: "S", count: group.s },
   ] as const;
   // 알림 뒤에 또 바뀌었으면(후 값 ≠ 지금 값) 이전 값이 맞지 않으므로 강조하지 않는다
@@ -99,7 +100,7 @@ export function TableInfoCard({
       <ul className="flex flex-wrap items-center gap-1.5 text-[11px]" aria-label={t("Song.groupProgress")}>
         {counts.map((c) => (
           <li key={c.label} className={c.count === 0 ? "opacity-60" : undefined}>
-            {/* 단계 배지는 글자(EXC/FC/SS/S)가 같이 있으므로 색만으로 구분하지 않는다 */}
+            {/* 단계 배지는 글자(EXC/FC/SS/S+/S)가 같이 있으므로 색만으로 구분하지 않는다 */}
             <StageBadge stage={c.stage} /> <span className="font-num text-fg-sub">{c.count}</span>
           </li>
         ))}
