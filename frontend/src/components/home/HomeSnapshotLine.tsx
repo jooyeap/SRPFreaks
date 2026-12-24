@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl";
  *  - 오늘 이미 기록했으면 `오늘 기록 이후 … · 오늘 기록 갱신`(같은 날은 덮어쓴다).
  *  - 자동 저장은 하지 않는다. 누를 때만 남는다.
  * 요약 카드 전체가 마이페이지 링크라 그 안에 버튼을 넣을 수 없어서(링크 안의 버튼은 누르기 어렵다) 카드 바로 아래에 따로 둔다.
+ * 홈을 짧게 하려고 상자 없이 한 줄 글자와 밑줄 버튼만 둔다(D111 개정, 2026-12-24).
  */
 export function HomeSnapshotLine({ userId }: { userId: number }) {
   const t = useTranslations();
@@ -53,25 +54,24 @@ export function HomeSnapshotLine({ userId }: { userId: number }) {
       : t.rich("Home.snapshotSince", { date: result.fromDate ?? "", change: change?.text ?? "", b });
 
   return (
-    <section aria-label={t("Rating.snapshotSuggestAria")} className="-mt-2 flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-2.5">
-      <p className="min-w-0 text-[13px] leading-snug text-fg-sub">{text}</p>
-      <div className="flex shrink-0 flex-col items-end gap-1">
+    // 카드 없이 글자 한 줄이다. 버튼은 위아래 8px씩 넘쳐(-my-2) 줄은 낮게 두고 누르는 칸만 44px로 맞춘다
+    <section aria-label={t("Rating.snapshotSuggestAria")} className="-mt-1 px-1 text-[13px]">
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 break-keep leading-snug text-fg-sub">{text}</p>
         <button
           type="button"
           disabled={record.isPending}
           onClick={() => record.mutate()}
-          className={`min-h-11 rounded-full px-4 text-[13px] font-bold disabled:opacity-60 ${
-            status.data.replacesToday ? "border border-ctl text-fg hover:bg-table-head" : "bg-chip-on-bg text-chip-on-fg hover:opacity-90"
-          }`}
+          className="-my-2 min-h-11 min-w-11 shrink-0 whitespace-nowrap px-1 font-bold text-fg underline underline-offset-4 disabled:opacity-60"
         >
           {record.isPending ? t("Rating.snapshotSaving") : status.data.replacesToday ? buttonText.label : t("Home.snapshotSaveShort")}
         </button>
-        {record.isError ? (
-          <p role="alert" className="text-xs text-fg">
-            {record.error instanceof ApiError ? record.error.message : t("Rating.snapshotFailed")}
-          </p>
-        ) : null}
       </div>
+      {record.isError ? (
+        <p role="alert" className="mt-2 text-xs text-fg">
+          {record.error instanceof ApiError ? record.error.message : t("Rating.snapshotFailed")}
+        </p>
+      ) : null}
     </section>
   );
 }
