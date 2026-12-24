@@ -100,7 +100,7 @@ describe("서열표 페이지", () => {
         </AuthProvider>
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login");
+    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Ftable");
     // 예전에는 로그인 안내만 보이고 서열표를 요청하지 않았지만, 지금은 공개 조회라 서열표 API를 부른다
     await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/difficulty-tables"))).toBe(true));
   });

@@ -112,6 +112,13 @@ describe("PlayResultHost (상단 바 · 결산하기 · 플레이 취소)", () =
     });
   }
 
+  /** 상단 바의 `결산하기` → 확인 창의 `결산하기` */
+  async function finishPlay() {
+    fireEvent.click(screen.getByRole("button", { name: "결산하기" }));
+    const confirm = await screen.findByRole("dialog", { name: "플레이를 끝내고 결산할까요?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "결산하기" }));
+  }
+
   it("플레이 중이 아니면 아무것도 그리지 않는다", () => {
     renderWith(<PlayResultHost />);
     expect(screen.queryByRole("region", { name: "플레이 중" })).not.toBeInTheDocument();
@@ -134,7 +141,7 @@ describe("PlayResultHost (상단 바 · 결산하기 · 플레이 취소)", () =
     routesWithUpdates();
     renderWith(<PlayResultHost />);
     await screen.findByRole("region", { name: "플레이 중" });
-    fireEvent.click(screen.getByRole("button", { name: "결산하기" }));
+    await finishPlay();
 
     const sheet = await screen.findByRole("dialog", { name: "플레이 결산" });
     expect(within(sheet).getByText("오늘의 플레이 결산")).toBeInTheDocument();
@@ -164,6 +171,25 @@ describe("PlayResultHost (상단 바 · 결산하기 · 플레이 취소)", () =
     expect(screen.queryByRole("dialog", { name: "플레이 결산" })).not.toBeInTheDocument();
   });
 
+  it("결산하기를 눌러도 확인하기 전에는 끝나지 않고, 취소하면 플레이가 이어진다", async () => {
+    startPlay();
+    routesWithUpdates();
+    renderWith(<PlayResultHost />);
+    await screen.findByRole("region", { name: "플레이 중" });
+    fireEvent.click(screen.getByRole("button", { name: "결산하기" }));
+
+    const confirm = await screen.findByRole("dialog", { name: "플레이를 끝내고 결산할까요?" });
+    expect(confirm).toHaveTextContent("끝낸 플레이는 이어서 할 수 없습니다.");
+    expect(within(confirm).getByRole("button", { name: "취소" })).toHaveFocus(); // Enter로 바로 끝나지 않게
+    expect(readStart(1)).not.toBeNull();
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "취소" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("region", { name: "플레이 중" })).toBeInTheDocument();
+    expect(readStart(1)).not.toBeNull();
+    expect(readLog(1)).toHaveLength(0);
+  });
+
   it("갱신된 기록이 없으면 안내와 닫기만 보이고 기록 목록에는 저장하지 않는다", async () => {
     startPlay();
     fetchMock.mockImplementation((input) => {
@@ -173,7 +199,7 @@ describe("PlayResultHost (상단 바 · 결산하기 · 플레이 취소)", () =
     });
     renderWith(<PlayResultHost />);
     await screen.findByRole("region", { name: "플레이 중" });
-    fireEvent.click(screen.getByRole("button", { name: "결산하기" }));
+    await finishPlay();
     const sheet = await screen.findByRole("dialog", { name: "플레이 결산" });
     expect(within(sheet).getByText("갱신된 기록이 없습니다.")).toBeInTheDocument();
     expect(within(sheet).getByRole("button", { name: "닫기" })).toBeInTheDocument();
@@ -187,7 +213,7 @@ describe("PlayResultHost (상단 바 · 결산하기 · 플레이 취소)", () =
     renderWith(<PlayResultHost />);
     await screen.findByRole("region", { name: "플레이 중" });
     fetchMock.mockImplementation(() => Promise.resolve(json({ code: "INTERNAL_ERROR", message: "x" }, 500)));
-    fireEvent.click(screen.getByRole("button", { name: "결산하기" }));
+    await finishPlay();
     expect(await screen.findByRole("alert")).toHaveTextContent("결산을 불러오지 못했습니다.");
     expect(readStart(1)).not.toBeNull();
   });

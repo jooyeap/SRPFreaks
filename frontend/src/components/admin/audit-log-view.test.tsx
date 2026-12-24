@@ -7,7 +7,7 @@ import { AuthProvider } from "@/components/AuthProvider";
 import type { AuditLogResponse, PageResponse } from "@/lib/api-types";
 import { clearAccessToken } from "@/lib/auth-token";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }), usePathname: () => "/admin" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }), usePathname: () => "/admin", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/google", () => ({ loadGoogleIdentity: vi.fn(() => Promise.resolve({ disableAutoSelect: vi.fn() })) }));
 
 function json(body: unknown, status = 200): Response {
@@ -270,6 +270,6 @@ describe("AdminGate", () => {
   it("로그인하지 않았으면 로그인 링크", async () => {
     fetchMock.mockResolvedValueOnce(json({ code: "UNAUTHORIZED", message: "로그인이 필요합니다." }, 401));
     renderGate();
-    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login");
+    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Fadmin");
   });
 });

@@ -2,6 +2,7 @@ package com.srpfreaks.backend.service;
 
 import com.srpfreaks.backend.common.error.ApiException;
 import com.srpfreaks.backend.common.error.ErrorCode;
+import com.srpfreaks.backend.dto.MyPlayerRankResponse;
 import com.srpfreaks.backend.dto.PageResponse;
 import com.srpfreaks.backend.dto.PlayerDetailResponse;
 import com.srpfreaks.backend.dto.PlayerSummaryResponse;
@@ -140,6 +141,51 @@ class PlayerServiceTest {
         assertThat(service.list(-3, 20).content()).hasSize(1);                         // 음수 페이지는 0으로
         assertThat(service.list(0, 0).size()).isEqualTo(1);                             // 0 이하 크기는 1로
         assertThat(service.list(0, 9999).size()).isEqualTo(PlayerService.MAX_PAGE_SIZE); // 상한
+    }
+
+    @Test
+    void 내_순위는_목록의_내_줄과_같고_동점_규칙도_같다() {
+        User[] users = new User[5];
+        for (int i = 0; i < 5; i++) {
+            users[i] = publicUser(i + 1, "ユーザー" + (i + 1));
+        }
+        givenPublicUsers(users);
+        ratedById.put(1L, rated("100.00", T2)); // 3·4번과 동점이지만 늦게 달성 -> 5위
+        ratedById.put(2L, rated("500.00", T1));
+        ratedById.put(3L, rated("100.00", T1)); // 4번과 시각까지 같음 -> id가 작은 3번이 위
+        ratedById.put(4L, rated("100.00", T1));
+        ratedById.put(5L, rated("300.00", T1));
+
+        assertThat(service.myRank(3L).player().rank()).isEqualTo(3);
+        assertThat(service.myRank(4L).player().rank()).isEqualTo(4);
+        assertThat(service.myRank(1L).player().rank()).isEqualTo(5);
+
+        // 화면은 (순위 - 1) / 페이지 크기로 쪽을 구한다. 그 쪽에 실제로 내 줄이 있어야 한다(2페이지 이후 포함)
+        for (int size : new int[] {1, 2, 3, 20}) {
+            for (long id = 1; id <= 5; id++) {
+                PlayerSummaryResponse mine = service.myRank(id).player();
+                assertThat(service.list((mine.rank() - 1) / size, size).content())
+                        .as("id=%d size=%d", id, size).contains(mine);
+            }
+        }
+    }
+
+    @Test
+    void 비공개면_내_순위가_없고_점수_계산도_하지_않는다() {
+        givenPublicUsers(publicUser(1, "あか")); // 9번은 비공개라 저장소가 돌려주지 않는다
+
+        MyPlayerRankResponse result = service.myRank(9L);
+
+        assertThat(result.player()).isNull();
+        verify(skillService, never()).ratedBatch(anyCollection());
+    }
+
+    @Test
+    void 공개로_남아_있어도_닉네임이_없으면_내_순위가_없다() {
+        givenPublicUsers(publicUser(1, "あか"), publicUser(2, null));
+
+        assertThat(service.myRank(2L).player()).isNull();
+        verify(skillService, never()).ratedBatch(anyCollection());
     }
 
     @Test

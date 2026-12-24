@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { LoginLink } from "@/components/LoginLink";
 import { canUseImport } from "@/lib/features";
 import { ImportProcessor, type DoneInfo } from "@/components/import/ImportProcessor";
 import { clearHandoff, consumeFragment, isFreshArrival, useHandoff } from "@/lib/import-handoff";
@@ -111,9 +111,9 @@ export function ImportHandoff() {
             <button type="button" onClick={close} className="h-11 rounded-xl border border-ctl px-4 text-sm font-bold text-fg-sub hover:text-fg">
               {t("Import.later")}
             </button>
-            <Link href="/login" onClick={close} className="flex h-11 flex-1 items-center justify-center rounded-xl bg-chip-on-bg text-sm font-extrabold text-chip-on-fg">
+            <LoginLink onClick={close} className="flex h-11 flex-1 items-center justify-center rounded-xl bg-chip-on-bg text-sm font-extrabold text-chip-on-fg">
               {t("Import.login")}
-            </Link>
+            </LoginLink>
           </div>
         </>
       )}

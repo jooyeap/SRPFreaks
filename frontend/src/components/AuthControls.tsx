@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/components/AuthProvider";
+import { LoginLink } from "@/components/LoginLink";
 
 /** 헤더 오른쪽: 로그인 여부에 따라 로그인 링크 / 닉네임(또는 이메일)과 로그아웃 버튼. */
 export function AuthControls() {
@@ -14,9 +15,9 @@ export function AuthControls() {
   }
   if (status === "anonymous" || !user) {
     return (
-      <Link href="/login" className="rounded-lg border border-ctl px-3 py-1 text-sm text-fg-sub hover:text-fg">
+      <LoginLink className="rounded-lg border border-ctl px-3 py-1 text-sm text-fg-sub hover:text-fg">
         {t("login")}
-      </Link>
+      </LoginLink>
     );
   }
   return (

@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { LoginLink } from "@/components/LoginLink";
 import { RivalPatternDetailView } from "@/components/rivals/RivalPatternDetailView";
 import { detailFilterParam, isPatternKey, parseDetailFilter, parseTab } from "@/lib/rival-dashboard";
 import { parseId } from "@/lib/songs";
@@ -30,9 +30,9 @@ function DetailContent() {
       <section className="flex min-h-[40svh] flex-col items-start justify-center gap-3">
         <h1 className="text-xl font-semibold text-fg">{t("Rival.compareTitle")}</h1>
         <p className="text-sm text-fg-sub">{t("Rival.loginLead")}</p>
-        <Link href="/login" className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
+        <LoginLink className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
           {t("Nav.login")}
-        </Link>
+        </LoginLink>
       </section>
     );
   }

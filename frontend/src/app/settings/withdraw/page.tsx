@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
+import { LoginLink } from "@/components/LoginLink";
 import { WithdrawForm } from "@/components/settings/WithdrawForm";
 import { HIT_STANDALONE } from "@/lib/hit-area";
 import { useTranslations } from "next-intl";
@@ -19,9 +20,9 @@ export default function WithdrawPage() {
       <section className="flex min-h-[40svh] flex-col items-start justify-center gap-3">
         <h1 className="text-xl font-semibold text-fg">{t("Pages.withdrawTitle")}</h1>
         <p className="text-sm text-fg-sub">{t("Pages.withdrawLead")}</p>
-        <Link href="/login" className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
+        <LoginLink className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
           {t("Nav.login")}
-        </Link>
+        </LoginLink>
       </section>
     );
   }

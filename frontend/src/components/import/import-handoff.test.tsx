@@ -8,7 +8,7 @@ import { addPlays, clearHandoff, getHandoff, resetHandoffCache } from "@/lib/imp
 import type { ReadPlay } from "@/lib/import-bookmarklet";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push, back: vi.fn() }), usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push, back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

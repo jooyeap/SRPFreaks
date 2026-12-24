@@ -154,7 +154,7 @@ describe("/players/{id}/compare 주소 상태", () => {
   it("로그인하지 않았으면 로그인 안내를 보인다", async () => {
     auth.value = { status: "anonymous", user: null };
     renderPage(<ComparePage />);
-    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login");
+    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Fplayers%2F7%2Fcompare");
   });
 });
 
