@@ -160,7 +160,8 @@ describe("공통 방식을 쓰는 화면 목록(빠뜨림 방지)", () => {
   const TARGETS: Array<[string, string]> = [
     ["src/components/table/ChartLine.tsx", "HIT_TITLE"],
     ["src/components/table/RatedScore.tsx", "HIT_CHIP"],
-    ["src/components/rivals/RivalRecordsCard.tsx", "HIT_ROW"],
+    // 라이벌 기록은 2026-12-24부터 링크 자체가 줄 높이 44px라 넓힐 필요가 없다
+    ["src/components/admin/ChartStatsDetailView.tsx", "HIT_ROW"],
     ["src/components/song/TableContext.tsx", "HIT_HEAD"],
     ["src/components/song/TableContext.tsx", "HIT_SUMMARY"],
     ["src/components/home/ProgressCard.tsx", "HIT_HEAD"],

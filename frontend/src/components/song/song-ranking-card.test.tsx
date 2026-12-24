@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SongRankingCard } from "@/components/song/SongRankingCard";
+import { RankRow, SongRankingCard } from "@/components/song/SongRankingCard";
 import type { SongRankingItem, SongRankingResponse } from "@/lib/song-ranking";
 
 const CHART = 12;
@@ -55,7 +55,7 @@ describe("SongRankingCard", () => {
     fetchMock.mockResolvedValue(json(response()));
     renderCard();
 
-    expect(await screen.findByText("내 순위 7위 / 기록한 공개 유저 18명")).toBeInTheDocument();
+    expect(await screen.findByText("내 순위 7위 / 공개 유저 18명")).toBeInTheDocument();
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(within(rows[0]).getByText("1위")).toBeInTheDocument();
@@ -110,10 +110,34 @@ describe("SongRankingCard", () => {
     });
   });
 
+  it("요약 카드의 줄: 글자 빛을 빼고(tier-score-flat) 선으로 나누며 칩 폭이 같다", async () => {
+    fetchMock.mockResolvedValue(json(response({
+      items: [
+        item({ rank: 1, userId: 45, stage: "EXC", tier: { key: "GOLD", displayName: "Gold" } }),
+        item({ rank: 2, userId: 46, stage: "S" }),
+      ],
+    })));
+    renderCard();
+
+    expect(await screen.findByText("nick45")).toHaveClass("tier-score", "tier-score-flat");
+    const rows = screen.getAllByRole("listitem");
+    for (const row of rows) expect(row).toHaveClass("border-t", "min-h-11");
+    expect(within(rows[0]).getByText("EXC")).toHaveClass("w-8");
+    expect(within(rows[1]).getByText("S")).toHaveClass("w-8");
+  });
+
+  it("전체 순위 화면이 쓰는 기본 줄(RankRow)은 예전 모양 그대로다: 글자 빛 있음, 칩 폭 자동", () => {
+    render(<ul><RankRow item={item({ rank: 1, userId: 45, isMe: true, tier: { key: "GOLD", displayName: "Gold" } })} /></ul>);
+    expect(screen.getByText("nick45")).toHaveClass("tier-score");
+    expect(screen.getByText("nick45")).not.toHaveClass("tier-score-flat");
+    expect(screen.getByRole("listitem")).toHaveClass("rounded-lg", "border", "bg-table-head", "py-2");
+    expect(screen.getByText("S")).not.toHaveClass("w-8");
+  });
+
   it("상위 3개만 요청한다(size=3, 첫 페이지)", async () => {
     fetchMock.mockResolvedValue(json(response()));
     renderCard();
-    await screen.findByText("내 순위 7위 / 기록한 공개 유저 18명");
+    await screen.findByText("내 순위 7위 / 공개 유저 18명");
 
     const url = String(fetchMock.mock.calls[0][0]);
     expect(url).toContain(`/difficulties/${CHART}/ranking`);
@@ -130,6 +154,7 @@ describe("SongRankingCard", () => {
     expect(within(mine).getByText("나")).toBeInTheDocument();
     expect(within(mine).getByText("85.50%")).toBeInTheDocument();
     expect(within(mine).getByText("S")).toBeInTheDocument();
+    expect(mine).toHaveClass("-mx-4", "bg-table-head"); // 카드 폭 전체 배경
   });
 
   it("내가 상위 3 안이면 그 줄만 강조하고 내 줄을 또 그리지 않는다", async () => {
@@ -147,7 +172,7 @@ describe("SongRankingCard", () => {
     );
     renderCard();
 
-    expect(await screen.findByText("내 순위 2위 / 기록한 공개 유저 18명")).toBeInTheDocument();
+    expect(await screen.findByText("내 순위 2위 / 공개 유저 18명")).toBeInTheDocument();
     expect(screen.queryByTestId("my-ranking-row")).not.toBeInTheDocument();
     const mineRow = screen.getAllByRole("listitem")[1];
     expect(mineRow).toHaveAttribute("aria-current", "true");
@@ -161,7 +186,7 @@ describe("SongRankingCard", () => {
     );
     renderCard();
 
-    expect(await screen.findByText("기록한 공개 유저 1명")).toBeInTheDocument();
+    expect(await screen.findByText("공개 유저 1명")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByText("B")).toBeInTheDocument();
   });
@@ -179,7 +204,7 @@ describe("SongRankingCard", () => {
     renderCard();
 
     expect(await screen.findByText("이 채보의 내 기록이 아직 없습니다")).toBeInTheDocument();
-    expect(screen.getByText("기록한 공개 유저 18명")).toBeInTheDocument();
+    expect(screen.getByText("공개 유저 18명")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.queryByTestId("my-ranking-row")).not.toBeInTheDocument();
   });
@@ -227,15 +252,16 @@ describe("SongRankingCard", () => {
     expect(await screen.findByText(/순위를 불러오지 못했습니다/)).toBeInTheDocument();
     fetchMock.mockResolvedValueOnce(json(response()));
     screen.getByRole("button", { name: "다시 시도" }).click();
-    await waitFor(() => expect(screen.getByText("내 순위 7위 / 기록한 공개 유저 18명")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("내 순위 7위 / 공개 유저 18명")).toBeInTheDocument());
   });
 
   it("기록한 공개 유저가 있으면 맨 아래에 `전체 순위` 링크가 있고 전체 순위 화면(곡 id·채보 id가 든 주소)으로 간다", async () => {
     fetchMock.mockResolvedValue(json(response()));
     renderCard();
-    await screen.findByText("내 순위 7위 / 기록한 공개 유저 18명");
+    await screen.findByText("내 순위 7위 / 공개 유저 18명");
 
     expect(screen.getByRole("link", { name: "전체 순위" })).toHaveAttribute("href", `/songs/${SONG}/ranking?chart=${CHART}`);
+    expect(screen.getByRole("link", { name: "전체 순위" })).toHaveClass("-mx-4", "min-h-[46px]"); // 카드 맨 아래 한 줄 전체
   });
 
   it("기록한 공개 유저가 0명이면 보여 줄 순위가 없어서 `전체 순위` 링크를 그리지 않는다", async () => {

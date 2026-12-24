@@ -45,6 +45,27 @@ function FullStageMark({ stage, inline = false }: { stage: FullStage; inline?: b
   );
 }
 
+/**
+ * 모바일 표형 줄의 구간 이름. 칸(50px)이 좁아 `6.5 이상`이 `6.5 이 / 상`처럼 단어 중간에서 꺾이던 것을 막는다.
+ * 숫자 뒤에 글자가 붙은 이름만 둘로 나눠, 글자(`이상`·`以上`)를 둘째 줄에 작게 둔다.
+ * 일본어는 띄어쓰기가 없어 줄바꿈 규칙(break-keep)만으로는 막을 수 없어서 줄을 직접 나눈다.
+ * 글자 내용은 그대로라 읽는 이름은 바뀌지 않는다.
+ */
+function TierLabel({ label }: { label: string }) {
+  const parts = /^([\d.]+)(\s*)([^\d\s]+)$/.exec(label);
+  if (!parts) {
+    return label;
+  }
+  const [, number, space, suffix] = parts;
+  return (
+    <>
+      {number}
+      {space}
+      <span className="block whitespace-nowrap text-[10px] leading-[1.1]">{suffix}</span>
+    </>
+  );
+}
+
 /** 모바일 표형 줄의 열 배치: 구간 · 달성 % · 단계 6칸(EXC FC SS S+ S S 미만). 머리글과 줄이 같은 값을 써서 열이 맞는다. */
 const MOBILE_COLS = "grid grid-cols-[50px_36px_repeat(6,minmax(0,1fr))] items-center gap-0.5";
 
@@ -129,7 +150,7 @@ export function ProgressTiles({
                         data-stage={fullStage ?? undefined}
                         className={`inline-block font-num text-base font-bold leading-[1.1] ${nameColor(fullStage, done ? "text-done-text" : "text-fg")}`}
                       >
-                        {g.label}
+                        <TierLabel label={g.label} />
                       </span>
                       <span className="block whitespace-nowrap font-num text-[9px] text-fg-dim">
                         {g.recorded}/{g.total}

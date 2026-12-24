@@ -13,7 +13,10 @@ import {
 } from "@/lib/suggestions";
 import { useTranslations } from "next-intl";
 
-const FIELD = "rounded-[10px] border border-line bg-card px-3 py-2 text-fg";
+// 구분선 색(border-line)은 카드 위에서 거의 안 보여서, 입력칸은 컨트롤 윤곽 색(border-ctl, 대비 3:1 이상)을 쓴다.
+// 높이는 손가락으로 누르기 쉬운 44px 이상이다.
+// 마우스 데스크톱에서는 globals.css의 공통 규칙이 36px로 줄인다.
+const FIELD = "min-h-11 rounded-xl border border-ctl bg-card px-3 py-2 text-fg";
 
 /**
  * 건의 보내기 폼. 종류·제목·내용(글자만)을 받는다. 서버가 거절한 문구(하루 제한 등)는 error로 넘겨 받아 보여 준다.
@@ -96,15 +99,15 @@ export function SuggestionForm({
           {error}
         </p>
       ) : null}
-      <div>
-        <button
-          type="submit"
-          disabled={pending}
-          className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head disabled:opacity-60"
-        >
-          {pending ? t("Suggestions.sending") : t("Suggestions.sendAria")}
-        </button>
-      </div>
+      {/* 이 화면의 주 버튼이라 기록 등록 버튼과 같은 모양이다.
+          모바일은 카드 폭을 채우고, md 이상은 지나치게 길어지지 않게 240px로 둔다. */}
+      <button
+        type="submit"
+        disabled={pending}
+        className="mt-1 h-11 w-full rounded-xl bg-chip-on-bg text-sm font-extrabold text-chip-on-fg disabled:opacity-60 md:w-60"
+      >
+        {pending ? t("Suggestions.sending") : t("Suggestions.sendAria")}
+      </button>
     </form>
   );
 }
