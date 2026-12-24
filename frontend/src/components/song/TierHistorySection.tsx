@@ -3,6 +3,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { ErrorRetry } from "@/components/ErrorRetry";
+import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import type { TierHistoryResponse } from "@/lib/api-types";
 import { patternLabel, recommendLabel } from "@/lib/chart-labels";
 import { difficultyLabel, EMPTY_MARK, formatPlayedDate, formatTier, partLabel } from "@/lib/format";
@@ -50,8 +51,8 @@ export function TierHistorySection({ songId }: { songId: number }) {
   const rows = history.data?.pages.flatMap((page) => page.content) ?? [];
 
   return (
-    <section aria-label={t("TierHistory.title")} className="flex flex-col gap-3 rounded-lg border border-line bg-card p-4">
-      <h2 className="text-sm font-semibold text-fg-sub">{t("TierHistory.title")}</h2>
+    <section aria-label={t("TierHistory.title")} className={`flex flex-col gap-1.5 ${SONG_CARD}`}>
+      <h2 className={SONG_CARD_TITLE}>{t("TierHistory.title")}</h2>
       {history.isPending ? (
         <p className="text-sm text-fg-sub">{t("Common.loading")}</p>
       ) : history.isError ? (
@@ -62,7 +63,7 @@ export function TierHistorySection({ songId }: { songId: number }) {
         <p className="break-keep text-sm text-fg-sub">{t("TierHistory.empty")}</p>
       ) : (
         <>
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="flex flex-col divide-y divide-row-line">
             {rows.map((row, index) => (
               <li key={`${row.changedAt}-${row.songDifficultyId}-${index}`} className="flex flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-x-2 text-xs text-fg-sub">
@@ -83,12 +84,12 @@ export function TierHistorySection({ songId }: { songId: number }) {
               type="button"
               onClick={() => void history.fetchNextPage()}
               disabled={history.isFetchingNextPage}
-              className="min-h-9 self-start rounded-lg border border-ctl px-3 py-1 text-sm text-fg-sub hover:text-fg disabled:opacity-60"
+              className="min-h-11 self-start rounded-lg border border-ctl px-3 py-1 text-sm text-fg-sub hover:text-fg disabled:opacity-60"
             >
               {history.isFetchingNextPage ? t("TierHistory.loadingMore") : t("TierHistory.loadMore")}
             </button>
           ) : null}
-          <p className="break-keep text-xs text-fg-sub">{t("TierHistory.note")}</p>
+          <p className="break-phrase mt-0.5 break-keep text-xs text-fg-dim">{t("TierHistory.note")}</p>
         </>
       )}
     </section>

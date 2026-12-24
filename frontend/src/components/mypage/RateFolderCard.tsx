@@ -35,9 +35,9 @@ const BUCKET_CHIP: Record<RateBucketKey, string> = {
 };
 
 /**
- * 폴더(레벨 폴더 또는 서열표 난이도) 하나: 접힌 머리에 제목, `기록 n/전체`, 평균(includeZero가 `0% 포함/미포함`을 정한다), 단계 분포 막대와 EXC/FC/SS/S/S 미만 칩, 펼치면 달성률 구간 7개(막대 + 개수)가 나온다.
+ * 폴더(레벨 폴더 또는 서열표 난이도) 하나: 접힌 머리에 제목, `기록 n/전체`, 평균(includeZero가 `0% 포함/미포함`을 정한다), 단계 분포 막대와 EXC/FC/SS/S+/S/S 미만 칩, 펼치면 달성률 구간 7개(막대 + 개수)가 나온다.
  * 구간을 누르면 그 폴더·구간의 채보 목록 화면으로 간다.
- * 폴더의 채보를 모두 플레이했고 모두 같은 단계 이상이면 그 단계(S/SS/FC/EXC) 색으로 머리가 밝아진다(곡 목록·서열표 묶음과 같은 규칙).
+ * 폴더의 채보를 모두 플레이했고 모두 같은 단계 이상이면 그 단계(S/S+/SS/FC/EXC) 색으로 머리가 밝아진다(곡 목록·서열표 묶음과 같은 규칙).
  * 색만으로 구분하지 않도록 개수와 구간 이름이 글자로 같이 있다. 막대는 장식이라 aria-hidden이다.
  * 95~100% 구간에는 막대 아래에 MAX(100.00)와 FC(풀콤보, 100 미만) 개수를 뱃지로 따로 보인다.
  */
@@ -86,12 +86,13 @@ export function RateFolderCard({ axis, folder, includeZero, index }: { axis: Sta
           {/* 폴더 전체의 단계 분포: 막대(장식) + 같은 숫자를 글자 칩으로 오른쪽에 모아 보인다 */}
           <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5">
             <StageBar counts={counts} total={folder.total} className="h-2 min-w-24 flex-1" motionKey={`folder:${axis}:${folder.key}`} motionIndex={index} />
-            <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            {/* 칩이 6개(S+ 포함)가 되어, 360px에서 두 자리 수 여섯 개가 한 줄에 들어가게 모바일만 여백과 글자를 줄인다. 세 자리 수처럼 넘치면 줄이 바뀐다 */}
+            <span className="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-1.5">
               {visibleChipsOf(counts).map((chip) => (
                 <span
                   key={chip.key}
                   data-stage={chip.stage ?? undefined}
-                  className={`rounded-lg border border-ctl px-2 py-0.5 text-xs ${
+                  className={`whitespace-nowrap rounded-lg border border-ctl px-1 py-0.5 text-[11px] sm:px-2 sm:text-xs ${
                     chip.count === 0 ? "text-fg-faint" : chip.stage ? "stage-text" : "text-fg-sub"
                   }`}
                 >

@@ -72,10 +72,10 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
       expect(screen.queryByText("5.8단일곡")).toBeNull();
     });
 
-    it("목록 끝의 이웃 링크: 걸린 필터를 쿼리로 싣고 replace 한다", async () => {
+    it("아래 이웃 버튼: 걸린 필터를 쿼리로 싣고 replace 한다", async () => {
       renderView(COMPLEX);
       await screen.findByText("기록 0/1");
-      fireEvent.click(within(bar()).getByRole("link", { name: "다음 난이도 5.9" }));
+      fireEvent.click(within(bar()).getByRole("button", { name: "다음 난이도 5.9" }));
       expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/5.9?rec=all&pat=%EB%B3%B5%ED%95%A9", { scroll: false });
       expect(peekFilterCarried()).toBe(true);
       // 실린 주소를 도착 화면이 그대로 읽는다
@@ -106,7 +106,7 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
     it("정렬·평균 계산도 같이 간다", async () => {
       renderView({ ...COMPLEX, sort: "title", includeZero: true });
       await screen.findByText("기록 0/1");
-      fireEvent.click(within(bar()).getByRole("link", { name: "다음 난이도 5.9" }));
+      fireEvent.click(within(bar()).getByRole("button", { name: "다음 난이도 5.9" }));
       const query = new URLSearchParams((replaceMock.mock.calls[0][0] as string).split("?")[1]);
       expect(query.get("sort")).toBe("title");
       expect(query.get("zero")).toBe("1");
@@ -115,7 +115,7 @@ describe("폴더 이동 시 필터 이어가기 (D99)", () => {
     it("필터가 없으면 주소는 예전과 같고 표시도 남기지 않는다", async () => {
       renderView(null);
       await screen.findByText("기록 0/2");
-      fireEvent.click(within(bar()).getByRole("link", { name: "다음 난이도 5.9" }));
+      fireEvent.click(within(bar()).getByRole("button", { name: "다음 난이도 5.9" }));
       expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/5.9", { scroll: false });
       expect(peekFilterCarried()).toBe(false);
     });

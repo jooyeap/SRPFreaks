@@ -210,8 +210,9 @@ class ApiReadSmokeTest {
 
 	@Test
 	void 통계() throws Exception {
-		ok("/api/v1/stats/level-rate-folders");
-		ok("/api/v1/stats/tier-rate-folders?tableId=" + tableId);
+		// 화면이 읽는 필드 이름이 JSON에 sPlus 그대로 나오는지도 같이 본다
+		assertThat(ok("/api/v1/stats/level-rate-folders")).contains("\"sPlus\":");
+		assertThat(ok("/api/v1/stats/tier-rate-folders?tableId=" + tableId)).contains("\"sPlus\":");
 		// 서열표 난이도 폴더 안의 채보 목록(서열표 항목 + 곡을 지연 로딩하는 경로)
 		assertThat(ok("/api/v1/stats/tier-rate-folders/charts?tableId=" + tableId + "&tier=6.0")).contains("스모크 곡0");
 	}

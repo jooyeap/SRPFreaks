@@ -249,7 +249,7 @@ describe("SongDetailView", () => {
     // 정보 칸(section) 안이 아니라 그 아래 줄에 있고, 권한이 없으면 관리 버튼 없이 줄 전체 폭(flex-1)을 쓴다
     expect(header.contains(button)).toBe(false);
     expect(header.nextElementSibling).toContainElement(button);
-    expect(button).toHaveClass("flex-1");
+    expect(button).toHaveClass("flex-1", "h-11");
     expect(screen.queryByRole("button", { name: "관리" })).toBeNull();
     const mine = await screen.findByRole("region", { name: "내 기록" });
     expect(within(mine).queryByRole("button", { name: /리스트/ })).not.toBeInTheDocument();
@@ -277,7 +277,7 @@ describe("SongDetailView", () => {
 
     const info = await screen.findByRole("region", { name: "서열표 정보" });
     expect(within(info).getByText(/묶음 3개/)).toHaveTextContent("5.8 묶음 3개 · 내 평균 95.50%");
-    expect(within(info).getByRole("list", { name: "묶음 안의 내 달성 현황" }).textContent).toBe("EXC 1FC 0SS 0S 1");
+    expect(within(info).getByRole("list", { name: "묶음 안의 내 달성 현황" }).textContent).toBe("EXC 1FC 0SS 0S+ 0S 1");
 
     const mine = screen.getByRole("region", { name: "내 기록" });
     expect(within(mine).getByText("MAX")).toBeInTheDocument();
@@ -311,6 +311,7 @@ describe("SongDetailView", () => {
     renderView("songs", 10);
     const cards = await screen.findByRole("list", { name: "곡 정보 요약" });
     expect(within(cards).getByText("V5")).toBeInTheDocument();
+    expect(within(cards).getByRole("listitem")).toHaveClass("flex", "justify-between"); // 이름과 값이 한 줄
     // 정보 카드에는 BPM과 노트 수가 없다. BPM은 곡 정보 머리의 한 줄로만 보인다(D103)
     expect(within(cards).queryByText("BPM")).toBeNull();
     expect(within(cards).queryByText("노트 수")).toBeNull();
