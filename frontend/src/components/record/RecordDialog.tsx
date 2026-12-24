@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
 import { useVisibleRecords } from "@/components/RecordDeleteProvider";
 import { RecentCharts } from "@/components/record/RecentCharts";
@@ -15,7 +16,7 @@ import { useWakeLock } from "@/lib/wake-lock";
 import { fetchRecordsOfChart, recordKeys, recordOriginText, type RecordResponse } from "@/lib/records";
 import { useTranslations } from "next-intl";
 import { useHistoryClose } from "@/lib/use-history-close";
-import { useExitPresence, useHeldWhileOpen, ownEvent } from "@/lib/use-exit-presence";
+import { useExitPresence, useHeldWhileOpen } from "@/lib/use-exit-presence";
 
 /** 달성률이 가장 높은 기록(서열표에 보이는 기록). 같으면 목록 앞(더 최근) */
 function bestOf(records: readonly RecordResponse[] | undefined): RecordResponse | null {
@@ -46,7 +47,7 @@ export function RecordDialog({
 }) {
   const t = useTranslations();
   const ref = useRef<HTMLDialogElement>(null);
-  // 입력 중인 값이 있으면 바깥 클릭으로 닫지 않는다(모바일에서 시트 밖을 잘못 눌러 입력이 사라지는 일 방지)
+  // 입력하거나 고친 값이 있는지. 있으면 닫기 전에 확인을 받는다(requestClose)
   const dirtyRef = useRef(false);
   const onDirtyChange = useCallback((dirty: boolean) => {
     dirtyRef.current = dirty;
@@ -59,6 +60,8 @@ export function RecordDialog({
   const [nextChart, setNextChart] = useState<RecordChart | null>(null);
   // 저장 직후 레이팅 변화 결과 시트(D119). 한 번만 뜨고 닫으면 끝이다(다시 열지 않는다)
   const [sheetOpen, setSheetOpen] = useState(false);
+  // 입력을 버리고 닫을지 묻는 확인 창
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const active = chart ? (switched ?? chart) : null;
   // 기록 창이 열려 있는 동안 화면이 꺼지지 않게 한다(게임 사이에 달성률을 옮겨 적는 동안)
   useWakeLock(active !== null);
@@ -67,12 +70,27 @@ export function RecordDialog({
     setOutcome(null);
     setNextChart(null);
     setSheetOpen(false);
+    setConfirmingDiscard(false);
     onClose();
   }, [onClose]);
-  // 뒤로 가기를 누르면 이 창만 닫힌다(lib/history-layers.ts)
-  useHistoryClose(chart !== null, close);
+  /** 입력 중인 값이 있으면 확인 창을 띄우고 true. 없으면 false(바로 닫아도 된다) */
+  const askBeforeDiscard = useCallback(() => {
+    if (!dirtyRef.current) {
+      return false;
+    }
+    setConfirmingDiscard(true);
+    return true;
+  }, []);
+  // 사용자가 창을 닫으려는 동작(Esc·취소 버튼·바깥 누르기)은 모두 여기로 모은다. 저장·삭제 뒤에는 close를 바로 부른다
+  const requestClose = useCallback(() => {
+    if (!askBeforeDiscard()) {
+      close();
+    }
+  }, [askBeforeDiscard, close]);
+  // 뒤로 가기를 누르면 이 창만 닫힌다(lib/history-layers.ts). 입력 중인 값이 있으면 닫지 않고 같은 확인을 거친다
+  useHistoryClose(chart !== null, close, askBeforeDiscard);
   // 닫힘 모션(D82, 모션 PR 4): open이 false가 된 뒤에도 나가는 모션이 끝날 때까지 창을 남긴다. history·포커스 판단은 계속 open 기준이다
-  const exit = useExitPresence(chart !== null, { onRequestClose: close });
+  const exit = useExitPresence(chart !== null, { onRequestClose: requestClose });
   // close()가 입력 상태를 비우고 부모가 chart를 비워도, 나가는 동안은 닫히기 직전 화면(폼 또는 결과 카드) 그대로 둔다
   const shown = useHeldWhileOpen(chart !== null, { active, outcome, nextChart });
   const handleSaved = useCallback(
@@ -80,6 +98,7 @@ export function RecordDialog({
       // 창을 닫지 않고 같은 창에서 결과를 보여 준다. 입력 중인 값은 없다(저장됨)
       // 세트리스트의 다음 곡은 저장 직후 정해 두고, 카드의 `다음 곡 ›`을 눌렀을 때만 그 곡으로 넘어간다(예전에는 카드 없이 자동으로 넘어갔다)
       dirtyRef.current = false;
+      setConfirmingDiscard(false); // 저장하는 동안 닫으려 했다면, 저장이 끝난 지금은 물을 것이 없다
       setNextChart(active && nextChartAfterSave ? nextChartAfterSave(active) : null);
       setOutcome(result);
       setSheetOpen(result.ratingSheet != null);
@@ -135,17 +154,35 @@ export function RecordDialog({
     }
   }, [exit.present]);
 
+  // 브라우저가 창을 직접 닫았을 때(close 이벤트) 부모 상태를 맞춘다.
+  // Esc나 휴대폰 뒤로 가기를 연달아 누르면 브라우저는 cancel을 막아도 창을 닫아 버린다(페이지가 사용자를 가두지 못하게 하는 규칙).
+  // 그때 입력 중인 값이 있으면 버리지 않고 창을 다시 연다. 다음에 닫으려 할 때 확인을 받는다.
+  const handleNativeClose = () => {
+    const dialog = ref.current;
+    if (chart !== null && dirtyRef.current && dialog && typeof dialog.showModal === "function") {
+      setConfirmingDiscard(false);
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+      dialog.querySelector<HTMLInputElement>("#achievementRate")?.focus();
+      return;
+    }
+    close();
+  };
+
   return (
     <dialog
       ref={ref}
       aria-labelledby="record-dialog-title"
-      // Esc(cancel 이벤트)와 닫힘(close 이벤트) 모두 부모 상태를 맞춘다
-      onClose={ownEvent(close)}
+      // 안쪽 창의 close가 React 트리를 타고 올라온 것이면 무시한다(ownEvent와 같은 뜻. ref를 읽는 함수라 감싸지 않고 직접 쓴다)
+      onClose={(event) => {
+        if (event.target === event.currentTarget) handleNativeClose();
+      }}
       {...exit.dialogProps}
       // 창 바깥(::backdrop) 클릭은 dialog 자신이 target이 된다
       onClick={(event) => {
-        if (event.target === ref.current && !dirtyRef.current) {
-          close();
+        if (event.target === ref.current) {
+          requestClose();
         }
       }}
       className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90vh] w-full max-w-none overflow-y-auto rounded-t-[20px] border border-line bg-card px-5 pb-5 pt-2.5 text-fg backdrop:bg-black/60 md:inset-0 md:m-auto md:max-w-md md:rounded-xl"
@@ -158,11 +195,19 @@ export function RecordDialog({
           ) : (
             <>
               <RecentCharts currentChartId={shown.active.songDifficultyId} onPick={switchTo} />
-              <RecordDialogBody key={shown.active.songDifficultyId} chart={shown.active} onClose={close} onSaved={handleSaved} onDirtyChange={onDirtyChange} />
+              <RecordDialogBody key={shown.active.songDifficultyId} chart={shown.active} onClose={close} onCancel={requestClose} onSaved={handleSaved} onDirtyChange={onDirtyChange} />
             </>
           )}
         </>
       ) : null}
+      <ConfirmDialog
+        open={confirmingDiscard}
+        title={t("Record.discardTitle")}
+        message={t("Record.discardMessage")}
+        confirmLabel={t("Record.discardConfirm")}
+        onConfirm={close}
+        onCancel={() => setConfirmingDiscard(false)}
+      />
       {/* 레이팅 변화 결과 시트(D119): 결과 카드 위에 겹쳐 열린다. 닫으면 결과 카드(닫기·다음 곡)가 그대로 남는다 */}
       {sheetOpen && outcome?.ratingSheet ? (
         <RatingChangeSheet
@@ -184,11 +229,15 @@ export function RecordDialog({
 function RecordDialogBody({
   chart,
   onClose,
+  onCancel,
   onSaved,
   onDirtyChange,
 }: {
   chart: RecordChart;
+  /** 바로 닫는다(삭제한 뒤) */
   onClose: () => void;
+  /** 취소 버튼. 입력 중인 값이 있으면 확인을 거친다 */
+  onCancel: () => void;
   onSaved: (saved: RecordResponse, outcome: SaveOutcome) => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
@@ -252,7 +301,7 @@ function RecordDialogBody({
               userId={user?.id}
               onSaved={onSaved}
               onDeleted={onClose}
-              onCancel={onClose}
+              onCancel={onCancel}
               onDirtyChange={onDirtyChange}
             />
           )}
