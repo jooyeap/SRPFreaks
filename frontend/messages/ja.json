@@ -439,6 +439,7 @@
     "summaryRecommend": "おすすめ {values}",
     "summaryPattern": "属性 {values}",
     "tilesMyAverage": "自分の平均難易度",
+    "folderMyAverage": "自分の平均",
     "tilesRecordedCount": "記録 {count}曲",
     "tilesStartHint": "はじめての方は5.0から始めてみましょう",
     "tilesFoldHigher": "さらに高い難易度 {count}個 {from}〜{to}",

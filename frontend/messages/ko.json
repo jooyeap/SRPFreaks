@@ -439,6 +439,7 @@
     "summaryRecommend": "추천 {values}",
     "summaryPattern": "속성 {values}",
     "tilesMyAverage": "내 평균 난이도",
+    "folderMyAverage": "내 평균",
     "tilesRecordedCount": "기록 {count}곡",
     "tilesStartHint": "처음이라면 5.0부터 시작하는 것을 추천합니다",
     "tilesFoldHigher": "더 높은 난이도 {count}개 {from}~{to}",

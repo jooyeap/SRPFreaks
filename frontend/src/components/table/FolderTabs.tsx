@@ -14,8 +14,10 @@ export const folderTabId = (key: FolderTab) => `folder-tab-${key}`;
 export const folderPanelId = (key: FolderTab) => `folder-panel-${key}`;
 
 /**
- * 서열표 폴더 화면의 `목록 | 현황` 탭(D113, 시안 Rules6 C·D안). 홈 속성 칩(PatternChips)과 같은 계열의 두 칸짜리 세그먼트:
- * 어두운 판(`bg-table-head`) 안에서 선택한 칸은 `bg-chip-on-bg` + 굵은 글자라 색만으로 구분하지 않는다. 높이 44px.
+ * 서열표 폴더 화면의 `목록 | 현황` 전환(D113, 2026-12-24 개정: 머리 줄 오른쪽 끝의 작은 전환).
+ * 어두운 판(`bg-table-head`) 안에서 선택한 칸은 `bg-chip-on-bg` + 굵은 글자라 색만으로 구분하지 않는다.
+ * 보이는 칸은 작지만 누르는 칸(button)은 높이 44px다: 안쪽 span만 3px 들여서 칠한다.
+ * 판의 윤곽도 높이를 늘리지 않게 border가 아니라 안쪽 ring으로 그린다.
  * role=tablist/tab: 좌우 화살표·Home·End로 옮기면 바로 선택된다(자동 활성). 패널(role=tabpanel)은 부모(TierFolderView)가 그린다.
  */
 export function FolderTabs({ value, onChange }: { value: FolderTab; onChange: (tab: FolderTab) => void }) {
@@ -49,7 +51,7 @@ export function FolderTabs({ value, onChange }: { value: FolderTab; onChange: (t
   };
 
   return (
-    <div role="tablist" aria-label={t("Table.folderTabsAria")} className="grid grid-cols-2 gap-0.5 rounded-[14px] border border-line bg-table-head p-[3px] md:w-64">
+    <div role="tablist" aria-label={t("Table.folderTabsAria")} className="grid grid-cols-2 rounded-xl bg-table-head ring-1 ring-inset ring-line">
       {TABS.map((tab, index) => {
         const selected = tab.key === value;
         return (
@@ -66,9 +68,15 @@ export function FolderTabs({ value, onChange }: { value: FolderTab; onChange: (t
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className={`motion-press min-h-11 rounded-[11px] text-sm ${selected ? "bg-chip-on-bg font-bold text-chip-on-fg" : "text-fg-sub hover:bg-card"}`}
+            className="motion-press group flex min-h-11 min-w-14 items-stretch rounded-xl p-[3px] text-[13px]"
           >
-            {t(tab.labelKey)}
+            <span
+              className={`flex flex-1 items-center justify-center whitespace-nowrap rounded-[9px] px-2 ${
+                selected ? "bg-chip-on-bg font-bold text-chip-on-fg" : "text-fg-sub group-hover:bg-card"
+              }`}
+            >
+              {t(tab.labelKey)}
+            </span>
           </button>
         );
       })}
