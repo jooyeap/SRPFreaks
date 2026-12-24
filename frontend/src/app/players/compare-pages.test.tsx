@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// 주소 상태(?tab=&chart=, ?filter=&page=&from=)와 접근 규칙(로그인·잘못된 id·허용 밖 속성 키)을 확인한다.
+// 주소 상태(?chart=, ?filter=&page=&from=)와 접근 규칙(로그인·잘못된 id·허용 밖 속성 키)을 확인한다.
 // 라우터와 로그인 상태는 가짜로 끼운다.
 const nav = vi.hoisted(() => ({
   params: { userId: "7", key: "TRIPLE" } as Record<string, string>,
@@ -72,26 +72,20 @@ beforeEach(() => {
 });
 
 describe("/players/{id}/compare 주소 상태", () => {
-  it("주소의 `?tab=weak`로 열세 탭이 열린 채 시작한다", async () => {
-    nav.search = new URLSearchParams("tab=weak&chart=bar");
+  it.each(["tab=weak&chart=bar", "tab=close", "tab=zzz"])("옛 주소 `?%s`로 들어와도 `tab`은 무시하고 기본 화면으로 열린다", async (query) => {
+    nav.search = new URLSearchParams(query);
     renderPage(<ComparePage />);
     const box = await screen.findByRole("region", { name: "라이벌 대시보드" });
-    expect(within(box).getByRole("button", { name: "열세 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(box).getByRole("button", { name: "막대" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "달성률 격차" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(nav.replace).not.toHaveBeenCalled();
   });
 
-  it("탭을 누르면 다른 쿼리는 그대로 두고 `tab`만 바꿔 replace한다(기록을 쌓지 않고 맨 위로 올라가지 않는다)", async () => {
-    nav.search = new URLSearchParams("view=charts&chart=bar");
+  it("알림에서 오는 `?view=charts`는 곡별 승패부터 열린다", async () => {
+    nav.search = new URLSearchParams("view=charts");
     renderPage(<ComparePage />);
-    const box = await screen.findByRole("region", { name: "라이벌 대시보드" });
-    fireEvent.click(within(box).getByRole("button", { name: "열세 1" }));
-    expect(nav.replace).toHaveBeenCalledTimes(1);
-    const [href, options] = nav.replace.mock.calls[0];
-    const url = new URL(href, "http://localhost");
-    expect(url.pathname).toBe("/players/7/compare");
-    expect(url.searchParams.get("tab")).toBe("weak");
-    expect(url.searchParams.get("view")).toBe("charts");
-    expect(url.searchParams.get("chart")).toBe("bar");
-    expect(options).toEqual({ scroll: false });
+    expect(await screen.findByRole("button", { name: "곡별 승패" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("주소의 `?chart=radar`로 레이더가 열린 채 시작하고, 모르는 차트 값은 막대로 본다", async () => {
@@ -118,13 +112,6 @@ describe("/players/{id}/compare 주소 상태", () => {
     expect(url.searchParams.get("chart")).toBe("dot");
     expect(url.searchParams.get("tab")).toBe("weak");
     expect(options).toEqual({ scroll: false });
-  });
-
-  it("모르는 탭 값은 우세로 본다", async () => {
-    nav.search = new URLSearchParams("tab=zzz");
-    renderPage(<ComparePage />);
-    const box = await screen.findByRole("region", { name: "라이벌 대시보드" });
-    expect(within(box).getByRole("button", { name: "우세 1" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("나 자신이거나 숫자가 아닌 id는 찾을 수 없다고 안내한다", async () => {
@@ -180,7 +167,7 @@ describe("/players/{id}/compare/{속성 키} 주소 상태", () => {
 });
 
 
-// 뒤로 가기(D67 개정): 들어온 화면으로 돌아가고, 탭·차트 전환은 history를 쌓지 않는다.
+// 뒤로 가기(D67 개정): 들어온 화면으로 돌아가고, 차트 전환은 history를 쌓지 않는다.
 describe("/players/{id}/compare 뒤로 가기", () => {
   let back: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
@@ -209,16 +196,16 @@ describe("/players/{id}/compare 뒤로 가기", () => {
     expect(back).not.toHaveBeenCalled();
   });
 
-  it("탭·차트를 바꿔도 push로 기록을 쌓지 않고(replace만), 그 뒤에도 뒤로 버튼은 비교 화면 이전 화면으로 간다", async () => {
+  it("차트를 바꿔도 push로 기록을 쌓지 않고(replace만), 그 뒤에도 뒤로 버튼은 비교 화면 이전 화면으로 간다", async () => {
     Object.defineProperty(window, "navigation", { value: { canGoBack: true }, configurable: true, writable: true });
     nav.search = new URLSearchParams("chart=bar");
     renderPage(<ComparePage />);
     const box = await screen.findByRole("region", { name: "라이벌 대시보드" });
-    fireEvent.click(within(box).getByRole("button", { name: "열세 1" }));
+    fireEvent.click(within(box).getByRole("button", { name: "레이더" }));
     fireEvent.click(within(box).getByRole("button", { name: "점 분포" }));
     expect(nav.replace).toHaveBeenCalledTimes(2);
     expect(nav.push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("link", { name: "유저 상세로" }));
-    expect(back).toHaveBeenCalledTimes(1); // 한 칸만 뒤로: 탭·차트 상태가 history에 없으니 곧바로 들어온 화면이다
+    expect(back).toHaveBeenCalledTimes(1); // 한 칸만 뒤로: 차트 상태가 history에 없으니 곧바로 들어온 화면이다
   });
 });

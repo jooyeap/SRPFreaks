@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { RivalDetailTier, RivalPatternSummary } from "@/lib/api-types";
 import { BarFill } from "@/components/BarFill";
 import { patternLabel } from "@/lib/chart-labels";
@@ -14,6 +15,8 @@ interface BarRow {
   sharedCount: number;
   rateDiffAvg: number | null | undefined;
   small: boolean;
+  /** 있으면 줄 전체가 이 주소로 가는 링크다(속성 줄만). 없으면 누를 수 없는 줄이다(난이도대 줄). */
+  href?: string;
 }
 
 /** 맨 오른쪽 값: 평균 달성률 차(`+1.8%`, 부호 글자). 공유 곡이 0이면 null(`–`로 보인다). */
@@ -22,7 +25,7 @@ function rateText(row: BarRow): string | null {
 }
 
 /**
- * 속성별 승패 막대(D67, 6단계): 속성마다 한 줄. 가운데 선을 기준으로 왼쪽 `패 N`(주황) · 오른쪽 `승 N`(초록), 맨 오른쪽에 평균 달성률 차(%, 부호 포함. 2026-11-09: 예전에는 점수 차 합계). 라벨 `평균 달성률 차`는 아래 안내 한 줄이 설명하고 읽기 프로그램에는 숨김 글자로 붙인다.
+ * 속성별 승패 막대(D67, 6단계): 속성마다 한 줄. 가운데 선을 기준으로 왼쪽 `패 N`(주황) · 오른쪽 `승 N`(초록), 맨 오른쪽에 평균 달성률 차(%, 부호 포함. 2026-11-09: 예전에는 점수 차 합계). 라벨 `평균 달성률 차`는 `?` 도움말(난이도대 막대는 아래 안내 한 줄)이 설명하고 읽기 프로그램에는 숨김 글자로 붙인다.
  * 길이는 모든 속성 중 가장 큰 승·패 수에 비례하고(한쪽 절반 안의 %), 0보다 크면 글자가 들어가도록 최소 38px을 둔다.
  * 막대 안 글자는 줄바꿈하지 않는다(whitespace-nowrap). 색만으로 전달하지 않는다: 막대 안에 `패`/`승` 글자와 숫자가 있고 맨 오른쪽 값은 +/−/±와 % 글자다.
  * 공유 곡이 5곡 미만인 속성은 줄 아래에 `※ 5곡 미만이라 참고용`을 적는다. 도형은 장식이 아니라 값이 글자로 모두 있으므로 읽기 프로그램은 줄의 글자를 읽는다.
@@ -31,12 +34,12 @@ function BarList({ rows, ariaLabel }: { rows: readonly BarRow[]; ariaLabel: stri
   const t = useTranslations();
   const max = rows.reduce((m, r) => Math.max(m, r.wins, r.losses), 0);
   return (
-    <ul aria-label={ariaLabel} className="flex flex-col gap-2.5">
+    <ul aria-label={ariaLabel} className={`flex flex-col ${rows.some((r) => r.href) ? "" : "gap-2.5"}`}>
       {rows.map((p, rowIndex) => {
         const lose = barPercent(p.losses, max);
         const win = barPercent(p.wins, max);
-        return (
-          <li key={p.key} data-key={p.key}>
+        const content = (
+          <>
             <div className="flex items-center gap-2">
               <span className="w-[64px] shrink-0 text-xs text-fg">{p.label}</span>
               <div className="relative flex h-6 min-w-0 flex-1 items-center">
@@ -78,7 +81,18 @@ function BarList({ rows, ariaLabel }: { rows: readonly BarRow[]; ariaLabel: stri
                 )}
               </span>
             </div>
-            {p.small ? <p className="ml-[72px] mt-0.5 text-[11px] text-fg-dim">{t("Rival.smallSample")}</p> : null}
+            {p.small ? <span className="ml-[72px] mt-0.5 block text-[11px] text-fg-dim">{t("Rival.smallSample")}</span> : null}
+          </>
+        );
+        return (
+          <li key={p.key} data-key={p.key}>
+            {p.href ? (
+              <Link href={p.href} className="motion-press -mx-2 flex min-h-11 flex-col justify-center rounded-lg px-2 py-1 hover:bg-table-head">
+                {content}
+              </Link>
+            ) : (
+              content
+            )}
           </li>
         );
       })}
@@ -86,7 +100,11 @@ function BarList({ rows, ariaLabel }: { rows: readonly BarRow[]; ariaLabel: stri
   );
 }
 
-export function RivalBarChart({ patterns }: { patterns: readonly RivalPatternSummary[] }) {
+/**
+ * 속성 막대. 줄 전체(높이 44px 이상)가 그 속성의 상세 화면으로 가는 링크다(D67 개정, 2026-12-24).
+ * 비교 화면에서 `속성별 상세` 목록을 뺐으므로 상세로 가는 길은 이 줄이다.
+ */
+export function RivalBarChart({ patterns, targetId }: { patterns: readonly RivalPatternSummary[]; targetId: number }) {
   const t = useTranslations();
   const rows: BarRow[] = patterns.map((p) => ({
     key: p.key,
@@ -96,6 +114,7 @@ export function RivalBarChart({ patterns }: { patterns: readonly RivalPatternSum
     sharedCount: p.sharedCount,
     rateDiffAvg: p.rateDiffAvg,
     small: isSmallSample(p),
+    href: `/players/${targetId}/compare/${p.key}`,
   }));
   return <BarList rows={rows} ariaLabel={t("Rival.barAria")} />;
 }

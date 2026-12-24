@@ -11,7 +11,7 @@ function group(over: Partial<TierGroupResponse>): TierGroupResponse {
 const groups = [group({ tier: 5.9 }), group({ tier: 5.8, total: 12, recorded: 3 }), group({ tier: 5.7, total: 3, recorded: 3 })];
 
 describe("TierFolderNav (칩 띠)", () => {
-  it("머리의 `‹ ›` 이웃 버튼은 없다 (아래 고정 막대가 맡는다)", () => {
+  it("머리의 `‹ ›` 이웃 버튼은 없다 (스와이프와 맨 아래 링크가 맡는다)", () => {
     render(<TierFolderNav groups={groups} currentTier={5.8} />);
     expect(screen.queryByRole("navigation", { name: "인접 난이도" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /이전 난이도|다음 난이도/ })).not.toBeInTheDocument();

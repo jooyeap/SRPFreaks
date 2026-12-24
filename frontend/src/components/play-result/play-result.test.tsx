@@ -62,11 +62,10 @@ describe("PlayResultStart (홈의 플레이 시작 줄)", () => {
     });
   }
 
-  it("제목과 설명이 보이고, 누르면 스냅샷을 이 기기에 저장하며 서버에는 읽기 요청만 보낸다", async () => {
+  it("설명을 읽기 프로그램에 전하고, 누르면 스냅샷을 이 기기에 저장하며 서버에는 읽기 요청만 보낸다", async () => {
     routes();
     renderWith(<PlayResultStart userId={1} />);
-    expect(screen.getByText("플레이 시작")).toBeInTheDocument();
-    expect(screen.getByText("지금부터 갱신한 기록을 모아 결산합니다.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "플레이 시작" })).toHaveAccessibleDescription("지금부터 갱신한 기록을 모아 결산합니다.");
     fireEvent.click(screen.getByRole("button", { name: /플레이 시작/ }));
     await waitFor(() => expect(readStart(1)).not.toBeNull());
     const saved = readStart(1)!;
