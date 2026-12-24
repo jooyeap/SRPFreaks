@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { AverageLevelHelp } from "@/components/HelpTip";
 import { ScrollTopButton } from "@/components/ScrollTopButton";
 import { TableCredit } from "@/components/TableCredit";
 import { SongCreateButton } from "@/components/songs/SongCreateButton";
+import { HiddenChartsNotice } from "@/components/table/HiddenChartsNotice";
 import { TableFilterPanel } from "@/components/table/TableFilterPanel";
 import { TableSearch } from "@/components/table/TableSearch";
 import { PatternGridView } from "@/components/table/PatternGridView";
@@ -25,6 +26,7 @@ import {
 } from "@/lib/difficulty-table";
 import { fetchMyPlayLevel, skillKeys } from "@/lib/rating";
 import { DEFAULT_VIEW_STATE, viewStateToQuery, type TableViewState } from "@/lib/table-view-state";
+import { hiddenCharts } from "@/lib/table-hidden";
 import { averageTenth, defaultOrder, type TileOrder } from "@/lib/table-tiles";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { isLoggedInViewer } from "@/lib/viewer";
@@ -72,6 +74,7 @@ export function DifficultyTableView({
   );
   const { filters } = view;
   const [filtersOpen, setFiltersOpen] = useState(false); // 필터 패널은 버튼으로 연다(처음에는 접혀 있다)
+  const filterButtonRef = useRef<HTMLButtonElement>(null);
   const loggedIn = isLoggedInViewer(userId);
 
   const tables = useQuery({
@@ -111,9 +114,17 @@ export function DifficultyTableView({
     [decided, filters],
   );
 
+  const hidden = useMemo(() => hiddenCharts(decided, filters, view.mode), [decided, filters, view.mode]);
+
   // 필터를 바꾸면 보기 상태만 바뀐다(타일은 화면에서 다시 센다)
   function changeFilter(next: Partial<TableFilters>) {
     updateView({ filters: { ...filters, ...next }, page: 0 });
+  }
+
+  // 안내 줄은 누르면 사라진다. 키보드 위치를 잃지 않게 바로 위의 필터 버튼으로 옮긴다
+  function showAllCharts(clear: Partial<TableFilters>) {
+    changeFilter(clear);
+    filterButtonRef.current?.focus({ preventScroll: true });
   }
 
   if (tables.isPending) {
@@ -214,6 +225,7 @@ export function DifficultyTableView({
                 })}
               </div>
               <button
+                ref={filterButtonRef}
                 type="button"
                 aria-expanded={filtersOpen}
                 aria-controls="table-filters"
@@ -230,6 +242,8 @@ export function DifficultyTableView({
               <TableFilterPanel filters={filters} onChange={changeFilter} hidePattern={view.mode === "pattern"} />
             </div>
           ) : null}
+
+          {hidden ? <HiddenChartsNotice hidden={hidden} onShowAll={() => showAllCharts(hidden.clear)} /> : null}
 
           {view.mode === "pattern" ? (
             decided.length === 0 ? (

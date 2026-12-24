@@ -216,6 +216,56 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     expect(tileTiers()).toEqual(["5.9"]);
   });
 
+  // 5.8: 상 2곡(기록 1) + 하 2곡, 5.9: 하 1곡, 미정: 하 1곡(화면에 없으므로 세지 않는다)
+  const withLow = () => {
+    const mixed = tier(5.8, 1, 2);
+    const low = [entry(901, { recommend: "하" }), entry(902, { recommend: "하", pattern: "복합" })];
+    return [{ ...mixed, total: 4, entries: [...mixed.entries, ...low] }, tier(5.9, 0, 1, "하"), tier(null, 0, 1, "하")];
+  };
+
+  it.each([["로그인", 1], ["비로그인", 0]])("기본 필터가 숨긴 `추천 하`를 한 줄로 알리고, `모두 보기`를 누르면 모두 보인다 (%s)", async (_name, userId) => {
+    serve(withLow());
+    renderView(userId);
+    expect(await screen.findByText("추천 하 3곡을 숨겼습니다.")).toBeInTheDocument();
+    expect(tileTiers()).toEqual(["5.8"]);
+    const button = screen.getByRole("button", { name: "모두 보기" });
+    expect(button).toHaveClass("min-h-11");
+    fireEvent.click(button);
+    expect(screen.queryByText(/숨겼습니다/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "모두 보기" })).toBeNull();
+    expect(tileTiers()).toEqual(["5.8", "5.9"]);
+    expect(screen.getByRole("link", { name: /^5\.8/ })).toHaveTextContent("1/4");
+    expect(screen.getByRole("button", { name: /^필터/ })).toHaveFocus();
+  });
+
+  it("`모두 보기`는 추천 필터의 `전체`와 같은 보기 상태를 만들고, 순서 등 다른 상태는 그대로 둔다", async () => {
+    serve(withLow());
+    const onStateChange = vi.fn();
+    renderView(1, { state: { ...DEFAULT_VIEW_STATE, order: "easy" }, onStateChange });
+    fireEvent.click(await screen.findByRole("button", { name: "모두 보기" }));
+    expect(onStateChange).toHaveBeenCalledTimes(1);
+    expect(onStateChange).toHaveBeenCalledWith({ ...DEFAULT_VIEW_STATE, order: "easy", filters: { part: null, recommend: [], pattern: [] } });
+  });
+
+  it("숨긴 채보가 없으면 안내 줄이 없다", async () => {
+    serve([tier(5.8, 1, 2)]);
+    renderView();
+    await screen.findByRole("list", { name: "난이도 목록" });
+    expect(screen.queryByText(/숨겼습니다/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "모두 보기" })).toBeNull();
+  });
+
+  it("속성 필터도 걸렸으면 `필터로 N곡`이라고 적고, `모두 보기`가 두 필터를 함께 푼다", async () => {
+    serve(withLow());
+    const onStateChange = vi.fn();
+    renderView(1, { state: { ...DEFAULT_VIEW_STATE, filters: { ...DEFAULT_VIEW_STATE.filters, pattern: ["복합"] } }, onStateChange });
+    // 화면에 나올 수 있는 5곡 중 `상·중`이면서 `복합`인 곡은 없다
+    expect(await screen.findByText("필터로 5곡을 숨겼습니다.")).toBeInTheDocument();
+    expect(screen.getByText("조건에 맞는 채보가 없습니다.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "모두 보기" }));
+    expect(onStateChange).toHaveBeenCalledWith({ ...DEFAULT_VIEW_STATE, filters: { part: null, recommend: [], pattern: [] } });
+  });
+
   it("서열표 화면에는 `모두 펼치기` 버튼이 없고 검색창·출처 문구는 그대로 있다", async () => {
     serve([tier(5.8, 1, 2)]);
     renderView();
