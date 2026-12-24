@@ -277,7 +277,7 @@ describe("SongDetailView", () => {
 
     const info = await screen.findByRole("region", { name: "서열표 정보" });
     expect(within(info).getByText(/묶음 3개/)).toHaveTextContent("5.8 묶음 3개 · 내 평균 95.50%");
-    expect(within(info).getByRole("list", { name: "묶음 안의 내 달성 현황" }).textContent).toBe("EXC 1FC 0SS 0S 1");
+    expect(within(info).getByRole("list", { name: "묶음 안의 내 달성 현황" }).textContent).toBe("EXC 1FC 0SS 0S+ 0S 1");
 
     const mine = screen.getByRole("region", { name: "내 기록" });
     expect(within(mine).getByText("MAX")).toBeInTheDocument();

@@ -174,6 +174,7 @@ public class RateFolderService {
             counters.put(bucket, new int[3]);
         }
         int recorded = 0;
+        int sPlus = 0;
         BigDecimal sum = BigDecimal.ZERO;
         for (RecordBest best : bestOfCharts) {
             BigDecimal rate = best == null ? null : best.bestRate();
@@ -184,6 +185,11 @@ public class RateFolderService {
             }
             recorded++;
             sum = sum.add(rate);
+            // S+ 문턱(87.50·95.00)을 여기에 다시 적지 않으려고 단계 판정을 그대로 부른다.
+            // FC·EXC가 S+보다 먼저 정해지므로 88.00 풀콤보는 S+로 세지 않는다.
+            if (AchievementStage.of(rate, best.fullCombo()) == AchievementStage.S_PLUS) {
+                sPlus++;
+            }
             if (rate.compareTo(MAX_RATE) >= 0) {
                 counter[1]++;
             } else if (best.fullCombo()) {
@@ -200,6 +206,6 @@ public class RateFolderService {
         BigDecimal averageRecorded = recorded == 0 ? null : sum.divide(BigDecimal.valueOf(recorded), 2, RoundingMode.HALF_UP);
         BigDecimal averageWithZero = total == 0 ? BigDecimal.ZERO.setScale(2)
                 : sum.divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);
-        return new RateFolderResponse(key, total, recorded, averageRecorded, averageWithZero, buckets);
+        return new RateFolderResponse(key, total, recorded, sPlus, averageRecorded, averageWithZero, buckets);
     }
 }

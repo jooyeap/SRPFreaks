@@ -42,6 +42,7 @@ function PlayResultLayer({ userId }: { userId: number }) {
   const [finishing, setFinishing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const [sheet, setSheet] = useState<{ settlement: PlaySettlement; saved: boolean } | null>(null);
 
   // 현재 합계: 홈·마이페이지와 같은 쿼리 키라 캐시를 함께 쓰고, 기록을 저장하면 앱이 이 키를 무효화해서 다시 읽힌다(records.ts의 AFFECTED_QUERY_KEYS)
@@ -61,6 +62,7 @@ function PlayResultLayer({ userId }: { userId: number }) {
     if (!start || finishing) {
       return;
     }
+    setConfirmFinish(false);
     setFinishing(true);
     setFailed(false);
     try {
@@ -103,7 +105,7 @@ function PlayResultLayer({ userId }: { userId: number }) {
             </span>
             <button
               type="button"
-              onClick={() => void finish()}
+              onClick={() => setConfirmFinish(true)}
               disabled={finishing}
               aria-busy={finishing}
               className={`${HIT_BASE} h-7 shrink-0 whitespace-nowrap rounded-lg border border-ctl px-2.5 text-xs font-semibold text-fg after:inset-x-0 after:-inset-y-1.5 disabled:opacity-60`}
@@ -126,6 +128,19 @@ function PlayResultLayer({ userId }: { userId: number }) {
           ) : null}
         </div>
       ) : null}
+
+      {/*
+        끝내면 시작 스냅샷을 지워서 이어서 할 수 없으므로 한 번 확인한다.
+        경과 시간·취소 버튼과 붙어 있어 잘못 누르기 쉬운 자리다.
+      */}
+      <ConfirmDialog
+        open={confirmFinish && start !== null}
+        title={t("finishTitle")}
+        message={t("finishMessage")}
+        confirmLabel={t("barFinish")}
+        onConfirm={() => void finish()}
+        onCancel={() => setConfirmFinish(false)}
+      />
 
       <ConfirmDialog
         open={confirmCancel && start !== null}

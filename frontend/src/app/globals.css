@@ -109,11 +109,13 @@
   /* 라이트에서는 난이도 색(연한 파스텔)이 흰 배경에서 글자로 읽히지 않아 더 진한 글자색을 따로 둔다 */
   --diff-text-bas: #166534; --diff-text-adv: #854d0e; --diff-text-ext: #b91c1c; --diff-text-mas: #6d28d9;
 
-  --stage-s-bar: #16a34a; --stage-s-text: #15803d;
+  /* 단계 글자(text)는 카드뿐 아니라 알약의 달성률 칸(--table-head) 위에서도 읽혀야 한다.
+     그래서 흰 배경이 아니라 --table-head 위 대비 4.5 이상을 기준으로 정한다 (globals.css.test.ts가 검사) */
+  --stage-s-bar: #16a34a; --stage-s-text: #147638;
   --stage-sp-bar: #dc2626; --stage-sp-text: #b91c1c;
   --stage-ss-bar: #2563eb; --stage-ss-text: #1d4ed8;
   --stage-fc-bar: linear-gradient(180deg, #0891b2, #9333ea); --stage-fc-text: #0e7490; --stage-fc-name: #0c4a6e;
-  --stage-exc-bar: linear-gradient(180deg, #f5b301, #f97316, #ec4899); --stage-exc-text: #b45309; --stage-exc-name: #92400e;
+  --stage-exc-bar: linear-gradient(180deg, #f5b301, #f97316, #ec4899); --stage-exc-text: #a84c08; --stage-exc-name: #92400e;
   --stage-c-bar: #7d869a; --stage-b-bar: #6f788d; --stage-a-bar: #626b80;
   --stage-s-tint: rgb(22 163 74 / 0.08); --stage-sp-tint: rgb(220 38 38 / 0.08); --stage-ss-tint: rgb(37 99 235 / 0.08);
   --stage-fc-tint: rgb(8 145 178 / 0.09); --stage-exc-tint: rgb(245 179 1 / 0.12);
@@ -151,11 +153,11 @@
   --done-tint: rgb(22 163 74 / 0.10);
     --diff-text-bas: #166534; --diff-text-adv: #854d0e; --diff-text-ext: #b91c1c; --diff-text-mas: #6d28d9;
 
-    --stage-s-bar: #16a34a; --stage-s-text: #15803d;
+    --stage-s-bar: #16a34a; --stage-s-text: #147638;
     --stage-sp-bar: #dc2626; --stage-sp-text: #b91c1c;
     --stage-ss-bar: #2563eb; --stage-ss-text: #1d4ed8;
     --stage-fc-bar: linear-gradient(180deg, #0891b2, #9333ea); --stage-fc-text: #0e7490; --stage-fc-name: #0c4a6e;
-    --stage-exc-bar: linear-gradient(180deg, #f5b301, #f97316, #ec4899); --stage-exc-text: #b45309; --stage-exc-name: #92400e;
+    --stage-exc-bar: linear-gradient(180deg, #f5b301, #f97316, #ec4899); --stage-exc-text: #a84c08; --stage-exc-name: #92400e;
     --stage-c-bar: #7d869a; --stage-b-bar: #6f788d; --stage-a-bar: #626b80;
     --stage-s-tint: rgb(22 163 74 / 0.08); --stage-sp-tint: rgb(220 38 38 / 0.08); --stage-ss-tint: rgb(37 99 235 / 0.08);
     --stage-fc-tint: rgb(8 145 178 / 0.09); --stage-exc-tint: rgb(245 179 1 / 0.12);
@@ -681,6 +683,30 @@ div.motion-value-swap { display: block; }
   .folder-pill-zone { transition: none; }
   .motion-switch-track, .motion-switch-thumb { transition: none; }
   button:not(:disabled):active { scale: none; }
+}
+
+/*
+ * 서열표 폴더의 난이도 칩 띠(TierFolderNav, 2026-12-24).
+ * 칩이 더 있는 쪽(data-more-*) 끝 44px만 흐리게 한다.
+ * 배경색을 덮지 않고 마스크로 투명하게 만들어 다크·라이트에 그대로 맞는다(#000은 색이 아니라 "보임"을 뜻한다).
+ * 여러 줄로 펼치는 md 이상에는 쓰지 않는다.
+ */
+@media (width < 48rem) {
+  .tier-strip {
+    --fade-left: 0px;
+    --fade-right: 0px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent 100%);
+    /* Tab으로 간 칩이 흐린 자리에 걸리지 않게 그만큼 안쪽으로 스크롤한다 */
+    scroll-padding-inline: 44px;
+    /* 안드로이드 Chrome의 회색 스크롤 막대를 숨긴다. 밀기와 키보드 이동은 그대로다 */
+    scrollbar-width: none;
+  }
+  .tier-strip::-webkit-scrollbar { display: none; }
+  .tier-strip[data-more-left] { --fade-left: 44px; }
+  .tier-strip[data-more-right] { --fade-right: 44px; }
+  /* 띠 밖으로 나간 초점 링은 잘리므로 칩 안쪽에 그린다 */
+  .tier-strip a:focus-visible { outline-offset: -2px; }
 }
 
 /*

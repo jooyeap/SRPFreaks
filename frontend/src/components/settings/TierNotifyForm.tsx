@@ -9,7 +9,7 @@ import { updateMyTierNotify } from "@/lib/users";
 import { useTranslations } from "next-intl";
 
 /**
- * `서열표 변경 알림 받기`(D61). 라이벌 알림 스위치(RivalNotifyForm)와 같은 모양이고 누르는 즉시 저장된다.
+ * `서열표 변경 알림`(D61). 라이벌 알림 스위치(RivalNotifyForm)와 같은 모양이고 누르는 즉시 저장된다.
  * 끄면 새 알림을 만들지 않고, 다시 켜면 그때부터의 변경만 알린다(꺼 둔 동안의 변경은 알리지 않는다).
  * 상태는 스위치 옆 글자(받음 / 받지 않음)로도 보인다.
  */
@@ -30,13 +30,12 @@ export function TierNotifyForm({ user }: { user: UserResponse }) {
   const message = failure instanceof ApiError ? failure.message : failure ? tc("saveFailed") : null;
 
   return (
-    <div className="flex flex-col gap-3">
-      <h2 className="text-xs font-bold text-fg-sub">{t("tierNotifyHeading")}</h2>
+    <div className="flex flex-col gap-2 py-3.5">
       <div className="flex items-center justify-between gap-3">
-        <span id="tier-notify-label" className="text-sm font-semibold text-fg">
+        <h2 id="tier-notify-label" className="min-w-0 break-keep text-[15px] font-bold text-fg">
           {t("tierNotifyLabel")}
-        </span>
-        <span className="flex items-center gap-2">
+        </h2>
+        <span className="flex shrink-0 items-center gap-2">
           <span aria-hidden="true" className="text-xs text-fg-sub">
             {checked ? t("rivalNotifyOn") : t("rivalNotifyOff")}
           </span>
@@ -62,9 +61,12 @@ export function TierNotifyForm({ user }: { user: UserResponse }) {
       <p id="tier-notify-help" className="break-keep text-xs leading-relaxed text-fg-dim">
         {t("tierNotifyHelp")}
       </p>
-      <p role="alert" className="min-h-4 text-xs text-danger">
-        {message}
-      </p>
+      {/* 오류가 났을 때만 자리를 차지한다. role="alert"는 나타나는 순간 화면 읽기가 읽는다 */}
+      {message ? (
+        <p role="alert" className="text-xs text-danger">
+          {message}
+        </p>
+      ) : null}
     </div>
   );
 }

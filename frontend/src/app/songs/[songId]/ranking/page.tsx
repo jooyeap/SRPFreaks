@@ -4,6 +4,7 @@ import { useParams, usePathname, useRouter, useSearchParams } from "next/navigat
 import { Suspense } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { LoginLink } from "@/components/LoginLink";
+import { SongPageTitle } from "@/components/song/SongPageTitle";
 import { SongRankingView } from "@/components/song/SongRankingView";
 import { parseRankingPage } from "@/lib/song-ranking";
 import { parseId } from "@/lib/songs";
@@ -53,7 +54,12 @@ function RankingContent() {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
-  return <SongRankingView songId={songId} chartId={parseId(searchParams.get("chart"))} userId={user.id} page={page} onPageChange={onPageChange} />;
+  return (
+    <>
+      <SongPageTitle songId={songId} />
+      <SongRankingView songId={songId} chartId={parseId(searchParams.get("chart"))} userId={user.id} page={page} onPageChange={onPageChange} />
+    </>
+  );
 }
 
 export default function Page() {

@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import type { PageResponse, PlayerDetailResponse, PlayerSummaryResponse } from "@/lib/api-types";
+import type { MyPlayerRankResponse, PageResponse, PlayerDetailResponse, PlayerSummaryResponse } from "@/lib/api-types";
 
 /**
  * 유저 목록·상세 쿼리 키 (D26). 앞부분 "players"로 한꺼번에 무효화할 수 있다(내 공개 설정을 바꾸면 목록이 달라진다).
@@ -8,6 +8,8 @@ import type { PageResponse, PlayerDetailResponse, PlayerSummaryResponse } from "
 export const playerKeys = {
   all: ["players"] as const,
   list: (viewerId: number, page: number, size: number) => ["players", "list", viewerId, page, size] as const,
+  /** 내 순위(본인 전용). 공개 설정을 바꾸면 `all`과 함께 무효화된다 */
+  myRank: (viewerId: number) => ["players", "my-rank", viewerId] as const,
   detail: (viewerId: number, playerId: number) => ["players", "detail", viewerId, playerId] as const,
 };
 
@@ -15,6 +17,16 @@ export const PLAYERS_PAGE_SIZE = 20;
 
 export function fetchPlayers(page: number, size: number, signal?: AbortSignal): Promise<PageResponse<PlayerSummaryResponse>> {
   return apiFetch<PageResponse<PlayerSummaryResponse>>("/players", { query: { page, size }, signal });
+}
+
+/** 공개 목록에서의 내 줄. 로그인이 필요하고 서버가 토큰의 본인 기준으로 찾는다. 비공개면 player가 null이다. */
+export function fetchMyPlayerRank(signal?: AbortSignal): Promise<MyPlayerRankResponse> {
+  return apiFetch<MyPlayerRankResponse>("/players/me", { signal });
+}
+
+/** 순위(1부터)가 있는 쪽 번호(0부터). 고른 페이지 크기에 맞춰 계산한다. */
+export function pageOfRank(rank: number, size: number): number {
+  return Math.floor((rank - 1) / size);
 }
 
 /** 공개한 유저의 상세. 비공개·차단·없는 유저는 서버가 모두 404로 답한다. */
