@@ -1277,7 +1277,9 @@
     "listLead": "公開を選んだユーザーのみ表示されます。自分のレーティングは<l>設定</l>から公開できます。",
     "deleteModeOn": "記録削除モード",
     "deleteModeOff": "削除モードを終了",
-    "me": "自分"
+    "me": "自分",
+    "myRank": "自分の順位",
+    "goMyRow": "一覧の自分の行へ移動"
   },
   "Settings": {
     "nicknameSaved": "ニックネームを保存しました。",

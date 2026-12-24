@@ -191,6 +191,8 @@ class ApiReadSmokeTest {
 	@Test
 	void 유저_목록과_유저_상세() throws Exception {
 		assertThat(ok("/api/v1/players")).contains("Tester").contains("Other");
+		// 내 순위: 토큰의 본인 줄만 나온다
+		assertThat(ok("/api/v1/players/me")).contains("\"userId\":" + userId).contains("Tester").doesNotContain("Other");
 		assertThat(ok("/api/v1/players/" + userId)).contains("스모크 곡0");
 		assertThat(ok("/api/v1/players/" + otherUserId)).contains("Other");
 	}

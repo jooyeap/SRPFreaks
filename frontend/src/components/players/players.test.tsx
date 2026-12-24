@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlayerDetailView } from "@/components/players/PlayerDetailView";
 import { PlayerListView } from "@/components/players/PlayerListView";
+import { resetPageSizeForTest } from "@/lib/page-size";
+import { pageOfRank } from "@/lib/players";
 import type { PageResponse, PlayerDetailResponse, PlayerSummaryResponse, SkillEntryResponse, SkillResponse } from "@/lib/api-types";
 
 function json(body: unknown, status = 200): Response {
@@ -120,6 +122,118 @@ describe("PlayerListView", () => {
     fetchMock.mockResolvedValue(json({ code: "INTERNAL_ERROR", message: "서버에 문제가 생겼습니다.", timestamp: "t" }, 500));
     renderWith(<PlayerListView viewerId={1} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("서버에 문제가 생겼습니다.");
+  });
+});
+
+describe("유저 목록 맨 위의 내 순위", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  const scrolled: string[] = [];
+  const ME = 1;
+  const N = 46;
+  const MY_RANK = 27;
+  const all = Array.from({ length: N }, (_, i) => player(i + 1 === MY_RANK ? ME : 1000 + i, i + 1, `user${i + 1}`, 1000 - i));
+
+  /** 46명 중 27위가 나인 서버. mine으로 `/players/me` 응답만 바꾼다 */
+  function serve(mine: () => Response = () => json({ player: all[MY_RANK - 1] })) {
+    fetchMock.mockImplementation((input) => {
+      const url = new URL(String(input), "http://x");
+      if (url.pathname.endsWith("/players/me")) return Promise.resolve(mine());
+      const page = Number(url.searchParams.get("page"));
+      const size = Number(url.searchParams.get("size"));
+      return Promise.resolve(
+        json(pageOf(all.slice(page * size, (page + 1) * size), { page, size, totalElements: N, totalPages: Math.ceil(N / size) })),
+      );
+    });
+  }
+  const askedMine = () => fetchMock.mock.calls.some((c) => String(c[0]).endsWith("/players/me"));
+  const myButton = () => screen.queryByRole("button", { name: /내 순위/ });
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    sessionStorage.clear();
+    resetPageSizeForTest(); // 고른 페이지 크기는 이 탭에 기억된다
+    scrolled.length = 0;
+    vi.stubGlobal("fetch", fetchMock);
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.getAttribute("href") ?? "");
+    };
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("순위·티어·총점을 보이고, 누르면 내가 있는 2쪽으로 가서 내 줄로 스크롤한다", async () => {
+    serve();
+    renderWith(<PlayerListView viewerId={ME} showMyRank />);
+    const button = await screen.findByRole("button", { name: /내 순위/ });
+    expect(button).toHaveTextContent("27");
+    expect(button).toHaveTextContent("Gold");
+    expect(button).toHaveTextContent("974.00");
+    expect(screen.getByText("1 / 3")).toBeInTheDocument();
+
+    fireEvent.click(button);
+
+    expect(await screen.findByText("2 / 3")).toBeInTheDocument();
+    await waitFor(() => expect(scrolled).toEqual(["/me"])); // 이전 쪽이 아니라 내 줄이 그려진 뒤 한 번만
+    expect(screen.getByRole("link", { name: /user27/ })).toHaveFocus();
+    // 이미 그 쪽이면 다시 요청하지 않고 스크롤만 한다
+    const calls = fetchMock.mock.calls.length;
+    fireEvent.click(button);
+    expect(scrolled).toEqual(["/me", "/me"]);
+    expect(fetchMock.mock.calls).toHaveLength(calls);
+  });
+
+  it("쪽 번호는 고른 페이지 크기에 맞춘다: 10개씩이면 3쪽, 50개씩이면 1쪽", async () => {
+    serve();
+    renderWith(<PlayerListView viewerId={ME} showMyRank />);
+    await screen.findByRole("button", { name: /내 순위/ });
+    const size = screen.getByRole("combobox", { name: "한 번에 보이는 개수" });
+
+    fireEvent.change(size, { target: { value: "10" } });
+    await screen.findByText("1 / 5");
+    fireEvent.click(screen.getByRole("button", { name: /내 순위/ }));
+    expect(await screen.findByText("3 / 5")).toBeInTheDocument();
+    await waitFor(() => expect(scrolled).toEqual(["/me"]));
+
+    fireEvent.change(size, { target: { value: "50" } });
+    await screen.findByText("1 / 1");
+    fireEvent.click(screen.getByRole("button", { name: /내 순위/ }));
+    expect(scrolled).toEqual(["/me", "/me"]);
+  });
+
+  it("비로그인·비공개면 요청하지 않고 줄도 없다", async () => {
+    serve();
+    renderWith(<PlayerListView viewerId={ME} showMyRank={false} />);
+    await screen.findByText("1 / 3");
+    expect(myButton()).toBeNull();
+    expect(askedMine()).toBe(false);
+  });
+
+  it("서버가 값 없음(비공개)이라고 하거나 실패하면 목록은 그대로 두고 줄만 숨긴다", async () => {
+    for (const mine of [() => json({ player: null }), () => json({ code: "INTERNAL_ERROR", message: "x", timestamp: "t" }, 500)]) {
+      serve(mine);
+      const { unmount } = renderWith(<PlayerListView viewerId={ME} showMyRank />);
+      await screen.findByText("1 / 3");
+      await waitFor(() => expect(askedMine()).toBe(true));
+      expect(myButton()).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      unmount();
+      fetchMock.mockClear();
+    }
+  });
+
+  it("`이전`·`다음` 버튼은 누르는 높이가 44px이다", async () => {
+    serve();
+    renderWith(<PlayerListView viewerId={ME} />);
+    await screen.findByText("1 / 3");
+    for (const name of ["이전", "다음"]) {
+      expect(screen.getByRole("button", { name })).toHaveClass("min-h-11");
+    }
+  });
+
+  it("쪽 계산: 20위는 1쪽, 21위는 2쪽", () => {
+    expect([1, 20, 21, 40, 41].map((rank) => pageOfRank(rank, 20))).toEqual([0, 0, 1, 1, 2]);
   });
 });
 
