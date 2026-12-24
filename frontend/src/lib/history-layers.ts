@@ -15,6 +15,8 @@
  *     그러면 history는 창을 열기 전과 같은 모양이라 push는 한 칸만 쌓이고 replace는 원래 화면 칸을 바꾼다.
  *   - 우리가 순서를 정할 수 없는 `<Link>` 클릭은 "이동하려는 뜻"으로 감지해(내부 링크 클릭, 캡처 단계) back()을 부르지 않고 칸을 그대로 둔다(죽은 칸).
  *     일정 시간 뒤에도 그 칸이 지금 칸이면(= 이동이 일어나지 않았으면) 그때 걷어낸다.
+ * - 닫지 않기: 층이 `keepOpen`에서 true를 돌려주면 창을 닫지 않고 걷힌 칸을 바로 다시 쌓는다. 그래서 다음 뒤로 가기도 창이 받는다.
+ *   이때 그 아래 층은 건드리지 않는다.
  * - 죽은 칸: 층 없이 남은 우리 칸이다. 뒤로 가기로 거기에 닿으면 사용자 눈에는 같은 화면이므로 한 번 더 `back()`을 불러 건너뛴다(settle).
  *   새로고침하면 층 번호가 새로 시작하므로 이전 번호와 겹치지 않게 번호에 세션 표식을 붙인다.
  * - 아직 걷어내는 중(pendingPops)에 새 창이 열리면 칸 쌓기를 popstate가 끝난 뒤로 미룬다(React 개발 모드의 effect 이중 실행도 이 경우다).
@@ -35,6 +37,8 @@ export interface HistoryLayer {
   /** 이 층의 history 칸을 실제로 쌓았는지(쌓기를 미룬 동안은 false) */
   live: boolean;
   close: () => void;
+  /** 뒤로 가기로 닫히기 직전에 묻는다. true면 닫지 않고 칸을 다시 쌓는다(입력 중인 값 지키기) */
+  keepOpen?: () => boolean;
 }
 
 const stack: HistoryLayer[] = [];
@@ -111,8 +115,13 @@ function onPopState(): void {
     const layer = stack[i];
     if (layer === undefined || !layer.live) continue;
     if (layer.id === current) break;
-    stack.splice(i, 1);
     layer.live = false;
+    if (layer.keepOpen?.()) {
+      // 창이 그대로 있으니 스택의 자리도 그대로 두고, 뒤로 가기가 걷어낸 칸만 다시 쌓는다
+      writeEntry(layer);
+      break;
+    }
+    stack.splice(i, 1);
     layer.close();
   }
   settle();
@@ -169,10 +178,10 @@ function writeEntry(layer: HistoryLayer): void {
 }
 
 /** 창이 열릴 때 부른다. 닫힐 때는 돌려받은 층을 `closeLayer`에 넘긴다. */
-export function openLayer(close: () => void): HistoryLayer {
+export function openLayer(close: () => void, keepOpen?: () => boolean): HistoryLayer {
   ensureListening();
   counter += 1;
-  const layer: HistoryLayer = { id: `${SESSION}-${counter}`, live: false, close };
+  const layer: HistoryLayer = { id: `${SESSION}-${counter}`, live: false, close, keepOpen };
   stack.push(layer);
   if (pendingPops > 0) {
     afterPops.push(() => writeEntry(layer));

@@ -56,14 +56,14 @@ describe("TierNotifyForm", () => {
 
   it("기본은 켜져 있고 글자로도 `받음`을 보여 준다", () => {
     renderForm(BASE);
-    const toggle = screen.getByRole("switch", { name: "서열표 변경 알림 받기" });
+    const toggle = screen.getByRole("switch", { name: "서열표 변경 알림" });
     expect(toggle).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText("받음")).toBeInTheDocument();
   });
 
   it("누르면 서열표 알림 설정 API로 끄기를 보낸다", async () => {
     renderForm(BASE);
-    fireEvent.click(screen.getByRole("switch", { name: "서열표 변경 알림 받기" }));
+    fireEvent.click(screen.getByRole("switch", { name: "서열표 변경 알림" }));
     await waitFor(() => {
       const patch = fetchMock.mock.calls.find((c) => c[1]?.method === "PATCH");
       expect(patch).toBeDefined();

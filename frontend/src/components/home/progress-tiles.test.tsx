@@ -63,3 +63,27 @@ describe("진행도 칸 지도의 높은 구간 접기", () => {
     expect(screen.getAllByRole("link")).toHaveLength(3);
   });
 });
+
+describe("진행도 칸 지도의 모바일 구간 이름", () => {
+  const mobileName = (label: string) => {
+    render(<ProgressTiles label="칸" groups={[group({ key: label, label })]} />);
+    return screen.getByRole("link").querySelector("span.sm\\:hidden span.inline-block")!;
+  };
+
+  it.each([
+    ["6.5 이상", "이상"],
+    ["6.5以上", "以上"],
+  ])("`%s`은 숫자와 `%s` 사이에서만 줄이 바뀌고 글자 내용은 그대로다", (label, suffix) => {
+    const name = mobileName(label);
+    expect(name.textContent).toBe(label);
+    const second = name.querySelector("span.block")!;
+    expect(second.textContent).toBe(suffix);
+    expect(second).toHaveClass("whitespace-nowrap");
+  });
+
+  it.each(["6.4", "미정"])("짧은 이름 `%s`은 나누지 않는다", (label) => {
+    const name = mobileName(label);
+    expect(name.textContent).toBe(label);
+    expect(name.querySelector("span")).toBeNull();
+  });
+});

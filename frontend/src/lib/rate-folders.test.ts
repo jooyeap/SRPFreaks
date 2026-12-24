@@ -40,6 +40,20 @@ describe("folderStageCounts", () => {
     expect(folderStageCounts(f)).toEqual({ exc: 2, fc: 3, ss: 2, sPlus: 0, s: 2, belowS: 2, total: 14 });
   });
 
+  it("서버가 S+ 개수를 주면 S 합계에서 떼어 나누고, 단계 합은 기록 수와 같다", () => {
+    // 80~94.99 구간 21개(FC 없음) 중 S+ 13개 -> S 8개
+    const f = { ...folder({ R95: [6, 1, 2], R90: [5, 0, 0], R85: [12, 0, 0], R80: [4, 0, 0], R73: [5, 0, 0], UNPLAYED: [28, 0, 0] }, 60, 32), sPlus: 13 };
+    const counts = folderStageCounts(f);
+    expect(counts).toEqual({ exc: 1, fc: 2, ss: 3, sPlus: 13, s: 8, belowS: 5, total: 60 });
+    expect(counts.exc + counts.fc + counts.ss + counts.sPlus + counts.s + counts.belowS).toBe(f.recorded);
+  });
+
+  it("서버가 예전 버전이라 S+ 개수가 없으면 전처럼 S에 합친다", () => {
+    const counts = folderStageCounts(folder({ R90: [5, 0, 0], R85: [12, 0, 0], R80: [4, 0, 0] }, 21, 21));
+    expect(counts.sPlus).toBe(0);
+    expect(counts.s).toBe(21);
+  });
+
   it("미플레이는 어느 단계에도 세지 않는다", () => {
     expect(folderStageCounts(folder({ UNPLAYED: [4, 0, 0] }, 4, 0))).toEqual({ exc: 0, fc: 0, ss: 0, sPlus: 0, s: 0, belowS: 0, total: 4 });
   });

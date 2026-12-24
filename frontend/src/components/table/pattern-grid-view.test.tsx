@@ -194,6 +194,22 @@ describe("서열표 `폴더 | 속성별` 전환 (D93)", () => {
     expect(screen.getByRole("link", { name: /5\.9 복합/ })).toBeInTheDocument();
   });
 
+  it("추천 필터가 숨긴 채보를 폴더 화면과 같은 줄로 알리고, `모두 보기`는 추천 필터만 푼다", async () => {
+    const low = { ...entry("복합", null), recommend: "하" };
+    const noColumn = { ...entry("복합(단일)", null), recommend: "하" }; // 열이 없어 필터를 풀어도 나오지 않는다
+    fetchMock.mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/skills/me/play-level")) return Promise.resolve(json({ status: "NEW_PLAYER", tier: null }));
+      if (url.includes("/entries")) return Promise.resolve(json({ content: [group(5.9, [entry("단일", null), low, noColumn])], page: 0, size: 20, totalElements: 1, totalPages: 1 }));
+      return Promise.resolve(json([table]));
+    });
+    const filters = { ...EMPTY_FILTERS, recommend: ["상", "중"], pattern: ["단일"] };
+    const onChange = renderView({ ...DEFAULT_VIEW_STATE, filters, mode: "pattern" });
+    expect(await screen.findByText("추천 하 1곡을 숨겼습니다.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "모두 보기" }));
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_VIEW_STATE, filters: { ...filters, recommend: [] }, mode: "pattern" });
+  });
+
   it("속성별 화면에서는 필터 패널에 속성 필터가 없다 (열이 속성)", async () => {
     renderView({ ...DEFAULT_VIEW_STATE, filters: EMPTY_FILTERS, mode: "pattern" });
     await screen.findByRole("heading", { name: "폴더 × 속성" });

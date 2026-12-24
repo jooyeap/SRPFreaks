@@ -182,6 +182,55 @@ class RateFolderServiceTest {
     }
 
     @Test
+    void S플러스는_87점50_이상_95_미만이고_FC와_EXC는_세지_않는다() {
+        RateFolderResponse folder = RateFolderService.toFolder(new BigDecimal("8.00"), Arrays.asList(
+                best(1, "87.49", false),    // S
+                best(2, "87.50", false),    // S+ (아래 경계 포함)
+                best(3, "94.99", false),    // S+
+                best(4, "95.00", false),    // SS
+                best(5, "88.00", true),     // FC가 S+보다 먼저다
+                best(6, "100.00", true),    // EXC
+                null));                     // 미플레이
+
+        assertThat(folder.sPlus()).isEqualTo(2);
+        // 구간 개수는 그대로다(S+를 더해도 구간을 나누거나 옮기지 않는다): 87.49 · 87.50 · 88.00이 85 구간
+        assertThat(bucket(folder, RateBucket.R85).count()).isEqualTo(3);
+        assertThat(bucket(folder, RateBucket.R90).count()).isEqualTo(1);
+    }
+
+    @Test
+    void 기록이_없는_폴더의_S플러스는_0이다() {
+        assertThat(RateFolderService.toFolder(new BigDecimal("6.0"), Arrays.asList(null, null)).sPlus()).isZero();
+    }
+
+    @Test
+    void 레벨_폴더와_서열표_폴더의_S플러스를_합치면_전체를_한_폴더로_센_값과_같다() {
+        SongDifficulty a = chart("8.00");
+        SongDifficulty b = chart("8.40");
+        SongDifficulty c = chart("8.60");
+        SongDifficulty d = chart("9.10");
+        List<RecordBest> bests = List.of(best(a.getId(), "87.50", false), best(b.getId(), "87.49", false),
+                best(c.getId(), "94.99", false), best(d.getId(), "88.00", true));
+        int whole = RateFolderService.toFolder(BigDecimal.ONE, bests).sPlus();
+        assertThat(whole).isEqualTo(2);
+
+        when(songDifficultyRepository.findAllActiveWithSong()).thenReturn(charts);
+        when(optionRecordRepository.findBestByUser(7L, NoteOption.SUPER_RANDOM_PLUS)).thenReturn(bests);
+        List<RateFolderResponse> levels = service.levelFolders(7L).folders();
+        // 높은 레벨부터: 9.00 폴더(FC 하나) 0, 8.50 폴더 1, 8.00 폴더(87.50, 87.49) 1
+        assertThat(levels).extracting(RateFolderResponse::sPlus).containsExactly(0, 1, 1);
+        assertThat(levels.stream().mapToInt(RateFolderResponse::sPlus).sum()).isEqualTo(whole);
+
+        DifficultyTable table = DifficultyTable.create("SRN+ 서열표", null, NoteOption.SUPER_RANDOM_PLUS);
+        when(difficultyTableRepository.findById(1L)).thenReturn(Optional.of(table));
+        when(entryRepository.findAllForView(1L)).thenReturn(List.of(
+                entry(table, a, "6.0"), entry(table, b, "6.0"), entry(table, c, "6.0"), entry(table, d, "6.5")));
+        when(optionRecordRepository.findBestByTable(7L, NoteOption.SUPER_RANDOM_PLUS, 1L)).thenReturn(bests);
+        List<RateFolderResponse> tiers = service.tierFolders(7L, 1L).folders();
+        assertThat(tiers).extracting(RateFolderResponse::sPlus).containsExactly(0, 2);
+    }
+
+    @Test
     void 채보가_없으면_폴더도_없다() {
         when(songDifficultyRepository.findAllActiveWithSong()).thenReturn(List.of());
         when(optionRecordRepository.findBestByUser(7L, NoteOption.SUPER_RANDOM_PLUS)).thenReturn(List.of());

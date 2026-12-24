@@ -58,6 +58,30 @@ describe("useHistoryClose (창·시트 뒤로 가기)", () => {
     expect(window.location.pathname).toBe("/b");
   });
 
+  it("keepOpen이 true면 뒤로 가기에도 창이 남고 칸이 다시 쌓이며, false가 되면 원래대로 닫힌다", async () => {
+    let keep = true;
+    const onClose = vi.fn();
+    const keepOpen = vi.fn(() => keep);
+    function Guarded() {
+      useHistoryClose(true, onClose, keepOpen);
+      return null;
+    }
+    render(<Guarded />);
+    const first = layerKey();
+
+    window.history.back();
+    await waitFor(() => expect(keepOpen).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(layerKey()).toBe(first);
+    expect(window.location.pathname).toBe("/b");
+
+    keep = false;
+    window.history.back();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(hasKey()).toBe(false);
+    expect(window.location.pathname).toBe("/b");
+  });
+
   it("닫기 버튼으로 닫으면 쌓은 칸을 걷어내서, 이어지는 뒤로 가기는 원래대로 이전 화면으로 간다", async () => {
     render(<Layer name="가" />);
     fireEvent.click(screen.getByText("가 열기"));

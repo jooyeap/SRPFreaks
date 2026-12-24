@@ -43,6 +43,7 @@ export function ConfirmDialog({
     if (!exit.present || !dialog) {
       return;
     }
+    const opener = document.activeElement; // showModal이 초점을 옮기기 전에 기억한다
     // 일부 환경(테스트용 가짜 브라우저)에는 showModal이 없어서 open 속성으로 대신한다
     if (typeof dialog.showModal === "function") {
       if (!dialog.open) dialog.showModal();
@@ -50,6 +51,13 @@ export function ConfirmDialog({
       dialog.setAttribute("open", "");
     }
     cancelRef.current?.focus();
+    return () => {
+      // 이 창은 닫을 때 DOM에서 바로 지워져서, 브라우저가 초점을 되돌려 주지 않는다.
+      // 초점이 갈 곳을 잃었을 때만(body) 열기 전에 있던 칸으로 돌려준다.
+      if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus();
+      }
+    };
   }, [exit.present]);
 
   if (!exit.present) {

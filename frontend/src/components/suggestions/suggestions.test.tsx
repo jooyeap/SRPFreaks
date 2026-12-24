@@ -163,6 +163,18 @@ describe("SuggestionsView", () => {
     await waitFor(() => expect(screen.getByLabelText("제목")).toHaveValue(""));
   });
 
+  it("입력칸은 잘 보이는 윤곽과 44px 이상 높이이고, 보내기는 카드 폭의 주 버튼이다", async () => {
+    fetchMock.mockResolvedValue(json(pageOf([])));
+    wrap(<SuggestionsView viewerId={1} />);
+    await screen.findByText("보낸 건의가 없습니다.");
+
+    for (const label of ["종류", "제목", "내용"]) {
+      expect(screen.getByLabelText(label)).toHaveClass("border-ctl", "rounded-xl", "min-h-11");
+    }
+    // md 이상에서는 버튼이 화면을 가로지르지 않게 폭을 정해 둔다
+    expect(screen.getByRole("button", { name: "건의 보내기" })).toHaveClass("bg-chip-on-bg", "h-11", "w-full", "md:w-60");
+  });
+
   it("서버가 거절하면(하루 제한) 문구를 보여 주고 입력은 지우지 않는다", async () => {
     fetchMock.mockImplementation((_input, init) =>
       Promise.resolve(

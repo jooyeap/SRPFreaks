@@ -79,25 +79,30 @@ export function formatFolderAverage(value: number | null): string {
 }
 
 /**
- * 폴더의 달성 단계별 개수(EXC / FC / SS / S / S 미만, S+는 구간이 나누지 못해 S에 합침)와 전체 수. 폴더를 단계 색으로 밝힐지(groupStage) 정하는 데 쓴다.
- * 단계 규칙은 서버와 같다: 달성률 100.00 -> EXC, 풀콤보(100 미만) -> FC, 그다음은 95 이상 SS / 80 이상 S / 나머지 S 미만.
+ * 폴더의 달성 단계별 개수(EXC / FC / SS / S+ / S / S 미만)와 전체 수. 폴더를 단계 색으로 밝힐지(groupStage) 정하는 데 쓴다.
+ * 단계 규칙은 서버와 같다: 달성률 100.00 -> EXC, 풀콤보(100 미만) -> FC, 그다음은 95 이상 SS / 87.50 이상 S+ / 80 이상 S / 나머지 S 미만.
  * 구간 안의 EXC·FC를 먼저 빼고 남은 수를 구간이 정하는 단계(SS/S/S 미만)로 센다. 기록이 없는 채보(미플레이)는 어느 단계에도 세지 않는다.
+ *
+ * 85~89.99 구간에는 S와 S+가 섞여 있어 구간만으로는 나눌 수 없다.
+ * 그래서 S+는 서버가 폴더 단위로 센 값(sPlus)을 쓰고, S는 80~94.99 합계에서 S+를 뺀 나머지다.
+ * 서버가 예전 버전이라 값이 없으면 전처럼 S에 합쳐 보인다(서버와 화면의 배포 순서가 달라도 깨지지 않게).
  */
 export function folderStageCounts(folder: RateFolderResponse): StageCounts & { total: number } {
   let exc = 0;
   let fc = 0;
   let ss = 0;
-  let s = 0; // 85~89.99 구간 안에 S+(87.50~)가 섞여 있어 구간만으로는 S+를 나눌 수 없다. S 이상 구간은 S에 합치고 sPlus는 0이다(D83)
+  let sAndSPlus = 0;
   let belowS = 0;
   for (const b of folder.buckets) {
     exc += b.exc;
     fc += b.fc;
     const rest = b.count - b.exc - b.fc;
     if (b.bucket === "R95") ss += rest;
-    else if (b.bucket === "R90" || b.bucket === "R85" || b.bucket === "R80") s += rest;
+    else if (b.bucket === "R90" || b.bucket === "R85" || b.bucket === "R80") sAndSPlus += rest;
     else if (b.bucket === "R73" || b.bucket === "BELOW") belowS += rest;
   }
-  return { exc, fc, ss, sPlus: 0, s, belowS, total: folder.total };
+  const sPlus = folder.sPlus ?? 0;
+  return { exc, fc, ss, sPlus, s: sAndSPlus - sPlus, belowS, total: folder.total };
 }
 
 /** 구간의 MAX / FC 개수 (95~100 구간 막대 아래 뱃지에 쓴다). */
