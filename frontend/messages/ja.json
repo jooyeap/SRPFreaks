@@ -232,9 +232,7 @@
     "picksTitle": "おすすめ曲 · {count}曲",
     "setlistCount": "セットリスト {count}/{limit}",
     "morePicks": "おすすめをもっと見る",
-    "picksAria": "おすすめ曲",
-    "nearTitle": "平均{average}付近",
-    "viewAllTiers": "全難易度を見る"
+    "picksAria": "おすすめ曲"
   },
   "Songs": {
     "loadFailed": "曲リストを読み込めませんでした。しばらくしてからもう一度お試しください。",
@@ -365,6 +363,7 @@
     "arriveChanged": "変更",
     "arriveBefore": "変更前 {value}",
     "arriveScore": "自分のスコア",
+    "toNextStage": "{stage}まで <b>{gap}%</b>",
     "fieldBpm": "BPM",
     "bpmMinAria": "最小BPM",
     "bpmMaxAria": "最大BPM",
@@ -1486,7 +1485,7 @@
     "legend": "マスの色の基準 · 曲スコア（プレイヤーティアの最低スコア ÷ 40）",
     "screenHeading": "画面の見かた",
     "progressHeading": "ホームの進捗カード",
-    "progressText": "難易度表の基準難易度ごとに、記録をどれだけ埋めたかを表示します。レーティング一覧がある程度たまると、自分の平均難易度に近い区間だけを先に表示します。",
+    "progressText": "難易度表の基準難易度ごとに、記録をどれだけ埋めたかを表示します。",
     "thresholdHeading": "「85%以上でレーティングに反映されます」とは？",
     "thresholdText": "レーティング一覧が埋まっているとき、その区間の曲を何%以上で叩けば一覧のいちばん下の曲より点数が高くなり一覧に入るかを、80・85・90・95%単位でお知らせします。単色とそれ以外の一覧は別々に計算します。一覧がまだ埋まっていなければ、記録するだけで反映されるためこの案内は表示されません。",
     "snapshotHeading": "レーティング記録",
@@ -2003,6 +2002,8 @@
     "empty": "ランキングに載った記録はまだありません",
     "summary": "自分の順位 {rank}位 / 記録した公開ユーザー {players}人",
     "playersOnly": "記録した公開ユーザー {players}人",
+    "cardSummary": "自分の順位 {rank}位 / 公開ユーザー {players}人",
+    "cardPlayers": "公開ユーザー {players}人",
     "rank": "{rank}位",
     "me": "自分",
     "noRecord": "この譜面の自分の記録はまだありません",

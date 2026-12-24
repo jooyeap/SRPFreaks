@@ -54,6 +54,20 @@ export function nextStageGap(rate: number | null | undefined): { from: Achieveme
   return { from, to: next.stage, remainingHundredths: next.hundredths - hundredths };
 }
 
+/**
+ * 내 기록 카드의 `SS까지 1.88%`: 단계를 알고 있을 때 다음 단계까지 남은 달성률.
+ *
+ * FC는 SS보다 높은 단계라서 달성률과 상관없이 다음은 EXC다.
+ * `nextStageGap`은 FC 여부를 몰라 90.00 FC에 `SS까지`를 돌려주므로 여기서 먼저 거른다.
+ * 100.00이면 남은 단계가 없어 null이다.
+ */
+export function stageGap(rate: number, stage: AchievementStage): { to: AchievementStage; remainingHundredths: number } | null {
+  const next = nextStageGap(rate);
+  if (next === null || stage !== "FC") return next;
+  const [exc] = STAGE_THRESHOLDS;
+  return { to: exc.stage, remainingHundredths: exc.hundredths - (toHundredths(rate) ?? 0) };
+}
+
 /** 낮은 단계 -> 높은 단계 순서. 단계끼리 높낮이를 비교할 때 쓴다. */
 export const STAGE_ORDER: readonly AchievementStage[] = ["C", "B", "A", "S", "S+", "SS", "FC", "EXC"];
 

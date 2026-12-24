@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { achievementStage, isHigherStage, STAGE_ORDER, nextStageGap, STAGE_THRESHOLDS } from "@/lib/stage";
+import { achievementStage, isHigherStage, STAGE_ORDER, nextStageGap, stageGap, STAGE_THRESHOLDS } from "@/lib/stage";
 
 /** 백엔드 AchievementStageTest와 같은 경계값. 둘이 어긋나면 미리보기와 저장 결과가 달라진다. */
 describe("achievementStage (백엔드와 같은 구간)", () => {
@@ -113,5 +113,19 @@ describe("nextStageGap (달성률 격차 줄의 `S+ → SS까지 N%`)", () => {
 
   it("문턱 표는 achievementStage와 같다(복제 없음)", () => {
     expect(STAGE_THRESHOLDS.map((x) => x.hundredths)).toEqual([10000, 9500, 8750, 8000, 7300, 6300]);
+  });
+});
+
+describe("stageGap (단계를 알 때 다음 단계까지)", () => {
+  it("FC는 달성률과 상관없이 EXC까지 남은 값이다", () => {
+    expect(stageGap(90, "FC")).toEqual({ to: "EXC", remainingHundredths: 1000 });
+    expect(stageGap(97.4, "FC")).toEqual({ to: "EXC", remainingHundredths: 260 });
+    expect(stageGap(65.2, "FC")).toEqual({ to: "EXC", remainingHundredths: 3480 });
+  });
+
+  it("FC가 아니면 nextStageGap과 같고, 100.00이면 null이다", () => {
+    expect(stageGap(93.12, "S+")).toMatchObject({ to: "SS", remainingHundredths: 188 });
+    expect(stageGap(95, "SS")).toMatchObject({ to: "EXC", remainingHundredths: 500 });
+    expect(stageGap(100, "EXC")).toBeNull();
   });
 });

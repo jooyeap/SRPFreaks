@@ -46,6 +46,15 @@ describe("티어 점수 글자 반짝임 (D108)", () => {
     for (const k of MOVING) expect(light![1], k).toContain(`"${k}"`);
   });
 
+  it("곡 상세의 곡별 순위 줄(.tier-score-flat)은 같은 8티어의 빛만 끄고 색·움직임은 건드리지 않는다 (D108 개정)", () => {
+    const flat = css.match(/:is\(([^)]*)\)\.tier-score\.tier-score-flat \{([^}]*)\}/);
+    expect(flat, "flat 규칙").not.toBeNull();
+    for (const k of MOVING) expect(flat![1], k).toContain(`"${k}"`);
+    // 나머지 티어를 넣으면 라이트 테마에서 글자를 어둡게 누르는 filter까지 꺼진다
+    for (const k of STATIC) expect(flat![1], k).not.toContain(`"${k}"`);
+    expect(flat![2].trim()).toBe("filter: none;");
+  });
+
   it("색 값은 건드리지 않는다: 점수 글자는 여전히 --tier-fill을 쓴다", () => {
     expect(css).toMatch(/\.tier-score \{[^}]*background: var\(--tier-fill\)/);
   });
