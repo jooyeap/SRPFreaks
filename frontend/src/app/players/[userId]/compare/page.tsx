@@ -5,13 +5,14 @@ import { useParams, usePathname, useRouter, useSearchParams } from "next/navigat
 import { Suspense } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { RivalCompareView } from "@/components/rivals/RivalCompareView";
-import { parseChart, parseTab, type DashChart, type DashTab } from "@/lib/rival-dashboard";
+import { parseChart, type DashChart } from "@/lib/rival-dashboard";
 import { parseId } from "@/lib/songs";
 import { useTranslations } from "next-intl";
 
 /**
  * 라이벌 비교: /players/{유저 id}/compare (D56). 공개 유저의 곡별 기록을 보므로 로그인이 필요하다(서버도 401).
- * `?view=charts`면 곡별 승패부터 연다(알림에서 들어올 때). 대시보드(D67)의 차트·탭은 주소(`?chart=bar&tab=weak`)에 남아 새로고침·뒤로가기에서도 그대로다.
+ * `?view=charts`면 곡별 승패부터 연다(알림에서 들어올 때). 대시보드(D67)의 차트는 주소(`?chart=dot`)에 남아 새로고침·뒤로가기에서도 그대로다.
+ * 옛 주소의 `?tab=`(우세·열세·접전)은 화면에서 빠져 읽지 않는다(2026-12-24).
  * useSearchParams는 Suspense 안에서 쓴다(Next.js 정적 빌드 규칙).
  */
 function CompareContent() {
@@ -40,18 +41,17 @@ function CompareContent() {
   if (targetId === null || targetId === user.id) {
     return <p role="alert" className="text-sm text-fg">{t("Players.notFound")}</p>;
   }
-  /** 주소의 차트·탭만 바꾼다(다른 값은 그대로). 기록이 쌓이지 않게 replace로 바꾼다. */
-  function update(name: "chart" | "tab", value: string) {
+  /** 주소의 차트만 바꾼다(다른 값은 그대로). 기록이 쌓이지 않게 replace로 바꾼다. */
+  function updateChart(value: DashChart) {
     const query = new URLSearchParams(searchParams.toString());
-    query.set(name, value);
+    query.set("chart", value);
     router.replace(`${pathname}?${query.toString()}`, { scroll: false });
   }
 
   return (
     <RivalCompareView viewerId={user.id} targetId={targetId}
-                      initialView={searchParams.get("view") === "charts" ? "charts" : "rating"}
-                      tab={parseTab(searchParams.get("tab"))} onTabChange={(next: DashTab) => update("tab", next)}
-                      chart={parseChart(searchParams.get("chart"))} onChartChange={(next: DashChart) => update("chart", next)} />
+                      initialView={searchParams.get("view") === "charts" ? "charts" : "gap"}
+                      chart={parseChart(searchParams.get("chart"))} onChartChange={updateChart} />
   );
 }
 

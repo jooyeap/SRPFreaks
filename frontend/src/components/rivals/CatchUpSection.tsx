@@ -15,16 +15,19 @@ import { nextStageGap } from "@/lib/stage";
 import { useTranslations } from "next-intl";
 
 /**
- * 달성률 격차(2026-12-22, 옛 이름 `따라잡을 곡` D66): 라이벌 비교 화면의 레이팅 목록 위에,
- * 내가 뒤진 곡 중 격차가 작은 순으로 최대 3곡을 보여 준다. 이름은 구역 제목만 바뀌었다(메뉴·탭 이름은 그대로).
+ * 달성률 격차(2026-12-22, 옛 이름 `따라잡을 곡` D66): 라이벌 비교 화면 아래쪽 전환의 첫 칸이다.
+ * 내가 뒤진 곡 중 격차가 작은 순으로 최대 3곡을 보여 준다.
+ * 칸 이름이 곧 제목이라 구역 안에는 제목을 다시 쓰지 않는다(2026-12-24 개정).
  *
  * 선택·정렬은 예전 그대로 `catchUpRows`(lib/rivals.ts)가 한다. 둘 다 기록이 있고 내가 뒤진 곡만 센다.
- * 뒤진 곡이 하나도 없으면 구역 전체를 그리지 않는다. 서버 변경은 없고 응답의 `myRate`/`rate`만 쓴다.
+ * 뒤진 곡이 하나도 없으면 안내 한 줄만 보인다(칸을 골랐는데 빈 화면이 되지 않게). 서버 변경은 없고 응답의 `myRate`/`rate`만 쓴다.
  *
  * 줄 하나는 위에서부터 세 단으로 쌓는다(가로가 좁은 360px에서 넘치지 않게 한 단씩 나눴다).
  *   1) 곡명 + 파트·난이도 알약 | 오른쪽 큰 숫자 `2.60% 부족`
  *   2) 막대: 상대 달성률 기준 (상대−5)~(상대+1) 구간으로 확대한 트랙에 나(● 채운 점)와 상대(○ 빈 점)를 찍고 사이를 채운다.
- *      점 모양이 달라 색만으로 구분하지 않는다. 바로 아래 글자(`● 나 94.00%` / `○ 상대 94.90%`)가 같은 값을 말해 준다.
+ *      점 모양이 달라 색만으로 구분하지 않는다.
+ *      격차가 아주 작으면 두 점이 같은 자리에 온다. 그래도 둘 다 보이게 상대는 더 큰 원, 나는 그 안에 들어가는 작은 점이다.
+ *      자리를 억지로 벌리면 격차가 실제보다 커 보이므로 위치는 옮기지 않는다. 바로 아래 글자(`● 나 94.00%` / `○ 상대 94.90%`)가 같은 값을 말해 준다.
  *   3) 왼쪽 `S+ → SS까지 0.10%`(다음 단계까지 남은 값, `nextStageGap`) | 오른쪽 `+ 기록` 버튼.
  *
  * 오른쪽 아래 버튼은 `+ 기록`이다(D128, 예전 `담기` 대신). 누르면 기존 `RecordDialog`가 그 곡·채보로 열린다.
@@ -45,7 +48,13 @@ export function CatchUpSection({
   const [recording, setRecording] = useState<RecordChart | null>(null);
   const picked = catchUpRows(rows);
 
-  if (picked.length === 0) return null;
+  if (picked.length === 0) {
+    return (
+      <section aria-label={t("Rival.rateGapTitle")}>
+        <p className="break-keep text-sm text-fg-sub">{t("Rival.rateGapEmpty", { nickname })}</p>
+      </section>
+    );
+  }
 
   const summary = rateGapSummary(rows);
   const near = RATE_GAP_NEAR_PERCENT;
@@ -53,10 +62,7 @@ export function CatchUpSection({
   return (
     <section aria-label={t("Rival.rateGapTitle")} className="flex flex-col gap-2">
       <div>
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-fg">{t("Rival.rateGapTitle")}</h2>
-          <span className="shrink-0 text-xs text-fg-dim">{t("Rival.rateGapOrder")}</span>
-        </div>
+        <p className="text-xs text-fg-dim">{t("Rival.rateGapOrder")}</p>
         <p className="mt-1 break-keep text-xs text-fg-dim">
           {summary.averageTenths === null
             ? t("Rival.rateGapSummaryNone", { nickname, near })
@@ -92,17 +98,22 @@ export function CatchUpSection({
 
               {bar ? (
                 <div className="px-2" aria-hidden="true">
-                  <div className="relative h-4" data-testid="rate-gap-bar">
+                  <div className="relative h-5" data-testid="rate-gap-bar">
                     <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-line" />
                     <div
                       className="absolute top-1/2 h-1.5 -translate-y-1/2 bg-check-line"
                       style={{ left: `${bar.minePct}%`, width: `${bar.theirsPct - bar.minePct}%` }}
                     />
-                    <span data-testid="dot-mine" className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg" style={{ left: `${bar.minePct}%` }} />
                     <span
                       data-testid="dot-theirs"
-                      className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-fg bg-card"
+                      className="absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-fg bg-card"
                       style={{ left: `${bar.theirsPct}%` }}
+                    />
+                    {/* 나중에 그려 상대 원 위에 온다. 카드색 테두리는 두 점이 반쯤 겹칠 때 경계를 갈라 준다 */}
+                    <span
+                      data-testid="dot-mine"
+                      className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg ring-2 ring-card"
+                      style={{ left: `${bar.minePct}%` }}
                     />
                   </div>
                 </div>

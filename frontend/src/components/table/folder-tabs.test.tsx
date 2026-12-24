@@ -94,23 +94,24 @@ describe("서열표 폴더 화면: 목록 | 현황 탭 + 한 줄 검색·필터 
   afterEach(() => vi.unstubAllGlobals());
 
   describe("탭", () => {
-    it("칩 띠 아래에 `목록 | 현황` 탭이 있고 처음에는 목록이 선택돼 있다 (role tablist/tab/tabpanel)", async () => {
+    it("머리 줄에 `목록 | 현황` 전환이 있고 처음에는 목록이 선택돼 있다 (role tablist/tab/tabpanel)", async () => {
       renderView();
       await screen.findByRole("tablist", { name: "폴더 보기 전환" });
       expect(list()).toHaveAttribute("aria-selected", "true");
       expect(detail()).toHaveAttribute("aria-selected", "false");
-      expect(list().className).toContain("bg-chip-on-bg"); // 선택은 배경 + 굵은 글자(색에만 기대지 않는다)
-      expect(list().className).toContain("font-bold");
-      expect(detail().className).toContain("text-fg-sub");
+      expect(within(list()).getByText("목록").className).toContain("bg-chip-on-bg"); // 선택은 배경 + 굵은 글자(색에만 기대지 않는다)
+      expect(within(list()).getByText("목록").className).toContain("font-bold");
+      expect(within(detail()).getByText("현황").className).toContain("text-fg-sub");
+      expect(list().className).toContain("min-h-11"); // 보이는 칸은 작아도 누르는 칸은 44px
       // 탭이 가리키는 패널이 있다
       const panel = screen.getByRole("tabpanel", { name: "목록" });
       expect(panel).toHaveAttribute("id", list().getAttribute("aria-controls"));
     });
 
-    it("목록 탭: 한 줄 요약 막대만 있고 도넛·속성별 현황·임계 안내는 없다", async () => {
+    it("목록 탭: 목록 카드 머리에 진행도 요약이 한 번만 있고 도넛·속성별 현황·임계 안내는 없다", async () => {
       renderView();
       await screen.findByRole("tablist");
-      const bar = screen.getByRole("region", { name: "6.0 진행도" });
+      const bar = screen.getByRole("heading", { name: /6\.0 진행도/ }).closest("header") as HTMLElement;
       expect(bar).toHaveTextContent("6.0 진행도 57%"); // 4/7 = 57.14 -> 57
       expect(bar).toHaveTextContent("평균 91.50%");
       expect(within(bar).getByText("EXC").nextElementSibling).toHaveTextContent("1");
@@ -131,6 +132,7 @@ describe("서열표 폴더 화면: 목록 | 현황 탭 + 한 줄 검색·필터 
       expect(await screen.findByText(/이 구간은 단일/)).toHaveTextContent("이 구간은 단일 85% · 그 외 95% 이상이면 레이팅에 반영됩니다.");
       expect(screen.queryByRole("tabpanel", { name: "목록" })).not.toBeInTheDocument(); // hidden = 접근성 트리에서 빠진다
       expect(screen.getByRole("tabpanel", { name: "현황" })).toBeInTheDocument();
+      expect(screen.getAllByRole("heading", { name: /6\.0 진행도/ })).toHaveLength(1); // 진행도 요약이 겹치지 않는다
     });
 
     it("좌우 화살표·Home·End로 탭을 옮기면 바로 선택되고 포커스가 따라간다", async () => {
@@ -175,11 +177,11 @@ describe("서열표 폴더 화면: 목록 | 현황 탭 + 한 줄 검색·필터 
       expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/6.1", { scroll: false });
     });
 
-    it("현황 탭에서 아래 이웃 난이도 버튼으로 옮기면 다음 폴더도 현황 탭으로 시작한다", async () => {
+    it("현황 탭에서 맨 아래 이웃 난이도 링크로 옮기면 다음 폴더도 현황 탭으로 시작한다", async () => {
       const first = renderView();
       await screen.findByRole("tablist");
       fireEvent.click(detail());
-      fireEvent.click(await screen.findByRole("button", { name: "다음 난이도 6.1" }));
+      fireEvent.click(await screen.findByRole("link", { name: "다음 난이도 6.1" }));
       expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/6.1", { scroll: false });
       first.unmount();
       renderView("6.1"); // 화면은 난이도마다 새로 마운트된다
