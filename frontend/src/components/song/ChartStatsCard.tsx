@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ErrorRetry } from "@/components/ErrorRetry";
+import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { averageText, chartStatsHref, chartStatsKeys, fetchChartSummary, signedText } from "@/lib/chart-stats";
 import { HIT_STANDALONE } from "@/lib/hit-area";
 
@@ -27,8 +28,8 @@ export function ChartStatsCard({ chartId, viewerId }: { chartId: number; viewerI
   }
 
   return (
-    <section aria-label={t("cardTitle")} className="flex flex-col gap-2.5 rounded-2xl border border-line bg-card px-4 py-3.5">
-      <h2 className="text-[13px] font-bold text-fg">{t("cardTitle")}</h2>
+    <section aria-label={t("cardTitle")} className={`flex flex-col gap-2.5 ${SONG_CARD}`}>
+      <h2 className={SONG_CARD_TITLE}>{t("cardTitle")}</h2>
       {query.isError || !data ? (
         <ErrorRetry onRetry={() => void query.refetch()} retrying={query.isFetching}>
           {t("cardLoadFailed")}

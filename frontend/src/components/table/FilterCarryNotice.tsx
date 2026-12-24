@@ -20,10 +20,7 @@ const INPUT_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart", "scroll"]
  *
  * 읽어 주기: 바깥 영역(role="status", aria-live="polite")은 처음부터 그려 두고, 안내 내용은 그 다음 렌더에서 넣는다.
  * 영역과 내용이 같은 순간에 생기면 화면 읽기 프로그램이 읽지 않는 경우가 있어서다.
- * 위치: 하단 탭바 위. 폴더의 하단 고정 막대를 뺀 뒤(2026-12-24) 다시 맞췄다.
- * 좁은 화면에서는 오른쪽 아래 `맨 위로` 버튼(아래 1rem + 높이 2.25rem)을 덮지 않게 그 위에 띄운다.
- * sm(640px) 이상은 가운데 카드와 버튼이 겹치지 않아 바닥 가까이 둔다.
- * 바탕 영역은 클릭을 통과시키고(pointer-events-none) 안내 카드만 눌린다.
+ * 위치: 하단 탭바와 폴더 이웃 이동 바(--bottom-bar-h) 바로 위. 바탕 영역은 클릭을 통과시키고(pointer-events-none) 안내 카드만 눌린다.
  */
 export function FilterCarryNotice({ show, onReset }: { show: boolean; onReset: () => void }) {
   const t = useTranslations();
@@ -77,7 +74,7 @@ export function FilterCarryNotice({ show, onReset }: { show: boolean; onReset: (
       role="status"
       aria-live="polite"
       data-testid="filter-carry-region"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h)+var(--bottom-bar-h,0px)+3.75rem)] z-[55] flex justify-center px-4 sm:bottom-[calc(var(--tabbar-h)+var(--bottom-bar-h,0px)+0.5rem)]"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h)+var(--bottom-bar-h,0px)+0.5rem)] z-[55] flex justify-center px-4"
     >
       {visible ? (
         <div

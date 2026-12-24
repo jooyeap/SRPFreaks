@@ -124,6 +124,29 @@ describe("라이벌 막대(승·패, 2026-11-09) 색 대비", () => {
   });
 });
 
+describe("달성 단계 글자색(.stage-text) 대비", () => {
+  const themes = {
+    다크: varsOf(":root {"),
+    "라이트(직접 선택)": { ...varsOf(":root {"), ...varsOf(':root[data-theme="light"] {') },
+    "라이트(시스템)": { ...varsOf(":root {"), ...varsOf(":root:not([data-theme]) {") },
+  };
+  /** `var(--fg-dim)`처럼 다른 변수를 가리키면 그 값까지 따라간다(A·B·C 단계) */
+  const resolve = (vars: Record<string, string>, name: string): string => {
+    const ref = /^var\((--[\w-]+)\)$/.exec(vars[name]);
+    return ref ? resolve(vars, ref[1]) : vars[name];
+  };
+  for (const [name, vars] of Object.entries(themes)) {
+    // --table-head: 랭크·달성률 알약의 달성률 칸 바탕. 라이트에서 가장 어두운 바탕이라 S·EXC가 4.3까지 떨어졌었다
+    it(`${name}: 모든 단계가 카드·페이지·알약(--table-head) 바탕에서 4.5:1 이상이다`, () => {
+      for (const stage of ["c", "b", "a", "s", "sp", "ss", "fc", "exc"]) {
+        for (const bg of ["--card", "--page", "--table-head"]) {
+          expect(contrast(resolve(vars, `--stage-${stage}-text`), vars[bg]), `${stage} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+  }
+});
+
 describe("globals.css 테마 변수", () => {
   const dark = varsOf(":root {");
   const lightPicked = varsOf(':root[data-theme="light"] {');
