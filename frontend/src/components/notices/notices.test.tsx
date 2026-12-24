@@ -66,6 +66,17 @@ describe("NoticesView", () => {
     expect(screen.queryByRole("button", { name: /수정|삭제/ })).not.toBeInTheDocument();
   });
 
+  it("긴 제목은 두 줄까지 보이고, 띄어쓰기 없는 글자도 칸 밖으로 넘치지 않는다", async () => {
+    fetchMock.mockResolvedValue(json(pageOf([notice(1, "플레이 결산과 오늘의 노래를 추가했습니다", "내용")])));
+    renderView(false);
+
+    const title = await screen.findByText("플레이 결산과 오늘의 노래를 추가했습니다");
+    expect(title).toHaveClass("line-clamp-2", "break-keep", "[overflow-wrap:anywhere]", "min-w-0");
+    expect(title).not.toHaveClass("truncate");
+    // 제목이 두 줄이어도 날짜는 줄어들지 않는다
+    expect(screen.getByText("2026-10-09")).toHaveClass("shrink-0");
+  });
+
   it("관리자에게는 쓰기 폼이 처음에 접혀 있고 `공지 쓰기`를 누르면 펼쳐지며 취소로 닫힌다", async () => {
     fetchMock.mockResolvedValue(json(pageOf([])));
     renderView(true);
