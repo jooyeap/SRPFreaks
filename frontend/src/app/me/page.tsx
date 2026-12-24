@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { LoginLink } from "@/components/LoginLink";
 import { MyPageView } from "@/components/mypage/MyPageView";
 import { isLegacyMyPageQuery, myPageStateFromParams, myPageStateToQuery, type MyPageState } from "@/lib/my-page";
 import { useTranslations } from "next-intl";
@@ -46,9 +46,9 @@ function MyPageContent() {
       <section className="flex min-h-[40svh] flex-col items-start justify-center gap-3">
         <h1 className="text-xl font-semibold text-fg">{t("Nav.myPage")}</h1>
         <p className="text-sm text-fg-sub">{t("Pages.meLead")}</p>
-        <Link href="/login" className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
+        <LoginLink className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
           {t("Nav.login")}
-        </Link>
+        </LoginLink>
       </section>
     );
   }

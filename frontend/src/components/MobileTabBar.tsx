@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AdminNavLink } from "@/components/AdminNavLink";
 import { useAuth } from "@/components/AuthProvider";
+import { LoginLink } from "@/components/LoginLink";
 import { isActivePath } from "@/components/DesktopNav";
 import { MoreSettingsStrip } from "@/components/MoreSettingsStrip";
 import { NavIcon } from "@/components/NavIcon";
@@ -103,9 +104,9 @@ export function MobileTabBar() {
                   {t("logout")}
                 </button>
               ) : status === "anonymous" ? (
-                <Link href="/login" onClick={() => setMoreOpen(false)} className="flex min-h-[52px] items-center px-1 text-[15px] text-fg">
+                <LoginLink onClick={() => setMoreOpen(false)} className="flex min-h-[52px] items-center px-1 text-[15px] text-fg">
                   {t("login")}
-                </Link>
+                </LoginLink>
               ) : null}
             </div>
             {/* 화면 테마·언어 설정 띠: 이동 메뉴와 섞이지 않게 맨 아래(문구 바로 위)에 둔다. 로그인 전에도 쓴다 */}

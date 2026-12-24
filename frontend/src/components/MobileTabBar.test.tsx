@@ -8,7 +8,7 @@ import { MobileTabBar } from "@/components/MobileTabBar";
 
 let pathname = "/";
 const refreshMock = vi.fn();
-vi.mock("next/navigation", () => ({ usePathname: () => pathname, useRouter: () => ({ refresh: refreshMock }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => pathname, useRouter: () => ({ refresh: refreshMock }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/google", () => ({ loadGoogleIdentity: vi.fn(() => Promise.resolve({ disableAutoSelect: vi.fn() })) }));
 
 const fetchMock = vi.fn<typeof fetch>();

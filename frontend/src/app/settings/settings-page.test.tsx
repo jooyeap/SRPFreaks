@@ -5,7 +5,7 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { clearAccessToken } from "@/lib/auth-token";
 import SettingsPage from "./page";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }), usePathname: () => "/settings" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }), usePathname: () => "/settings", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/google", () => ({ loadGoogleIdentity: vi.fn(() => Promise.resolve({ disableAutoSelect: vi.fn() })) }));
 
 function json(body: unknown, status = 200): Response {
@@ -82,7 +82,7 @@ describe("설정 화면", () => {
   it("로그인하지 않았으면 로그인 링크만 보여 준다", async () => {
     fetchMock.mockResolvedValueOnce(json({ code: "UNAUTHORIZED", message: "로그인이 필요합니다." }, 401));
     renderPage();
-    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login");
+    expect(await screen.findByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Fsettings");
     expect(screen.queryByRole("link", { name: "탈퇴하기" })).toBeNull();
   });
 

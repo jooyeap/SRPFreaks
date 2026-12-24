@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
+import { LoginLink } from "@/components/LoginLink";
 import { NicknameForm } from "@/components/settings/NicknameForm";
 import { canSeeAdminMenu } from "@/lib/admin";
 import { canUseImport } from "@/lib/features";
@@ -24,9 +25,9 @@ export default function SettingsPage() {
       <section className="flex min-h-[40svh] flex-col items-start justify-center gap-3">
         <h1 className="text-xl font-semibold text-fg">{t("Nav.settings")}</h1>
         <p className="text-sm text-fg-sub">{t("SettingsPage.lead")}</p>
-        <Link href="/login" className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
+        <LoginLink className="min-h-11 rounded-lg border border-ctl px-4 py-1.5 text-sm text-fg hover:bg-table-head">
           {t("Nav.login")}
-        </Link>
+        </LoginLink>
       </section>
     );
   }

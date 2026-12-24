@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { TierArrival } from "@/lib/tier-arrival";
@@ -37,6 +36,7 @@ import { ErrorRetry } from "@/components/ErrorRetry";
 import { runAfterHistorySettled } from "@/lib/history-layers";
 import { isLoggedInViewer } from "@/lib/viewer";
 import { useTranslations } from "next-intl";
+import { LoginLink } from "@/components/LoginLink";
 import type { Translator } from "@/i18n/translator";
 import { BACK_BUTTON_CLASS, BackArrow } from "@/components/BackArrow";
 
@@ -218,9 +218,9 @@ export function SongDetailView({
     <section aria-label={t("Song.myRecord")} className="flex flex-col items-start gap-3 rounded-lg border border-line bg-card p-4">
       <h2 className="text-sm font-semibold text-fg-sub">{t("Song.myRecord")}</h2>
       <p className="text-sm text-fg-sub">{t("Songs.loginToRecord")}</p>
-      <Link href="/login" className="min-h-9 rounded-lg border border-ctl px-3 py-1 text-sm text-fg hover:bg-table-head">
+      <LoginLink className="min-h-9 rounded-lg border border-ctl px-3 py-1 text-sm text-fg hover:bg-table-head">
         {t("Nav.login")}
-      </Link>
+      </LoginLink>
     </section>
   );
 

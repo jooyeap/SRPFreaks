@@ -5,7 +5,7 @@ import { SongDetailView } from "@/components/song/SongDetailView";
 import type { DifficultyTableResponse, SongDetailResponse } from "@/lib/api-types";
 import { ANONYMOUS_VIEWER_ID } from "@/lib/viewer";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => "/songs/1", useSearchParams: () => new URLSearchParams("chart=11") }));
 
 const table: DifficultyTableResponse = {
   id: 3,
@@ -63,7 +63,7 @@ describe("곡 상세 (비로그인)", () => {
     expect((await screen.findAllByText("테스트곡")).length).toBeGreaterThan(0);
     const mine = screen.getByRole("region", { name: "내 기록" });
     expect(mine).toHaveTextContent("기록을 입력하려면 로그인해 주세요.");
-    expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?next=%2Fsongs%2F1%3Fchart%3D11");
     expect(screen.queryByRole("button", { name: /기록 (등록|입력)/ })).toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/records"))).toBe(false);
   });
