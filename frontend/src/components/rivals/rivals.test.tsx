@@ -293,6 +293,9 @@ describe("RivalRecordsCard", () => {
     expect(items[1]).toHaveTextContent("-1.62");
     expect(items[1]).toHaveTextContent("패");
     expect(items[2]).toHaveTextContent("없음");
+    // 줄마다 칩 폭이 같아 달성률·차이 열이 맞는다
+    expect(within(items[0]).getByText("SS")).toHaveClass("w-8");
+    expect(within(items[1]).getByText("FC")).toHaveClass("w-8");
   });
 
   it("라이벌이 없으면 아무것도 그리지 않는다", async () => {

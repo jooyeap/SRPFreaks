@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ErrorRetry } from "@/components/ErrorRetry";
+import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { StageBadge } from "@/components/table/StageBadge";
 import { fetchSongRanking, myRankOf, rankingRateText, songRankingKeys, SUMMARY_SIZE, type SongRankingItem } from "@/lib/song-ranking";
 import type { AchievementStage } from "@/lib/types";
@@ -16,7 +17,7 @@ import type { AchievementStage } from "@/lib/types";
  *
  * 상태 (인원 기준이 없어서 1명이어도 보인다, D74 (3)):
  * - 공개 유저가 0명: `아직 순위에 오른 기록이 없습니다`
- * - 순위에 있음: `내 순위 N위 / 기록한 공개 유저 M명` + 상위 3줄(내가 그 안이면 그 줄만 강조), 4위 이하면 아래에 내 줄을 따로
+ * - 순위에 있음: 제목 오른쪽에 `내 순위 N위 / 공개 유저 M명`, 아래에 상위 3줄(내가 그 안이면 그 줄만 강조), 4위 이하면 아래에 내 줄을 따로
  * - 공개인데 이 채보 기록이 없음(me = null): 인원 + 상위 3줄 + 안내 한 줄
  * - 내가 비공개(me.inRanking = false): 상위 3줄은 보이고 내 줄 대신 `공개로 바꾸면 순위에 참여할 수 있습니다` + 설정 링크 (순위는 볼 수 있고 내 줄은 없다, D74 (6))
  *
@@ -39,8 +40,8 @@ export function SongRankingCard({ songId, chartId, userId }: { songId: number; c
   }
   if (query.isError) {
     return (
-      <section aria-label={t("title")} className="flex flex-col gap-2.5 rounded-2xl border border-line bg-card px-4 py-3.5">
-        <h2 className="text-[13px] font-bold text-fg">{t("title")}</h2>
+      <section aria-label={t("title")} className={`flex flex-col gap-2.5 ${SONG_CARD}`}>
+        <h2 className={SONG_CARD_TITLE}>{t("title")}</h2>
         <ErrorRetry onRetry={() => void query.refetch()} retrying={query.isFetching}>
           {t("loadFailed")}
         </ErrorRetry>
@@ -54,27 +55,34 @@ export function SongRankingCard({ songId, chartId, userId }: { songId: number; c
   const mineInTop = mine !== null && data.items.some((item) => item.isMe);
 
   return (
-    <section aria-label={t("title")} className="flex flex-col gap-2.5 rounded-2xl border border-line bg-card px-4 py-3.5">
-      <h2 className="text-[13px] font-bold text-fg">{t("title")}</h2>
+    <section aria-label={t("title")} className={`flex flex-col gap-2.5 ${SONG_CARD}`}>
+      {/* 좁은 화면이나 큰 숫자에서 한 줄이 모자라면 요약이 통째로 아래 줄로 내려간다(단어 중간에서 꺾이지 않는다) */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <h2 className={SONG_CARD_TITLE}>{t("title")}</h2>
+        {data.players > 0 ? (
+          <p className="whitespace-nowrap font-num text-xs text-fg-dim">
+            {mine ? t("cardSummary", { rank: mine.rank, players: data.players }) : t("cardPlayers", { players: data.players })}
+          </p>
+        ) : null}
+      </div>
       {data.players === 0 ? (
         <p className="break-keep text-[13px] text-fg-sub">{t("empty")}</p>
       ) : (
         <>
-          <p className="break-keep font-num text-xs text-fg-dim">
-            {mine ? t("summary", { rank: mine.rank, players: data.players }) : t("playersOnly", { players: data.players })}
-          </p>
-          <ol className="flex flex-col gap-1.5">
-            {data.items.map((item) => (
-              <RankRow key={item.userId} item={item} />
-            ))}
-          </ol>
-          {mine && !mineInTop ? (
-            <div className="flex items-center gap-2 rounded-lg border border-line bg-table-head px-2.5 py-2 text-[13px]" data-testid="my-ranking-row">
-              <span className="font-num w-9 shrink-0 font-bold text-fg">{t("rank", { rank: mine.rank })}</span>
-              <span className="min-w-0 flex-1 truncate font-bold text-fg">{t("me")}</span>
-              <RateAndStage rate={mine.rate} stage={mine.stage} />
-            </div>
-          ) : null}
+          <div>
+            <ol>
+              {data.items.map((item) => (
+                <RankRow key={item.userId} item={item} variant="card" />
+              ))}
+            </ol>
+            {mine && !mineInTop ? (
+              <div className={`${CARD_ROW} ${CARD_ROW_MINE} border-t`} data-testid="my-ranking-row">
+                <span className="min-w-9 shrink-0 font-num font-bold text-fg">{t("rank", { rank: mine.rank })}</span>
+                <span className="min-w-0 flex-1 truncate font-bold text-fg">{t("me")}</span>
+                <RateAndStage rate={mine.rate} stage={mine.stage} fixed />
+              </div>
+            ) : null}
+          </div>
           {data.me === null ? <p className="text-xs text-fg-dim">{t("noRecord")}</p> : null}
           {data.me !== null && !data.me.inRanking ? (
             <p className="text-xs text-fg-dim">
@@ -86,9 +94,13 @@ export function SongRankingCard({ songId, chartId, userId }: { songId: number; c
           ) : null}
           <Link
             href={`/songs/${songId}/ranking?chart=${chartId}`}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-ctl px-3 text-[13px] font-semibold text-fg hover:bg-table-head"
+            // 카드 안쪽 여백을 되돌려 맨 아래 한 줄 전체를 누를 수 있게 한다
+            className={`-mx-4 -mb-3.5 flex min-h-[46px] items-center justify-center rounded-b-2xl border-t border-row-line text-[13px] font-bold text-fg hover:bg-table-head ${
+              mine && !mineInTop ? "-mt-2.5" : ""
+            }`}
           >
             {t("all")}
+            <span aria-hidden="true" className="ml-1">›</span>
           </Link>
         </>
       )}
@@ -96,16 +108,30 @@ export function SongRankingCard({ songId, chartId, userId }: { songId: number; c
   );
 }
 
-/** 순위 한 줄. 전체 순위 화면(SongRankingView)도 같은 줄을 쓴다. */
-export function RankRow({ item }: { item: SongRankingItem }) {
+/** 요약 카드의 줄: 상자 대신 선으로 나누고, 높이는 누르는 칸 44px에 맞춘다 */
+const CARD_ROW = "flex min-h-11 items-center gap-2 border-row-line text-sm";
+/** 요약 카드의 내 줄: 카드 안쪽 여백까지 배경을 채운다 */
+const CARD_ROW_MINE = "-mx-4 bg-table-head px-4";
+
+/**
+ * 순위 한 줄. 전체 순위 화면(SongRankingView)도 같은 줄을 쓴다.
+ * `variant="card"`는 곡 상세 요약 카드의 모양이다(선으로 구분, 글자 빛 없음, 칩 폭 고정).
+ * 기본값은 전체 순위 화면의 모양이라 그 화면은 바뀌지 않는다.
+ */
+export function RankRow({ item, variant = "list" }: { item: SongRankingItem; variant?: "list" | "card" }) {
   const t = useTranslations("SongRanking");
+  const card = variant === "card";
+  const rowClass = card
+    ? `${CARD_ROW} border-t first:border-t-0 ${item.isMe ? CARD_ROW_MINE : ""}`
+    : `flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] ${item.isMe ? "border border-line bg-table-head" : ""}`;
+  const tierClass = card ? "tier-score tier-score-flat truncate" : "tier-score truncate";
   return (
     <li
       aria-current={item.isMe ? "true" : undefined}
       data-me={item.isMe ? "true" : undefined}
-      className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] ${item.isMe ? "border border-line bg-table-head" : ""}`}
+      className={rowClass}
     >
-      <span className="font-num w-9 shrink-0 font-bold text-fg">{t("rank", { rank: item.rank })}</span>
+      <span className={`${card ? "min-w-9" : "w-9"} shrink-0 font-num font-bold text-fg`}>{t("rank", { rank: item.rank })}</span>
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
         <Link
           href={`/players/${item.userId}`}
@@ -114,21 +140,21 @@ export function RankRow({ item }: { item: SongRankingItem }) {
           {/* 말줄임(truncate)은 안쪽 글자 칸에만 둔다: 링크에 overflow:hidden이 있으면 높은 티어의 빛(drop-shadow)이 링크 상자에서 잘려 네모난 얼룩이 된다.
               티어가 있으면 닉네임 글자에 티어 색(globals.css의 data-tier + tier-score, 유저 목록의 총점 글자와 같은 방식). 없으면 기본 글자색.
               색은 장식이다: 순위·달성률·단계가 글자로 있고 티어 이름은 이 줄에 따로 보이지 않으므로 색만으로 전달되는 정보는 없다 */}
-          <span data-tier={item.tier?.key} className={item.tier ? "tier-score truncate" : "truncate"}>{item.nickname}</span>
+          <span data-tier={item.tier?.key} className={item.tier ? tierClass : "truncate"}>{item.nickname}</span>
         </Link>
         {/* 내 줄은 색만이 아니라 글자로도 알린다 */}
         {item.isMe ? <span className="shrink-0 rounded-full border border-line px-1.5 text-[11px] font-bold text-fg-sub">{t("me")}</span> : null}
       </span>
-      <RateAndStage rate={item.achievementRate} stage={item.stage} />
+      <RateAndStage rate={item.achievementRate} stage={item.stage} fixed={card} />
     </li>
   );
 }
 
-export function RateAndStage({ rate, stage }: { rate: number; stage: AchievementStage | null }) {
+export function RateAndStage({ rate, stage, fixed = false }: { rate: number; stage: AchievementStage | null; fixed?: boolean }) {
   return (
     <span className="flex shrink-0 items-center gap-1.5">
       <span className="font-num font-bold text-fg">{rankingRateText(rate)}</span>
-      {stage ? <StageBadge stage={stage} /> : null}
+      {stage ? <StageBadge stage={stage} size={fixed ? "fixed" : "sm"} /> : null}
     </span>
   );
 }
