@@ -66,7 +66,7 @@ describe("속성별 화면에서 들어온 폴더 상세 (D93)", () => {
 
   it("?pattern=복합이면 그 속성 필터가 자동으로 걸린 채 열리고, 칩·안내·돌아가기 링크가 보인다", async () => {
     renderView("복합");
-    expect(await screen.findByRole("heading", { name: /5\.7\s*1개/ })).toBeInTheDocument(); // 3곡 중 복합 1곡
+    expect(await screen.findByText("기록 0/1")).toBeInTheDocument(); // 3곡 중 복합 1곡
     expect(screen.getAllByText("복합곡").length).toBeGreaterThan(0);
     expect(screen.queryByText("단일곡")).toBeNull();
     const bar = screen.getByTestId("pattern-from-grid");
@@ -87,16 +87,16 @@ describe("속성별 화면에서 들어온 폴더 상세 (D93)", () => {
   it("서열표에서 들어온 필터(추천)는 유지하고 속성만 주소 값으로 바꾼다", async () => {
     rememberTableReturn({ query: "rec=상&pat=단일&view=pattern", scrollY: 0, unfolded: false });
     renderView("이중");
-    expect(await screen.findByRole("heading", { name: /5\.7\s*1개/ })).toBeInTheDocument();
+    expect(await screen.findByText("기록 0/1")).toBeInTheDocument();
     expect(screen.getAllByText("이중곡").length).toBeGreaterThan(0);
     expect(screen.queryByText("단일곡")).toBeNull(); // 저장된 pat=단일이 아니라 주소의 이중
   });
 
   it("칩의 ✕를 누르면 속성 필터만 풀리고(전체 곡) 안내는 사라지며 돌아가기 링크는 남는다", async () => {
     renderView("복합");
-    await screen.findByRole("heading", { name: /5\.7\s*1개/ });
+    await screen.findByText("기록 0/1");
     fireEvent.click(screen.getByRole("button", { name: "복합 속성 필터 해제" }));
-    expect(await screen.findByRole("heading", { name: /5\.7\s*3개/ })).toBeInTheDocument();
+    expect(await screen.findByText("기록 0/3")).toBeInTheDocument();
     expect(screen.getAllByText("단일곡").length).toBeGreaterThan(0);
     const bar = screen.getByTestId("pattern-from-grid");
     expect(within(bar).queryByText(/속성: 복합/)).toBeNull();
@@ -108,16 +108,16 @@ describe("속성별 화면에서 들어온 폴더 상세 (D93)", () => {
   it("필터 초기화는 걸린 필터를 모두 푼다", async () => {
     rememberTableReturn({ query: "rec=상", scrollY: 0, unfolded: false });
     renderView("복합");
-    await screen.findByRole("heading", { name: /5\.7\s*1개/ });
+    await screen.findByText("기록 0/1");
     fireEvent.click(screen.getByRole("button", { name: "필터 초기화" }));
-    expect(await screen.findByRole("heading", { name: /5\.7\s*3개/ })).toBeInTheDocument();
+    expect(await screen.findByText("기록 0/3")).toBeInTheDocument();
     expect(screen.queryByText(/속성: 복합/)).toBeNull();
   });
 
   it("속성 값이 없으면 띠가 없고 폴더 전체를 보여 준다 (알 수 없는 값은 parseGridPattern이 null로 거른다)", async () => {
     expect(parseGridPattern("아무거나")).toBeNull();
     renderView(parseGridPattern("아무거나"));
-    expect(await screen.findByRole("heading", { name: /5\.7\s*3개/ })).toBeInTheDocument();
+    expect(await screen.findByText("기록 0/3")).toBeInTheDocument();
     expect(screen.queryByTestId("pattern-from-grid")).toBeNull();
   });
 });

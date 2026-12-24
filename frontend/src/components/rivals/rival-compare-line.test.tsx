@@ -40,12 +40,12 @@ function show(rows: RivalRatingRow[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <RivalCompareView viewerId={1} targetId={7} />
+      <RivalCompareView viewerId={1} targetId={7} initialView="rating" />
     </QueryClientProvider>,
   );
 }
 async function lines(): Promise<HTMLElement[]> {
-  // 따라잡을 곡 구역(ul, D66)이 함께 있을 수 있어서 레이팅 목록(ol)만 고른다
+  // 위 대시보드의 막대(ul)가 함께 있을 수 있어서 레이팅 목록(ol)만 고른다
   const list = (await screen.findAllByRole("list")).find((el) => el.tagName === "OL");
   if (!list) throw new Error("레이팅 목록(ol)이 없음");
   return within(list).getAllByRole("listitem");

@@ -79,7 +79,7 @@ describe("MyPageView", () => {
 
   it("제목과 레이팅·통계·리스트·라이벌 탭 네 개를 보여 주고, 레이팅 탭에는 전체 달성 현황을 그리지 않는다", async () => {
     renderView("rating");
-    expect(screen.getByRole("heading", { level: 1, name: "마이페이지" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "마이페이지" })).toHaveClass("sr-only"); // 화면에는 보이지 않고 탭이 맨 위다
 
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["레이팅", "통계", "리스트", "라이벌"]);
@@ -90,10 +90,21 @@ describe("MyPageView", () => {
     expect(screen.queryByRole("region", { name: "전체 달성 현황" })).toBeNull();
   });
 
-  it("최근 플레이 가져오기 링크는 설명 없이 제목만 보인다", () => {
-    renderView("rating");
-    expect(screen.getByRole("link", { name: "최근 플레이 가져오기" })).toHaveAttribute("href", "/import");
-    expect(screen.queryByText(/공식 페이지의 최근 플레이/)).toBeNull();
+  it.each([null, "analysis"] as const)("레이팅 탭(view=%s)의 하위 전환 줄 오른쪽에 `최근 플레이 가져오기 →` 글자 링크가 있다", (view) => {
+    renderView("rating", "level", vi.fn(), view);
+    const link = screen.getByRole("link", { name: "최근 플레이 가져오기" });
+    expect(link).toHaveAttribute("href", "/import");
+    expect(link).toHaveTextContent("최근 플레이 가져오기→");
+    expect(link).toHaveClass("min-h-11", "whitespace-nowrap");
+    expect(link).not.toHaveClass("border"); // 카드가 아니다
+    const group = screen.getByRole("group", { name: "레이팅" });
+    expect(group.nextElementSibling).toBe(link);
+    expect(group).not.toContainElement(link); // 하위 전환 항목이 아니다
+  });
+
+  it.each(["stats", "list", "rival"] as const)("%s 탭에는 가져오기 링크가 없다", (tab) => {
+    renderView(tab);
+    expect(screen.queryByRole("link", { name: "최근 플레이 가져오기" })).toBeNull();
   });
 
   it("통계 탭 맨 위에 전체 달성 현황(합산한 단계별 개수)을 보여 준다", async () => {

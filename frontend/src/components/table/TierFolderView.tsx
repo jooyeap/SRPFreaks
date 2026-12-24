@@ -11,12 +11,11 @@ import { filterSummary, TableFilterPanel } from "@/components/table/TableFilterP
 import { ScrollTopButton } from "@/components/ScrollTopButton";
 import { TableSearch } from "@/components/table/TableSearch";
 import { FolderHeader } from "@/components/table/FolderHeader";
-import { FolderNeighborBar } from "@/components/table/FolderNeighborBar";
+import { FolderNeighborLinks } from "@/components/table/FolderNeighborLinks";
 import { PatternFromGridBar } from "@/components/table/PatternFromGridBar";
 import { TierFolderNav } from "@/components/table/TierFolderNav";
 import { TierGroupSection } from "@/components/table/TierGroupSection";
 import { FolderDetailPanel } from "@/components/table/FolderDetailPanel";
-import { FolderSummaryBar } from "@/components/table/FolderSummaryBar";
 import { FolderTabs, folderPanelId, folderTabId } from "@/components/table/FolderTabs";
 import { ApiError } from "@/lib/api";
 import {
@@ -98,9 +97,10 @@ function errorMessage(error: unknown, t: Translator): string {
  * 파트·추천·속성 필터도 같은 이유로 화면에서 건다(filterTierGroup). 머리의 개수·평균은 걸러진 채보 기준이다.
  *
  * 2026-11-05(PR 2) 정리:
- *  - 머리는 `←` + 큰 난이도 숫자 + `기록 n/전체`(내 평균 난이도면 그 글자). 칩 띠는 그대로, 머리의 `‹ ›`는 없앴다.
- *  - 이웃 난이도 이동: 화면 아래 고정 버튼 + 곡 목록 영역의 좌우 스와이프. 모두 replace(뒤로 가기 한 번이 서열표).
- *  - n/전체 계산: 서열표 타일은 서열표의 필터(처음엔 추천 상·중)로 센 값이다. 폴더의 머리·이웃 버튼·칩 띠도 **같은 필터로** 세야 타일 숫자와 어긋나지 않는다.
+ *  - 머리는 `←` + 큰 난이도 숫자 + `내 평균` 배지 + `목록 | 현황` 전환 한 줄이다(2026-12-24 개정).
+ *  - 이웃 난이도 이동: 난이도 칩 띠 + 곡 목록 영역의 좌우 스와이프 + 맨 아래 링크 한 줄.
+ *    모두 replace(뒤로 가기 한 번이 서열표). 하단 고정 막대는 곡 줄을 가려서 뺐다(2026-12-24 개정).
+ *  - n/전체 계산: 서열표 타일은 서열표의 필터(처음엔 추천 상·중)로 센 값이다. 폴더의 목록 머리·칩 띠도 **같은 필터로** 세야 타일 숫자와 어긋나지 않는다.
  *    그래서 서열표에서 타일을 눌러 들어오면 그때의 서열표 필터로 시작한다(folderStartFilters). 다른 길(곡 상세 등)로 오면 필터 없이(묶음 전체) 시작한다.
  *    폴더 안에서 필터를 바꾸면 이 폴더 화면에 적용되고, 옆 폴더로 옮길 때는 주소 쿼리에 실려 도착 폴더가 그대로 이어받는다(D99, folder-filter-carry). 서열표 필터는 바뀌지 않는다.
  */
@@ -168,7 +168,7 @@ export function TierFolderView({
   const rawGroup = useMemo(() => (groups.data ? findGroupByParam(groups.data, param) : null), [groups.data, param]);
   const group = useMemo(() => (rawGroup ? filterTierGroup(rawGroup, filters) : null), [rawGroup, filters]);
 
-  // 칩 띠·이웃 버튼이 쓰는 난이도 목록: 서열표 타일과 같은 규칙(같은 필터로 센 n/전체, 곡이 있는 난이도만, 미정 제외).
+  // 칩 띠·이웃 이동이 쓰는 난이도 목록: 서열표 타일과 같은 규칙(같은 필터로 센 n/전체, 곡이 있는 난이도만, 미정 제외).
   // 지금 보는 난이도는 필터로 0개가 되어도 남겨서 이동 기준이 사라지지 않게 한다
   const filteredGroups = useMemo(
     () => (groups.data ?? []).map((g) => filterTierGroup(g, filters)).filter((g) => g.tier !== null && (g.total > 0 || g.tier === rawGroup?.tier)),
@@ -274,7 +274,7 @@ export function TierFolderView({
     if (busyRef.current) return;
     const side: SwipeDirection = dx < 0 ? "higher" : "lower";
     const target = neighbors[side];
-    // 움직임 줄이기: 목록은 움직이지 않는다(타일 테두리·스테퍼·알약만 보인다)
+    // 움직임 줄이기: 목록은 움직이지 않는다(타일 테두리·알약만 보인다)
     if (!reduced) paint(dragOffsetPx(dx, target !== null));
     const passed = target !== null && dragPassed(dx);
     setDrag((current) =>
@@ -325,10 +325,11 @@ export function TierFolderView({
     if (!drag || drag.phase !== "dragging" || !pill || !area || !current) return;
     const areaTop = area.getBoundingClientRect().top;
     const visibleTop = Math.max(areaTop, stickyTopOffset()) + 24;
-    const visibleBottom = window.innerHeight - 160; // 아래 고정 스테퍼(67px)·하단 탭바·여유
+    const visibleBottom = window.innerHeight - 96; // 하단 탭바(56px)·여유
     const middle = (visibleTop + visibleBottom) / 2;
     let best: number | null = null;
     current.querySelectorAll("section ul > li").forEach((li) => {
+      if (li.closest("header")) return; // 목록 머리의 단계 글자는 곡 줄이 아니다
       const rect = li.getBoundingClientRect();
       if (rect.height === 0 || rect.bottom < visibleTop || rect.bottom > visibleBottom) return; // 숨겨진 쪽(모바일 줄/데스크톱 표) 또는 보이는 구간 밖
       if (best === null || Math.abs(rect.bottom - middle) < Math.abs(best - middle)) best = rect.bottom;
@@ -384,13 +385,13 @@ export function TierFolderView({
     (filters.part !== null ? 1 : 0) + (filters.recommend.length > 0 ? 1 : 0) + (filters.pattern.length > 0 ? 1 : 0) + (sort !== DEFAULT_SORT ? 1 : 0) + (includeZero ? 1 : 0);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <FolderHeader
         tier={rawGroup.tier}
-        recorded={group.recorded}
-        total={group.total}
+        done={group.total > 0 && group.recorded >= group.total}
         isAverage={averageTier !== null && averageTier === rawGroup.tier}
         backHref={tableReturnHref()}
+        trailing={<FolderTabs value={tab} onChange={setTab} />}
       />
       {initialPattern ? (
         <PatternFromGridBar
@@ -410,10 +411,10 @@ export function TierFolderView({
           if (carryQuery !== "" && hasFilters(filters)) markFilterCarried();
         }}
       />
-      <FolderTabs value={tab} onChange={setTab} />
-      {/* 목록 탭: 한 줄 요약 막대 + 한 줄 검색·필터(D113). 도넛·속성별 현황·임계 안내는 현황 탭이다. 현황 탭에서도 검색 글자·필터 상태가 남도록 hidden으로만 가린다 */}
-      <div role="tabpanel" id={folderPanelId("list")} aria-labelledby={folderTabId("list")} hidden={tab !== "list"} className="flex flex-col gap-4">
-      <FolderSummaryBar group={group} includeZero={includeZero} />
+      {/* 목록 탭: 한 줄 검색·필터 + 곡 목록 카드(머리가 진행도 요약, D113 개정).
+          도넛·속성별 현황·임계 안내는 현황 탭이다.
+          현황 탭에서도 검색 글자·필터 상태가 남도록 hidden으로만 가린다 */}
+      <div role="tabpanel" id={folderPanelId("list")} aria-labelledby={folderTabId("list")} hidden={tab !== "list"} className="flex flex-col gap-3">
       {/* 곡 검색 + 필터를 한 줄로: 입력칸 + `필터` 버튼. 결과는 입력하면 그 아래 카드로 나온다(누르면 곡 상세로). 좌측 하단 고정 버튼은 이 입력칸으로 포커스를 옮긴다.
           필터 패널은 서열표 본문과 같은 모양이다(2026-10-27): 모바일은 버튼을 누르면 펼치고, 데스크톱(md 이상)은 버튼 없이 파트·추천·속성·정렬·평균 계산을 한 카드에 가로로 둔다(넘치면 줄바꿈) */}
       <TableSearch
@@ -473,6 +474,7 @@ export function TierFolderView({
               onRecord={isLoggedInViewer(userId) ? (entry, tier) => setRecordTarget({ entry, tier }) : undefined}
               patternGroups
               patternFilter={filters.pattern}
+              progressHeader
             />
           </div>
           {neighborPreview && !reduced ? (
@@ -483,7 +485,7 @@ export function TierFolderView({
               className="absolute inset-y-0 w-full overflow-hidden"
               style={drag?.side === "higher" ? { left: `calc(100% + ${NEIGHBOR_GAP_PX}px)` } : { right: `calc(100% + ${NEIGHBOR_GAP_PX}px)` }}
             >
-              <TierGroupSection group={neighborPreview} includeZero={includeZero} sort={sort} showRecord={isLoggedInViewer(userId)} />
+              <TierGroupSection group={neighborPreview} includeZero={includeZero} sort={sort} showRecord={isLoggedInViewer(userId)} progressHeader />
             </div>
           ) : null}
         </div>
@@ -497,17 +499,10 @@ export function TierFolderView({
       ) : (
         <div role="tabpanel" id={folderPanelId("detail")} aria-labelledby={folderTabId("detail")} hidden />
       )}
-      {/* 아래 고정 이웃 난이도 버튼에 마지막 줄이 가려지지 않게 그 높이만큼 비운다 */}
-      <div aria-hidden="true" className="h-[67px]" />
-      <FolderNeighborBar
-        neighbors={neighbors}
-        tier={rawGroup.tier}
-        recorded={group.recorded}
-        total={group.total}
-        selectedSide={drag?.phase === "dragging" && drag.passed ? drag.side : null}
-        onNavigate={navigateTo}
-      />
-      {/* 필터를 싣고 옆 폴더로 넘어온 직후의 안내(D99). 이웃 이동 바 바로 위에 뜬다 */}
+      {/* 목록 끝에서 이웃 난이도로 가는 링크 한 줄(고정하지 않는다).
+          패널 밖에 두어 현황 탭에서도 탭을 이어 가며 넘겨 볼 수 있다(D113의 탭 이어 가기) */}
+      <FolderNeighborLinks neighbors={neighbors} hrefFor={hrefFor} onNavigate={navigateTo} />
+      {/* 필터를 싣고 옆 폴더로 넘어온 직후의 안내(D99) */}
       <FilterCarryNotice
         show={carriedNotice}
         onReset={() => {
@@ -515,7 +510,7 @@ export function TierFolderView({
           resetFilterNoticeShown(); // 초기화를 눌렀으면 다음에 필터를 다시 걸고 넘어올 때는 안내를 다시 보여도 된다
         }}
       />
-      <ScrollTopButton lifted />
+      <ScrollTopButton />
       <RecordDialog
         chart={
           recordTarget && {
