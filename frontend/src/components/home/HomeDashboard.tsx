@@ -55,7 +55,7 @@ export function HomeDashboard({ userId, name }: { userId: number; name: string }
   });
   // 레이팅 요약이 스켈레톤을 거쳐 나타날 때만 서서히 나타난다(모션 PR 6)
   const ratingFade = useSkeletonFade(skill.isPending);
-  // 내 평균 난이도: 폴더 카드와 진행도 난이도 표(±0.2)의 기준이다. 못 받거나 READY가 아니면 폴더 카드는 없고 표는 전체를 보여 준다
+  // 내 평균 난이도: 폴더 카드와, 진행도 난이도 표에서 기록 없는 높은 구간을 접는 기준이다. 못 받거나 READY가 아니면 폴더 카드가 없고 접지도 않는다
   const playLevel = useQuery({
     queryKey: skillKeys.playLevel(userId),
     queryFn: ({ signal }) => fetchMyPlayLevel(signal),
@@ -80,8 +80,7 @@ export function HomeDashboard({ userId, name }: { userId: number; name: string }
   const welcomeHidden = useWelcomeHidden();
   const showWelcome = !welcomeHidden && skill.data !== undefined && skill.data.single.length + skill.data.other.length === 0;
 
-  // 평균을 받기 전에 표를 그리면 전체 난이도가 보였다가 5줄로 줄면서 화면이 밀린다. 그래서 평균 응답까지 기다린다
-  const tablePanel: ProgressPanel = groups.data && !playLevel.isPending
+  const tablePanel: ProgressPanel = groups.data
     // 기준 난이도가 없는 `미정` 묶음은 서열표 화면과 같이 홈 서열표 진행도에서도 뺀다(합계·칸 지도 모두)
     ? { kind: "ready", progress: tableProgress(groupsForPattern(decidedGroups(groups.data), pattern), tRoot) }
     : groups.isError || tables.isError

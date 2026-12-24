@@ -174,7 +174,7 @@ describe("HomeDashboard", () => {
     });
   }
 
-  /** 5.2~6.5: 평균 ±0.2 밖의 구간이 섞인 서열표 */
+  /** 5.2~6.5: 평균에서 먼 구간이 섞인 서열표 */
   const wideGroups = [6.5, 6.0, 5.9, 5.8, 5.7, 5.6, 5.5, 5.4, 5.2].map((tier) => group({ tier }));
 
   function mockWide(playLevel: unknown) {
@@ -191,33 +191,22 @@ describe("HomeDashboard", () => {
       .getAllByRole("link")
       .map((el) => el.getAttribute("href"));
 
-  it("평균을 알면 난이도 표는 평균 ±0.2(5줄)만 보이고 `전체 난이도 보기`는 서열표로 간다", async () => {
-    // 평균은 5.74지만 폴더 카드와 같이 5.7로 맞춰 가운데 줄로 삼는다
-    mockWide({ status: "READY", tier: 5.74 });
-    renderView();
-    expect(await screen.findByRole("heading", { name: "내 평균 5.7 근처" })).toBeInTheDocument();
-    const progress = screen.getByRole("region", { name: "서열표 진행도" });
-    expect(tierLinks(progress)).toEqual(["5.9", "5.8", "5.7", "5.6", "5.5"].map((tier) => `/table/folder/${tier}`));
-    expect(within(progress).getByRole("link", { name: "전체 난이도 보기" })).toHaveAttribute("href", "/table");
-    // 도넛과 다음 목표는 여전히 서열표 전체 기준이다
-    expect(progress).toHaveTextContent("기록 36 / 90곡");
-    expect(progress).toHaveTextContent("다음 목표");
-  });
-
-  it("평균을 모르면 예전처럼 전체 난이도를 보여 주고 `전체 난이도 보기`는 없다", async () => {
-    mockWide({ status: "INSUFFICIENT", tier: null });
+  it.each([
+    ["평균을 알아도", { status: "READY", tier: 5.7 }],
+    ["평균을 몰라도", { status: "INSUFFICIENT", tier: null }],
+  ])("%s 난이도 표는 전체 난이도를 바로 보여 준다", async (_, playLevel) => {
+    mockWide(playLevel);
     renderView();
     expect(await screen.findByRole("heading", { name: "난이도별 진행" })).toBeInTheDocument();
     const progress = screen.getByRole("region", { name: "서열표 진행도" });
-    expect(tierLinks(progress)).toHaveLength(wideGroups.length);
-    expect(within(progress).queryByRole("link", { name: "전체 난이도 보기" })).toBeNull();
+    expect(tierLinks(progress)).toEqual(["/table", ...["6.0", "5.9", "5.8", "5.7", "5.6", "5.5", "5.4", "5.2"].map((tier) => `/table/folder/${tier}`)]);
   });
 
   it("뺀 것(전환 버튼·구간 안내·추천 곡·유저 미리보기)은 없고 그 요청도 보내지 않는다", async () => {
     mockWide({ status: "READY", tier: 5.7 });
     renderView();
     const progress = await screen.findByRole("region", { name: "서열표 진행도" });
-    await screen.findByRole("heading", { name: "내 평균 5.7 근처" });
+    await screen.findByRole("heading", { name: "난이도별 진행" });
     expect(screen.queryByRole("group", { name: "진행도 종류" })).toBeNull();
     expect(screen.queryByRole("button", { name: "곡 목록" })).toBeNull();
     expect(within(progress).queryByRole("link", { name: "구간 보기" })).toBeNull();
@@ -484,10 +473,14 @@ describe("ProgressCard 상태", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("서열표 진행도를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
   });
 
-  it("평균 근처에 줄이 하나도 없으면 빈 표 대신 전체 난이도를 보여 준다", () => {
-    render(<ProgressCard table={ready(tableProgress([group({ tier: 5.0 })], koT))} average={6.0} />);
-    expect(screen.getByRole("heading", { name: "난이도별 진행" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /5\.0/ })).toBeInTheDocument();
+  it("평균을 알면 맨 위의 기록 없는 높은 구간을 접고, 모르면 접지 않는다", () => {
+    const empty = { recorded: 0, exc: 0, ss: 0, s: 0, belowS: 0 };
+    const table = ready(tableProgress([group({ tier: 6.4, ...empty }), group({ tier: 6.3, ...empty }), group({ tier: 5.7 })], koT));
+    const { rerender } = render(<ProgressCard table={table} average={5.7} />);
+    expect(screen.getByRole("button", { name: /6\.4 ~ 6\.3 · 기록 없는 구간 2개/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /6\.4/ })).toBeNull();
+    rerender(<ProgressCard table={table} />);
+    expect(screen.getByRole("link", { name: /6\.4/ })).toBeInTheDocument();
   });
 
   it("불러오는 동안에는 자리를 잡는 회색 칸을 보여 준다", () => {

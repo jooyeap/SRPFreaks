@@ -14,6 +14,14 @@ describe("곡 상세 서열표 정보 카드", () => {
     expect(heading.className).not.toContain("sr-only");
     expect(heading.parentElement).toContainElement(within(card).getByRole("button", { name: /설명/ }));
   });
+
+  it("묶음 개수에 S+가 SS와 S 사이에 있다", () => {
+    const group = { tier: 7.2, total: 8, recorded: 8, exc: 1, fc: 1, ss: 1, sPlus: 4, s: 1, belowS: 0, averageRecorded: 88.31, averageWithZero: 88.31, entries: [] } as unknown as TierGroupResponse;
+    const entry = { recommend: "HIGH", level: 9.6, ratingEnabled: true } as unknown as TableEntryResponse;
+    render(<TableInfoCard group={group} entry={entry} />);
+    const items = within(screen.getByRole("region", { name: "서열표 정보" })).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual(["EXC 1", "FC 1", "SS 1", "S+ 4", "S 1"]);
+  });
 });
 
 describe("서열표 변경 알림에서 왔을 때 (D61)", () => {

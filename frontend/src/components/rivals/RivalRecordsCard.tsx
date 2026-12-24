@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { HIT_ROW } from "@/lib/hit-area";
+import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { StageBadge } from "@/components/table/StageBadge";
 import { formatRate } from "@/lib/format";
 import { fetchRivalRecords, rivalKeys, signed } from "@/lib/rivals";
@@ -25,25 +25,26 @@ export function RivalRecordsCard({ viewerId, songDifficultyId }: { viewerId: num
     return null;
   }
   return (
-    <section aria-label={t("recordsTitle")} className="flex flex-col gap-1 rounded-2xl border border-line bg-card p-4">
-      <h2 className="text-sm font-bold text-fg">{t("recordsTitle")}</h2>
+    <section aria-label={t("recordsTitle")} className={`flex flex-col gap-0.5 ${SONG_CARD}`}>
+      <h2 className={SONG_CARD_TITLE}>{t("recordsTitle")}</h2>
       <ul>
         {data.map((r) => {
           const state = r.diff === null ? null : r.diff > 0 ? "win" : r.diff < 0 ? "lose" : "tie";
           const tone = state === "win" ? "text-done-text" : state === "lose" ? "text-danger" : "text-fg-dim";
           return (
-            <li key={r.userId} className="flex items-center gap-2 border-t border-row-line py-2 text-[13px] first:border-t-0">
-              <Link href={`/players/${r.userId}/compare`} className={`min-w-0 flex-1 text-fg hover:underline ${HIT_ROW}`}>
-                <span className="block truncate">{r.nickname}</span>
+            <li key={r.userId} className="flex min-h-11 items-center gap-1.5 border-t border-row-line text-sm first:border-t-0">
+              <Link href={`/players/${r.userId}/compare`} className="flex min-h-11 min-w-0 flex-1 items-center text-fg hover:underline">
+                <span className="truncate">{r.nickname}</span>
               </Link>
               {r.rate === null ? (
                 <span className="text-xs text-fg-dim">{t("noRecord")}</span>
               ) : (
                 <>
-                  <span className="font-num text-fg-sub">{formatRate(r.rate)}</span>
-                  {r.stage ? <StageBadge stage={r.stage} /> : null}
-                  <span className={`w-14 text-right font-num ${tone}`}>{r.diff === null ? "" : signed(r.diff)}</span>
-                  <span className={`w-8 text-[11px] ${tone}`}>{state ? t(state) : ""}</span>
+                  {/* 열 폭을 고정해 줄마다 달성률·칩·차이·승패가 같은 자리에 온다. 값이 없는 칸도 자리는 남긴다 */}
+                  <span className="w-12 shrink-0 text-right font-num font-bold text-fg">{formatRate(r.rate)}</span>
+                  <span className="w-8 shrink-0">{r.stage ? <StageBadge stage={r.stage} size="fixed" /> : null}</span>
+                  <span className={`w-[52px] shrink-0 whitespace-nowrap text-right font-num font-bold ${tone}`}>{r.diff === null ? "" : signed(r.diff)}</span>
+                  <span className={`w-4 shrink-0 text-right text-[13px] font-bold ${tone}`}>{state ? t(state) : ""}</span>
                 </>
               )}
             </li>

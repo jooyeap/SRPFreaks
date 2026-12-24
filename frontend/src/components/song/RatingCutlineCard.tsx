@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { ErrorRetry } from "@/components/ErrorRetry";
+import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { ChartBadge } from "@/components/table/Badges";
 import { formatScore, rateFromInput } from "@/lib/format";
 import {
@@ -49,8 +50,8 @@ export function RatingCutlineCard({ chartId, userId }: { chartId: number; userId
   }
   if (query.isError) {
     return (
-      <section aria-label={t("title")} className="flex flex-col gap-2.5 rounded-lg border border-line bg-card p-4">
-        <h2 className="text-sm font-semibold text-fg-sub">{t("title")}</h2>
+      <section aria-label={t("title")} className={`flex flex-col gap-2.5 ${SONG_CARD}`}>
+        <h2 className={SONG_CARD_TITLE}>{t("title")}</h2>
         <ErrorRetry onRetry={() => void query.refetch()} retrying={query.isFetching}>
           {t("loadFailed")}
         </ErrorRetry>
@@ -65,8 +66,8 @@ export function RatingCutlineCard({ chartId, userId }: { chartId: number; userId
   }
 
   return (
-    <section aria-label={t("title")} className="flex flex-col gap-3 rounded-lg border border-line bg-card p-4">
-      <h2 className="text-sm font-semibold text-fg-sub">{t("title")}</h2>
+    <section aria-label={t("title")} className={`flex flex-col gap-3 ${SONG_CARD}`}>
+      <h2 className={SONG_CARD_TITLE}>{t("title")}</h2>
       <CutlineSummary data={data} />
       {/* key: 채보가 바뀌면(좌우 이동) 입력칸 값도 새로 시작한다 */}
       <SimulationForm key={chartId} chartId={chartId} userId={userId} cutline={data} />
