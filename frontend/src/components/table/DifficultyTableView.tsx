@@ -149,9 +149,11 @@ export function DifficultyTableView({
         {/* min-w-0: 제목·출처 줄이 `곡 등록` 버튼 옆에서 줄어들 수 있게 한다(없으면 좁은 폭·큰 글꼴에서 버튼이 화면 밖으로 밀려난다, D101) */}
         <div className="min-w-0">
           <h1 className="text-xl font-semibold text-fg">{tableNameLabel(table.name, t)}</h1>
-          <p className="mt-1 text-xs text-fg-dim">
+          {/* 출처(TableCredit)가 문단(p)을 그린다.
+              p 안에 p를 넣으면 브라우저가 문단을 끊어 화면이 어긋나므로 바깥은 div로 둔다. */}
+          <div className="mt-1 text-xs text-fg-dim">
             {t("Table.patternBasis")} · <TableCredit className="inline" />
-          </p>
+          </div>
         </div>
         {/* ROOT·ADMIN만: 곡과 채보를 등록하면서 이 서열표에도 추가한다 */}
         {canRegister ? <SongCreateButton tableId={table.id} /> : null}

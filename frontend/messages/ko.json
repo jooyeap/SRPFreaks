@@ -232,9 +232,7 @@
     "picksTitle": "추천 곡 · {count}곡",
     "setlistCount": "세트리스트 {count}/{limit}",
     "morePicks": "추천 더 보기",
-    "picksAria": "추천 곡",
-    "nearTitle": "내 평균 {average} 근처",
-    "viewAllTiers": "전체 난이도 보기"
+    "picksAria": "추천 곡"
   },
   "Songs": {
     "loadFailed": "곡 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
@@ -1491,7 +1489,7 @@
     "legend": "칸 색 기준 · 곡 점수 (플레이어 티어 최소 점수 ÷ 40)",
     "screenHeading": "화면 안내",
     "progressHeading": "홈 진행도 카드",
-    "progressText": "서열표의 기준 난이도별로 기록을 얼마나 채웠는지 보여 줍니다. 레이팅 목록이 어느 정도 쌓이면 내 평균 난이도 근처의 구간만 먼저 보여 줍니다.",
+    "progressText": "서열표의 기준 난이도별로 기록을 얼마나 채웠는지 보여 줍니다.",
     "thresholdHeading": "\"85% 이상이면 레이팅에 반영돼요\"란?",
     "thresholdText": "레이팅 목록이 가득 찼을 때, 그 구간의 곡을 몇 % 이상 치면 지금 목록의 맨 아래 곡보다 점수가 높아져 목록에 들어가는지를 80 · 85 · 90 · 95% 단위로 알려 줍니다. 단일과 그 외 목록은 따로 계산합니다. 목록이 아직 덜 찼다면 기록만 남겨도 반영되므로 이 안내는 나오지 않습니다.",
     "snapshotHeading": "레이팅 기록",

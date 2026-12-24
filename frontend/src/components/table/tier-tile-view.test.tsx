@@ -96,6 +96,16 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     expect(tiles()).toHaveLength(22);
   });
 
+  it("문단(p) 안에 문단이나 상자가 들어가지 않는다 (HTML 오류 방지, 출처 줄)", async () => {
+    serve([tier(5.8, 1, 2)], { status: "READY", tier: 5.8 });
+    renderView();
+    await screen.findAllByText("내 평균 난이도");
+    // `?` 설명을 연 상태까지 본다(설명 상자가 문단 안에 들어가는 자리라서)
+    fireEvent.click(screen.getByRole("button", { name: "내 평균 난이도 설명 보기" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(document.querySelectorAll("p p, p div")).toHaveLength(0);
+  });
+
   it("평균은 새로 계산하지 않고 세트리스트 추천과 같은 서버 값(/skills/me/play-level)을 쓴다", async () => {
     serve([tier(5.8, 1, 2)], { status: "READY", tier: 5.8 });
     renderView();

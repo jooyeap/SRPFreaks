@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { SongDetailView } from "@/components/song/SongDetailView";
+import { SongPageTitle } from "@/components/song/SongPageTitle";
 import { parseId, parseOrigin } from "@/lib/songs";
 import { ANONYMOUS_VIEWER_ID } from "@/lib/viewer";
 import { useTranslations } from "next-intl";
@@ -30,16 +31,19 @@ function SongDetailPage() {
     return <p role="alert" className="text-sm text-fg">{t("Songs.notFoundSong")}</p>;
   }
   return (
-    <SongDetailView
-      songId={songId}
-      chartId={parseId(search.get("chart"))}
-      // 서열표 변경 알림(D61)에서 왔으면 서열표 정보가 보이는 구성(table)으로 연다
-      origin={tierArrival ? "table" : parseOrigin(search.get("from"))}
-      tierArrival={tierArrival}
-      userId={user?.id ?? ANONYMOUS_VIEWER_ID}
-      canEditTable={user !== null && user.role !== "USER"}
-      canEditJacket={user !== null && user.role === "ROOT"}
-    />
+    <>
+      <SongPageTitle songId={songId} />
+      <SongDetailView
+        songId={songId}
+        chartId={parseId(search.get("chart"))}
+        // 서열표 변경 알림(D61)에서 왔으면 서열표 정보가 보이는 구성(table)으로 연다
+        origin={tierArrival ? "table" : parseOrigin(search.get("from"))}
+        tierArrival={tierArrival}
+        userId={user?.id ?? ANONYMOUS_VIEWER_ID}
+        canEditTable={user !== null && user.role !== "USER"}
+        canEditJacket={user !== null && user.role === "ROOT"}
+      />
+    </>
   );
 }
 
