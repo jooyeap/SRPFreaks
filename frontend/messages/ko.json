@@ -722,6 +722,7 @@
     "editRateAria": "{rate} 기록 수정"
   },
   "MyPage": {
+    "importLink": "최근 플레이 가져오기",
     "patternTitle": "속성별 달성률",
     "patternSub": "내 평균 · 기록 있는 채보",
     "patternAxis": "{pattern} · {count}곡",

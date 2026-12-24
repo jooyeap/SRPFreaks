@@ -722,6 +722,7 @@
     "editRateAria": "{rate} の記録を編集"
   },
   "MyPage": {
+    "importLink": "プレーのインポート",
     "patternTitle": "属性別の達成率",
     "patternSub": "自分の平均 · 記録のある譜面",
     "patternAxis": "{pattern} · {count}曲",
