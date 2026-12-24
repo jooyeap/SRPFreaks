@@ -177,11 +177,11 @@ describe("서열표 폴더 화면: 목록 | 현황 탭 + 한 줄 검색·필터 
       expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/6.1", { scroll: false });
     });
 
-    it("현황 탭에서 맨 아래 이웃 난이도 링크로 옮기면 다음 폴더도 현황 탭으로 시작한다", async () => {
+    it("현황 탭에서 아래 이웃 난이도 버튼으로 옮기면 다음 폴더도 현황 탭으로 시작한다", async () => {
       const first = renderView();
       await screen.findByRole("tablist");
       fireEvent.click(detail());
-      fireEvent.click(await screen.findByRole("link", { name: "다음 난이도 6.1" }));
+      fireEvent.click(await screen.findByRole("button", { name: "다음 난이도 6.1" }));
       expect(replaceMock).toHaveBeenLastCalledWith("/table/folder/6.1", { scroll: false });
       first.unmount();
       renderView("6.1"); // 화면은 난이도마다 새로 마운트된다
