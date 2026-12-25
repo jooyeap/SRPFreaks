@@ -217,12 +217,13 @@ describe("전곡 기록 타일(--st-tile)의 글자 대비", () => {
         const bg = over(text, vars["--card"], parseFloat(vars["--stage-tile-tint"]) / 100);
         expect(contrast(text, bg)).toBeGreaterThanOrEqual(4.5);
         for (const sub of ["--fg-sub", "--fg-dim"]) expect(contrast(vars[sub], bg), sub).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(text, vars["--page"]), "페이지 배경(난이도 폴더 머리·칩 띠)").toBeGreaterThanOrEqual(4.5);
         const num = vars[`--stage-${key}-num`];
         if (!num) return;
         const ref = /^var\((--[\w-]+)\)$/.exec(num);
         const stops = hexes(ref ? vars[ref[1]] : num);
         expect(stops.length).toBeGreaterThan(1);
-        for (const stop of stops) expect(contrast(stop, bg), stop).toBeGreaterThanOrEqual(4.5);
+        for (const stop of stops) for (const base of [bg, vars["--page"]]) expect(contrast(stop, base), `${stop} on ${base}`).toBeGreaterThanOrEqual(4.5);
       });
     }
   }
