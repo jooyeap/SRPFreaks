@@ -328,15 +328,16 @@ describe("RivalTab", () => {
     const card = await screen.findByRole("link", { name: /Rumi/ });
     expect(card).toHaveAttribute("href", "/players/7/compare");
     expect(card).toHaveTextContent("서로 라이벌");
+    expect(card).toHaveTextContent("총점 9516.42 총점 차 \u2212312.10");
     // 서버 scoreDiff 312.1 = 상대 − 나(상대가 높음) → 카드는 비교 화면과 같은 부호(내 − 상대)라 −312.10, "나보다" 표기는 없다.
     expect(card).toHaveTextContent("총점 차 \u2212312.10");
     expect(card).not.toHaveTextContent("나보다");
     expect(screen.getByText("상대가 기록을 비공개로 바꿨습니다.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "라이벌 해제" })).toBeInTheDocument();
-    expect(screen.getByText("2/5")).toBeInTheDocument();
+    expect(screen.getByText("2 / 5")).toBeInTheDocument();
   });
 
-  it("카드의 승·패·무·상대만 숫자는 서버가 준 값 그대로다(대시보드와 같은 기준으로 서버가 센다, D67 개정)", async () => {
+  it("카드의 승·패·무 숫자는 서버가 준 값 그대로다(대시보드와 같은 기준으로 서버가 센다, D67 개정)", async () => {
     // 대시보드 요약(승 18 무 0 패 24)과 같은 숫자가 카드에도 내려온다. 화면은 다시 세지 않는다.
     const rivals: RivalResponse[] = [
       { userId: 7, nickname: "Rumi", available: true, mutual: false, tier: gold, totalScore: 9516.42, scoreDiff: 312.1,
@@ -349,7 +350,7 @@ describe("RivalTab", () => {
     const card = await screen.findByRole("link", { name: /Rumi/ });
     expect(card).toHaveTextContent("18");
     expect(card).toHaveTextContent("24");
-    expect(card).toHaveTextContent("6");
+    expect(card).not.toHaveTextContent("상대만"); // 비교 화면의 곡별 승패에서 본다
     expect(card).not.toHaveTextContent("48");
     expect(card).not.toHaveTextContent("61");
   });
@@ -367,14 +368,48 @@ describe("RivalTab - 순서·부호 통일 (2026-11-12)", () => {
     return screen.findByRole("link", { name: /Rumi/ });
   }
 
-  it("카드의 칸 순서는 비교 화면과 같은 승 · 무 · 패 · 상대만이고 글자가 함께 보인다", async () => {
+  it("승 · 무 · 패 순서의 글자와 같은 비율의 막대를 보인다(막대는 장식)", async () => {
     const card = await renderCard(10);
-    const labels = ["승", "무", "패", "상대만"].map((l) => card.textContent!.indexOf(l, card.textContent!.indexOf("총점 차")));
-    expect(labels.every((i) => i >= 0)).toBe(true);
-    expect([...labels].sort((a, b) => a - b)).toEqual(labels);
-    // 숫자도 글자 바로 옆 칸 순서(18 승, 2 무, 24 패, 6 상대만)를 따른다.
-    const cells = [...card.querySelectorAll("span.grid > span")].map((c) => c.textContent);
-    expect(cells).toEqual(["18승", "2무", "24패", "6상대만"]);
+    expect(card).toHaveTextContent("18승 2무 24패");
+    const bar = within(card).getByTestId("rival-wl-bar");
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    expect([...bar.children].map((c) => [c.getAttribute("data-result"), (c as HTMLElement).style.flexGrow])).toEqual([["win", "18"], ["tie", "2"], ["lose", "24"]]);
+  });
+
+  it("겹치는 기록이 없으면(0승 0무 0패) 숫자는 그대로 두고 막대는 비어 있다", async () => {
+    const none: RivalResponse = { ...rivalWith(10), counts: { win: 0, lose: 0, tie: 0, theirsOnly: 6 } };
+    fetchMock.mockImplementation(async (input) => (String(input).includes("/rivals/registered-me") ? json(registrantPage([])) : json([none])));
+    renderWith(<RivalTab userId={1} />);
+    const card = await screen.findByRole("link", { name: /Rumi/ });
+    expect(card).toHaveTextContent("0승 0무 0패");
+    expect(within(card).getByTestId("rival-wl-bar")).toBeEmptyDOMElement();
+  });
+
+  it("안내 문구: 0명이면 등록 방법, 1~4명이면 더 등록, 5명이면 상한", async () => {
+    const render = async (n: number, text: string) => {
+      const list = Array.from({ length: n }, (_, i) => ({ ...rivalWith(10), userId: 20 + i }));
+      fetchMock.mockImplementation(async (input) => (String(input).includes("/rivals/registered-me") ? json(registrantPage([])) : json(list)));
+      const view = renderWith(<RivalTab userId={1} />);
+      await screen.findByText(`${n} / 5`);
+      expect(view.container).toHaveTextContent(text);
+      expect(screen.queryAllByText(/점수 옆 숫자는/)).toHaveLength(n === 0 ? 0 : 1);
+      view.unmount();
+    };
+    await render(0, "유저 목록에서 공개 유저를 골라 라이벌로 등록할 수 있습니다.");
+    await render(4, "유저 목록에서 라이벌을 더 등록할 수 있습니다.");
+    await render(5, "라이벌은 5명까지 등록할 수 있습니다.");
+  });
+
+  it("비공개로 바뀐 라이벌의 해제 버튼은 확인 창을 거쳐 해제한다", async () => {
+    const hidden: RivalResponse = { userId: 9, nickname: "HJY", available: false, mutual: false, tier: null, totalScore: null, scoreDiff: null, counts: null };
+    fetchMock.mockImplementation(async (input, init) => {
+      if (init?.method === "DELETE") return new Response(null, { status: 204 });
+      return String(input).includes("/rivals/registered-me") ? json(registrantPage([])) : json([hidden]);
+    });
+    renderWith(<RivalTab userId={1} />);
+    fireEvent.click(await screen.findByRole("button", { name: "라이벌 해제" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "라이벌 해제" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => c[1]?.method === "DELETE" && urlOf(c).endsWith("/rivals/9"))).toBe(true));
   });
 
   it("총점 차는 항상 내 점수 − 상대 점수: 서버 값이 상대 − 나이므로 부호가 뒤집혀 보인다", async () => {
@@ -402,11 +437,9 @@ describe("RivalTab - 순서·부호 통일 (2026-11-12)", () => {
     expect(card).toBe("\u2212930.30");
   });
 
-  it("scoreLine 문구: ko는 `총점 차`, ja는 `総合点差`이고 옛 `나보다`/`自分との差`는 없다", () => {
-    expect(ko.Rival.scoreLine).toBe("총점 <n>{total}</n> · 총점 차 <n>{diff}</n>");
-    expect(ja.Rival.scoreLine).toBe("総合 <n>{total}</n> · 総合点差 <n>{diff}</n>");
-    expect(ko.Rival.scoreLine).not.toContain("나보다");
-    expect(ja.Rival.scoreLine).not.toContain("自分との差");
+  it("차이 설명 문구에 계산 방향이 있다(ko/ja)", () => {
+    expect(ko.Rival.diffNote).toContain("내 점수 − 상대 점수");
+    expect(ja.Rival.diffNote).toContain("自分のスコア − 相手のスコア");
   });
 });
 
@@ -443,8 +476,9 @@ describe("RivalTab - 나를 등록한 유저 (D63)", () => {
     expect(rows[0]).toHaveTextContent("Gold");
     expect(rows[0]).toHaveTextContent("서로 라이벌");
     expect(rows[1]).not.toHaveTextContent("서로 라이벌");
-    // 이미 등록한 줄은 `등록됨` 글자로 막고, 아닌 줄만 `라이벌 등록`이 켜져 있다
-    expect(within(rows[0]).getByRole("button", { name: /등록됨/ })).toBeDisabled();
+    // 이미 등록한 줄은 버튼 없이 `등록됨` 글자만 있고, 아닌 줄만 `라이벌 등록`이 켜져 있다
+    expect(rows[0]).toHaveTextContent("등록됨");
+    expect(within(rows[0]).queryByRole("button")).toBeNull();
     expect(within(rows[1]).getByRole("button", { name: /라이벌 등록/ })).toBeEnabled();
     // 요청에는 사용자 id가 없고 쪽 번호와 크기만 있다
     const call = fetchMock.mock.calls.map(urlOf).find((u) => u.includes("/rivals/registered-me"));
@@ -481,7 +515,7 @@ describe("RivalTab - 나를 등록한 유저 (D63)", () => {
       const post = fetchMock.mock.calls.find((c) => urlOf(c).endsWith("/rivals") && c[1]?.method === "POST");
       expect(post?.[1]?.body).toBe(JSON.stringify({ targetUserId: 8 }));
     });
-    expect(await within(section).findByRole("button", { name: /등록됨/ })).toBeDisabled();
+    expect(await within(section).findByText(/등록됨/)).toBeInTheDocument();
     expect(within(section).getByText("서로 라이벌")).toBeInTheDocument();
   });
 

@@ -2196,7 +2196,6 @@
     "myRivals": "내 라이벌",
     "emptyList": "등록한 라이벌이 없습니다.",
     "mutualChip": "서로 라이벌",
-    "scoreLine": "총점 <n>{total}</n> · 총점 차 <n>{diff}</n>",
     "topSongs": "상대 상위 곡",
     "private": "비공개",
     "privateLine": "상대가 기록을 비공개로 바꿨습니다.",
@@ -2265,7 +2264,14 @@
     "filterAll": "전체 {n}",
     "filterLose": "열세 {n}",
     "filterClose": "접전 {n}",
-    "filterWin": "우세 {n}"
+    "filterWin": "우세 {n}",
+    "mutualShort": "서로",
+    "totalScore": "총점",
+    "cardWin": "<n>{count}</n>승",
+    "cardTie": "<n>{count}</n>무",
+    "cardLose": "<n>{count}</n>패",
+    "diffNote": "점수 옆 숫자는 나와의 점수 차이입니다(내 점수 − 상대 점수).",
+    "listHintMore": "<a>유저 목록</a>에서 라이벌을 더 등록할 수 있습니다."
   },
   "Notify": {
     "bellAria": "알림",
