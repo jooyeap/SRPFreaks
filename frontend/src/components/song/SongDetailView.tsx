@@ -300,7 +300,7 @@ export function SongDetailView({
             {myRecord}
             {/* 곡별 순위 요약(D74): 내 기록 카드 아래. 로그인했을 때만(서버도 비로그인은 401이라 부르지 않는다). 카드 맨 아래 `전체 순위` 링크가 전체 순위 화면(D74 구현 PR 3번)으로 간다 */}
             {chart && loggedIn ? <SongRankingCard songId={songId} chartId={chart.id} userId={userId} /> : null}
-            {/* 컷라인 · 목표 달성률 시뮬레이션(D71): 내 기록 카드 아래. 로그인했을 때만, 레이팅 대상이 아니면 카드를 숨기고 안내 한 줄만 보인다 */}
+            {/* 커트라인 · 목표 달성률 시뮬레이션(D71): 내 기록 카드 아래. 로그인했을 때만, 레이팅 대상이 아니면 카드를 숨기고 안내 한 줄만 보인다 */}
             {chart && loggedIn ? <RatingCutlineCard chartId={chart.id} userId={userId} /> : null}
             {/* 라이벌 기록(D56): 로그인 + 라이벌이 있을 때만. 없으면 카드가 스스로 그리지 않는다 */}
             {chart && loggedIn ? <RivalRecordsCard viewerId={userId} songDifficultyId={chart.id} /> : null}

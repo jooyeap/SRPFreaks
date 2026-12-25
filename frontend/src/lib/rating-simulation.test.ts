@@ -81,7 +81,7 @@ describe("표시", () => {
 });
 
 describe("입력칸 처음 값", () => {
-  it("기록 없음·목록 밖은 컷라인 달성률에서 시작하고, 이미 안이거나 도달 불가면 비운다", () => {
+  it("기록 없음·목록 밖은 커트라인 달성률에서 시작하고, 이미 안이거나 도달 불가면 비운다", () => {
     expect(initialInput(data())).toBe("8001");
     expect(initialInput(data({ status: "OUT_OF_LIST" }))).toBe("8001");
     expect(initialInput(data({ status: "IN_LIST" }))).toBe("");
