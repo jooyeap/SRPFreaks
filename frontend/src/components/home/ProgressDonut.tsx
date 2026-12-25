@@ -18,18 +18,14 @@ interface Arc {
   count: number;
 }
 
-/**
- * 진행도 도넛: 전체 채보 중 EXC/FC/SS/S+/S/S 미만이 차지하는 비율을 호로 보여 주고(남은 부분 = 기록 없음 = 바탕색),
- * 가운데에 기록 퍼센트와 `기록/전체`를 글자로 둔다. 호는 장식(aria-hidden)이고 같은 숫자가 글자 범례로 따로 있다 (색만으로 전달하지 않는다).
- * 그리기 모션(D82, 모션 PR 5): 처음 나타날 때 한 번, 호 전체가 12시에서 시계 방향으로 그려진다. 호마다가 아니라 호들을 묶은 그룹에 마스크(굵은 흰 원)를 씌우고
- * 그 원의 stroke-dashoffset만 움직인다(`motion-donut-draw`). 그려진 호 자체와 가운데 글자·범례는 처음부터 최종 값이다. 이미 본 도넛(탭을 오가거나 다시 방문)·움직임 줄이기에서는 마스크를 쓰지 않는다.
- * 호 하나는 stroke-dasharray로 "내 길이만 그리고 나머지는 비움", stroke-dashoffset으로 "앞 호들이 차지한 길이만큼 뒤로 밀기"를 해서 이어 붙인다.
- */
-export function ProgressDonut({ progress, heading }: { progress: ProgressSummary; heading?: ReactNode }) {
-  const t = useTranslations("Progress");
+/** 링이 쓰는 개수(홈 진행도 합계와 서열표 묶음 하나가 같은 이름의 값을 갖는다) */
+type RingCounts = Pick<ProgressSummary, "total" | "recorded" | "exc" | "fc" | "ss" | "sPlus" | "s" | "belowS">;
+
+/** 도넛의 링과 가운데 퍼센트만. 홈 진행도와 곡 상세 `서열표` 탭이 함께 쓴다. `motionKey`가 같은 링은 처음 한 번만 그려지는 모션이 있다. */
+export function DonutRing({ progress, motionKey }: { progress: RingCounts; motionKey: string }) {
   const uid = useId().replace(/:/g, ""); // url(#id)에 콜론이 들어가면 곤란해서 뺀다
   // 기록이 하나도 없으면 그릴 호가 없으니 모션도 없다(없는 값을 그리는 것처럼 보이지 않게)
-  const drawIn = useFirstAppearance(progress.recorded > 0 ? "home-progress-donut" : undefined);
+  const drawIn = useFirstAppearance(progress.recorded > 0 ? motionKey : undefined);
   const arcs: Arc[] = [
     { stage: "EXC", count: progress.exc },
     { stage: "FC", count: progress.fc },
@@ -45,6 +41,81 @@ export function ProgressDonut({ progress, heading }: { progress: ProgressSummary
     consumed += length;
     return { ...arc, length, offset };
   });
+
+  return (
+    // 링 크기는 RING_SIZE(시안 Home4는 64px였으나 작아 보여 88px로 키움). viewBox 100 기준 선 두께 12가 같은 비율로 커진다
+    <div className="relative shrink-0" style={{ width: RING_SIZE, height: RING_SIZE }}>
+      <svg viewBox="0 0 100 100" className="size-full" aria-hidden="true" data-donut="">
+        <defs>
+          <linearGradient id={`${uid}-exc`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" style={{ stopColor: "var(--ring-exc-1)" }} />
+            <stop offset="0.5" style={{ stopColor: "var(--ring-exc-2)" }} />
+            <stop offset="1" style={{ stopColor: "var(--ring-exc-3)" }} />
+          </linearGradient>
+          <linearGradient id={`${uid}-fc`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" style={{ stopColor: "var(--ring-fc-1)" }} />
+            <stop offset="1" style={{ stopColor: "var(--ring-fc-2)" }} />
+          </linearGradient>
+        </defs>
+        {/* 12시 방향에서 시작하도록 -90도 돌린다 */}
+        <g transform="rotate(-90 50 50)">
+          <circle cx="50" cy="50" r={RADIUS} fill="none" strokeWidth="12" className="stroke-table-head" />
+          {drawIn ? (
+            <mask id={`${uid}-draw`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+              <circle
+                data-donut-draw=""
+                className="motion-donut-draw"
+                cx="50"
+                cy="50"
+                r={RADIUS}
+                fill="none"
+                stroke="white"
+                strokeWidth="14"
+                strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
+                style={{ "--donut-c": CIRCUMFERENCE } as CSSProperties}
+              />
+            </mask>
+          ) : null}
+          <g mask={drawIn ? `url(#${uid}-draw)` : undefined}>
+          {circles.map((c) =>
+            c.count > 0 ? (
+              <circle
+                key={c.stage}
+                data-stage={c.stage}
+                data-arc={c.stage}
+                cx="50"
+                cy="50"
+                r={RADIUS}
+                fill="none"
+                strokeWidth="12"
+                strokeDasharray={`${c.length} ${CIRCUMFERENCE - c.length}`}
+                strokeDashoffset={c.offset}
+                style={{ stroke: c.stage === "EXC" ? `url(#${uid}-exc)` : c.stage === "FC" ? `url(#${uid}-fc)` : "var(--st-bar)" }}
+              />
+            ) : null,
+          )}
+          </g>
+        </g>
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <span className="font-num font-bold leading-none text-fg" style={{ fontSize: Math.round(RING_SIZE * 0.22) }}>
+          <ValueSwap value={percentOf(progress.recorded, progress.total)}>{percentOf(progress.recorded, progress.total)}</ValueSwap>
+          <span className="font-medium" style={{ fontSize: Math.round(RING_SIZE * 0.14) }}>%</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 진행도 도넛: 전체 채보 중 EXC/FC/SS/S+/S/S 미만이 차지하는 비율을 호로 보여 주고(남은 부분 = 기록 없음 = 바탕색),
+ * 가운데에 기록 퍼센트와 `기록/전체`를 글자로 둔다. 호는 장식(aria-hidden)이고 같은 숫자가 글자 범례로 따로 있다 (색만으로 전달하지 않는다).
+ * 그리기 모션(D82, 모션 PR 5): 처음 나타날 때 한 번, 호 전체가 12시에서 시계 방향으로 그려진다. 호마다가 아니라 호들을 묶은 그룹에 마스크(굵은 흰 원)를 씌우고
+ * 그 원의 stroke-dashoffset만 움직인다(`motion-donut-draw`). 그려진 호 자체와 가운데 글자·범례는 처음부터 최종 값이다. 이미 본 도넛(탭을 오가거나 다시 방문)·움직임 줄이기에서는 마스크를 쓰지 않는다.
+ * 호 하나는 stroke-dasharray로 "내 길이만 그리고 나머지는 비움", stroke-dashoffset으로 "앞 호들이 차지한 길이만큼 뒤로 밀기"를 해서 이어 붙인다.
+ */
+export function ProgressDonut({ progress, heading }: { progress: ProgressSummary; heading?: ReactNode }) {
+  const t = useTranslations("Progress");
   // 범례는 5개 단계만 점+글자+개수로 한 덩어리(시안 Home4). 도넛의 회색(S 미만)·바탕(기록 없음)은 아래 보조 줄에 개수를 적는다
   const legend = [
     { stage: "EXC", count: progress.exc },
@@ -56,67 +127,7 @@ export function ProgressDonut({ progress, heading }: { progress: ProgressSummary
 
   return (
     <div className="flex items-center gap-3">
-      {/* 링 크기는 RING_SIZE(시안 Home4는 64px였으나 작아 보여 88px로 키움). viewBox 100 기준 선 두께 12가 같은 비율로 커진다 */}
-      <div className="relative shrink-0" style={{ width: RING_SIZE, height: RING_SIZE }}>
-        <svg viewBox="0 0 100 100" className="size-full" aria-hidden="true" data-donut="">
-          <defs>
-            <linearGradient id={`${uid}-exc`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" style={{ stopColor: "var(--ring-exc-1)" }} />
-              <stop offset="0.5" style={{ stopColor: "var(--ring-exc-2)" }} />
-              <stop offset="1" style={{ stopColor: "var(--ring-exc-3)" }} />
-            </linearGradient>
-            <linearGradient id={`${uid}-fc`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" style={{ stopColor: "var(--ring-fc-1)" }} />
-              <stop offset="1" style={{ stopColor: "var(--ring-fc-2)" }} />
-            </linearGradient>
-          </defs>
-          {/* 12시 방향에서 시작하도록 -90도 돌린다 */}
-          <g transform="rotate(-90 50 50)">
-            <circle cx="50" cy="50" r={RADIUS} fill="none" strokeWidth="12" className="stroke-table-head" />
-            {drawIn ? (
-              <mask id={`${uid}-draw`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-                <circle
-                  data-donut-draw=""
-                  className="motion-donut-draw"
-                  cx="50"
-                  cy="50"
-                  r={RADIUS}
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="14"
-                  strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
-                  style={{ "--donut-c": CIRCUMFERENCE } as CSSProperties}
-                />
-              </mask>
-            ) : null}
-            <g mask={drawIn ? `url(#${uid}-draw)` : undefined}>
-            {circles.map((c) =>
-              c.count > 0 ? (
-                <circle
-                  key={c.stage}
-                  data-stage={c.stage}
-                  data-arc={c.stage}
-                  cx="50"
-                  cy="50"
-                  r={RADIUS}
-                  fill="none"
-                  strokeWidth="12"
-                  strokeDasharray={`${c.length} ${CIRCUMFERENCE - c.length}`}
-                  strokeDashoffset={c.offset}
-                  style={{ stroke: c.stage === "EXC" ? `url(#${uid}-exc)` : c.stage === "FC" ? `url(#${uid}-fc)` : "var(--st-bar)" }}
-                />
-              ) : null,
-            )}
-            </g>
-          </g>
-        </svg>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <span className="font-num font-bold leading-none text-fg" style={{ fontSize: Math.round(RING_SIZE * 0.22) }}>
-            <ValueSwap value={percentOf(progress.recorded, progress.total)}>{percentOf(progress.recorded, progress.total)}</ValueSwap>
-            <span className="font-medium" style={{ fontSize: Math.round(RING_SIZE * 0.14) }}>%</span>
-          </span>
-        </div>
-      </div>
+      <DonutRing progress={progress} motionKey="home-progress-donut" />
 
       <div className="min-w-0 flex-1 break-keep">
         {heading}

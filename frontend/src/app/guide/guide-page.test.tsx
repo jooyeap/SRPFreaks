@@ -130,7 +130,7 @@ describe("레이팅 설명서", () => {
     expect(within(screenGuide).getByRole("heading", { name: "홈 진행도 카드" })).toBeInTheDocument();
     expect(within(screenGuide).getByRole("heading", { name: /85% 이상이면 레이팅에 반영돼요/ })).toBeInTheDocument();
     expect(within(screenGuide).getByText(/같은 날 다시 누르면 오늘 기록이 최신 값으로 바뀝니다/)).toBeInTheDocument();
-    expect(within(screenGuide).getByText("지금 레이팅 기록하기").tagName).toBe("B");
+    expect(within(screenGuide).getByText("지금 레이팅 저장하기").tagName).toBe("B");
   });
 
   it("레이팅 / 라이벌 탭이 있고 라이벌 탭을 누르면 라이벌 설명서가 보인다", () => {
