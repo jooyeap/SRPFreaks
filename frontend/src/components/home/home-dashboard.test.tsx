@@ -273,13 +273,14 @@ describe("HomeDashboard", () => {
     expect(rows[1]).toHaveTextContent("20/20");
     expect(rows[1]).not.toHaveTextContent("완료");
     expect(rows[1].closest("li")).toHaveAttribute("data-done", "true");
-    // 전부 EXC로 채운 줄은 단계 색(EXC 그라데이션 글자)이 완료 색을 대신한다(D85). 완료 색(text-done-text)은 S 미만이 섞인 완료 줄에만 남는다
+    // 전부 EXC로 채운 줄은 단계 색(EXC 그라데이션 글자)이 완료 색을 대신한다(D85). S 미만이 섞인 완료 줄은 색이 없다(2026-12-25)
     expect(rows[1].querySelector(".stage-grad-text[data-stage='EXC']")).not.toBeNull();
-    // 완료한 줄은 막대에 완료 색 테두리가 붙는다 (막대 안은 단계 비율 칸이다)
-    expect(rows[1].querySelector("[data-stage-bar].ring-done")).not.toBeNull();
+    // 카드 배경도 그 단계 색이다. 초록 완료 테두리는 쓰지 않는다
+    expect(rows[1]).toHaveAttribute("data-stage", "EXC");
+    expect(progress.querySelector("[data-stage-bar].ring-done")).toBeNull();
     // 넓은 화면에서 보이는 단계 칩(EXC/FC/SS/S/S 미만 개수)이 칸마다 있고, 숫자가 글자로 있다
     expect(rows[1]).toHaveTextContent("EXC 20");
-    expect(rows[0].querySelector("[data-stage-bar].ring-done")).toBeNull();
+    expect(rows[0]).not.toHaveAttribute("data-stage");
     // 다음 목표: SS 이상(EXC 21 + SS 1 = 22곡)을 다음 10곡 단위(30곡)까지. 평균을 모르면 구간 안내는 없다
     expect(progress).toHaveTextContent("SS 이상 22곡 → 30곡까지 8곡 남음");
     expect(progress).not.toHaveTextContent("약함"); // 칸에는 약함 뱃지를 달지 않는다(구분이 어렵다). 안내 문장과 링크만 있다
@@ -430,13 +431,13 @@ describe("ProgressCard 칸 지도", () => {
     ]);
   });
 
-  it("기록이 모두 채워진 칸에만 완료 색이 붙고 `완료` 글자는 쓰지 않는다", () => {
+  it("기록이 모두 채워진 칸에만 단계 색이 붙고 `완료` 글자는 쓰지 않는다", () => {
     render(<ProgressCard table={ready(tableProgress([group({ tier: 5.0, total: 3, recorded: 3, exc: 3, ss: 0, sPlus: 0, s: 0, belowS: 0 })], koT))} />);
     const card = screen.getByRole("region", { name: "서열표 진행도" });
-    // 완료한 칸은 하나이고, 넓은 화면 카드의 막대가 완료 색을 쓴다(모바일 표형 줄은 시안 Home4처럼 얇은 막대만 둔다)
+    // 완료한 칸은 하나이고, 넓은 화면 카드의 배경이 그 단계 색이다
     const doneTiles = card.querySelectorAll('li[data-done="true"]');
     expect(doneTiles).toHaveLength(1);
-    expect(doneTiles[0].querySelectorAll("[data-stage-bar].ring-done")).toHaveLength(1);
+    expect(doneTiles[0].querySelector("a")).toHaveAttribute("data-stage", "EXC");
     expect(card).not.toHaveTextContent("완료");
     // 비어 있는 구간이 없으면 안내와 약함 표시를 만들지 않는다
     expect(card).not.toHaveTextContent("약함");

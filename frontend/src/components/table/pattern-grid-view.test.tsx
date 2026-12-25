@@ -102,7 +102,7 @@ describe("PatternGridView (속성별 화면)", () => {
     expect(check).toHaveTextContent("✓");
     expect(check).toHaveAttribute("aria-hidden", "true");
     expect(check).toHaveClass("stage-bar", "rounded-full");
-    expect(done.className).toContain("var(--done-tint)");
+    expect(done.className).toContain("var(--st-tile)"); // 배경도 그 단계 색
     expect(done.className).toContain("var(--st-text)"); // 단계 색 테두리
     expect(done).toHaveTextContent("2/2");
     expect(within(done).getByText(/모든 채보가 S\+ 이상입니다/)).toHaveClass("sr-only");
@@ -115,6 +115,9 @@ describe("PatternGridView (속성별 화면)", () => {
     expect(mixed).toHaveAttribute("data-done", "true");
     expect(mixed.querySelector("[data-full-check]")).toBeNull();
     expect(mixed).not.toHaveAttribute("data-stage");
+    expect(mixed).toHaveClass("bg-card"); // 색 없음(2026-12-25)
+    expect(mixed.innerHTML).not.toContain("text-done-text");
+    expect(within(mixed).getByText("완료")).toHaveClass("sr-only");
   });
 
   it("내 평균 폴더는 행 숫자만 굵고 크게 하고, 눈에 보이는 `내 평균` 글자는 없다 (읽는 글자만)", () => {

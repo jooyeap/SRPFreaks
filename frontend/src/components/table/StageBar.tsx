@@ -33,14 +33,12 @@ export function StageBar({
   counts,
   total,
   className,
-  done,
   motionKey,
   motionIndex,
 }: {
   counts: StageCounts;
   total: number;
   className: string;
-  done?: boolean;
   motionKey?: string;
   motionIndex?: number;
 }) {
@@ -51,7 +49,7 @@ export function StageBar({
       style={fill.style}
       aria-hidden="true"
       data-stage-bar=""
-      className={`flex overflow-hidden rounded-full bg-table-head ${done ? "ring-1 ring-done" : ""} ${fill.className} ${className}`}
+      className={`flex overflow-hidden rounded-full bg-table-head ${fill.className} ${className}`}
     >
       {total > 0
         ? SEGMENTS.map(({ stage, pick }) => {

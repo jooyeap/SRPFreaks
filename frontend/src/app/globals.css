@@ -64,6 +64,12 @@
   --stage-s-chip: #4ade80; --stage-sp-chip: #f87171; --stage-ss-chip: #6ea0ff;
   --stage-fc-chip: linear-gradient(90deg, #22d3ee, #c084fc);
   --stage-exc-chip: linear-gradient(90deg, #ffe27a, #ffb347, #ff7eb6);
+  /*
+   * 전곡 기록 타일(서열표·속성별·홈)의 배경 진하기와 숫자 그라데이션(2026-12-25).
+   * 배경은 단계 글자색을 이만큼 섞은 색이고, 그 위의 단계 글자가 4.5 이상이 되는 값이다(globals.css.test.ts가 검사).
+   */
+  --stage-tile-tint: 14%;
+  --stage-fc-num: var(--stage-fc-bar); --stage-exc-num: var(--stage-exc-bar);
   /* 홈 진행도 도넛: SVG 선은 CSS 그라데이션 값을 못 쓰므로 EXC/FC 그라데이션의 끝점 색을 따로 둔다 */
   --ring-exc-1: #ffe27a; --ring-exc-2: #ffb347; --ring-exc-3: #ff7eb6;
   --ring-fc-1: #22d3ee; --ring-fc-2: #c084fc;
@@ -119,6 +125,8 @@
   --stage-c-bar: #7d869a; --stage-b-bar: #6f788d; --stage-a-bar: #626b80;
   --stage-s-tint: rgb(22 163 74 / 0.08); --stage-sp-tint: rgb(220 38 38 / 0.08); --stage-ss-tint: rgb(37 99 235 / 0.08);
   --stage-fc-tint: rgb(8 145 178 / 0.09); --stage-exc-tint: rgb(245 179 1 / 0.12);
+  --stage-tile-tint: 12%;
+  --stage-fc-num: linear-gradient(180deg, #0e7490, #7e22ce); --stage-exc-num: linear-gradient(180deg, #8a5a00, #b34700, #b8256e);
   --ring-exc-1: #f5b301; --ring-exc-2: #f97316; --ring-exc-3: #ec4899;
   --ring-fc-1: #0891b2; --ring-fc-2: #9333ea;
   --weak-line: #d97706; --weak-text: #b45309; --weak-tint: rgb(217 119 6 / 0.1);
@@ -161,6 +169,8 @@
     --stage-c-bar: #7d869a; --stage-b-bar: #6f788d; --stage-a-bar: #626b80;
     --stage-s-tint: rgb(22 163 74 / 0.08); --stage-sp-tint: rgb(220 38 38 / 0.08); --stage-ss-tint: rgb(37 99 235 / 0.08);
     --stage-fc-tint: rgb(8 145 178 / 0.09); --stage-exc-tint: rgb(245 179 1 / 0.12);
+    --stage-tile-tint: 12%;
+    --stage-fc-num: linear-gradient(180deg, #0e7490, #7e22ce); --stage-exc-num: linear-gradient(180deg, #8a5a00, #b34700, #b8256e);
     --ring-exc-1: #f5b301; --ring-exc-2: #f97316; --ring-exc-3: #ec4899;
     --ring-fc-1: #0891b2; --ring-fc-2: #9333ea;
     --weak-line: #d97706; --weak-text: #b45309; --weak-tint: rgb(217 119 6 / 0.1);
@@ -219,8 +229,11 @@ body {
 [data-stage="S"] { --st-bar: var(--stage-s-bar); --st-text: var(--stage-s-text); --st-name: var(--fg); --st-tint: var(--stage-s-tint); --st-chip: var(--stage-s-chip); }
 [data-stage="S+"] { --st-bar: var(--stage-sp-bar); --st-text: var(--stage-sp-text); --st-name: var(--fg); --st-tint: var(--stage-sp-tint); --st-chip: var(--stage-sp-chip); }
 [data-stage="SS"] { --st-bar: var(--stage-ss-bar); --st-text: var(--stage-ss-text); --st-name: var(--fg); --st-tint: var(--stage-ss-tint); --st-chip: var(--stage-ss-chip); }
-[data-stage="FC"] { --st-bar: var(--stage-fc-bar); --st-text: var(--stage-fc-text); --st-name: var(--stage-fc-name); --st-tint: var(--stage-fc-tint); --st-chip: var(--stage-fc-chip); }
-[data-stage="EXC"] { --st-bar: var(--stage-exc-bar); --st-text: var(--stage-exc-text); --st-name: var(--stage-exc-name); --st-tint: var(--stage-exc-tint); --st-chip: var(--stage-exc-chip); }
+[data-stage="FC"] { --st-num: var(--stage-fc-num); --st-bar: var(--stage-fc-bar); --st-text: var(--stage-fc-text); --st-name: var(--stage-fc-name); --st-tint: var(--stage-fc-tint); --st-chip: var(--stage-fc-chip); }
+[data-stage="EXC"] { --st-num: var(--stage-exc-num); --st-bar: var(--stage-exc-bar); --st-text: var(--stage-exc-text); --st-name: var(--stage-exc-name); --st-tint: var(--stage-exc-tint); --st-chip: var(--stage-exc-chip); }
+
+/* 전곡 기록 타일의 배경: 위에서 아래로 옅어지는 단계 색. 카드 색 위에 얹어 쓴다 */
+[data-stage] { --st-tile: linear-gradient(180deg, color-mix(in srgb, var(--st-text) var(--stage-tile-tint), transparent), transparent 85%); }
 
 .stage-bar { background: var(--st-bar); }
 .stage-text { color: var(--st-text); }
@@ -465,6 +478,8 @@ body {
 
 /* 곡 상세의 내 기록: FC/EXC 달성률 숫자를 단계 그라데이션 글자로 (DESIGN-UI 6장) */
 .stage-grad-text { background: var(--st-bar); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* 전곡 기록 타일의 FC/EXC 숫자: 라이트에서는 막대 색이 글자로 읽히지 않아(EXC 2 안팎) 같은 계열의 진한 그라데이션을 쓴다 */
+.stage-num-text { background-image: var(--st-num); }
 
 /* 테마 스위치 (ThemeToggle): 마크업은 항상 같고, 손잡이 위치와 아이콘 색만 테마에 따라 CSS로 바꾼다.
    서버 렌더링 결과와 브라우저 화면이 달라지지 않게 하려는 것이다. 기본 = 다크(손잡이가 달 쪽). 라이트 선택자는 위 변수 블록과 같은 두 곳. */

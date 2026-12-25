@@ -199,6 +199,36 @@ describe("폴더 화면 아래 알약(.folder-pill-float) 글자 대비", () => 
   });
 });
 
+describe("전곡 기록 타일(--st-tile)의 글자 대비", () => {
+  const hexes = (value: string) => value.match(/#[0-9a-f]{6}/g) ?? [];
+  const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  const over = (color: string, base: string, alpha: number) =>
+    `#${[1, 3, 5].map((i) => Math.round(at(color, i) * alpha + at(base, i) * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
+  const dark = varsOf(":root {");
+  const themes = [
+    ["다크", dark],
+    ["라이트(직접 선택)", { ...dark, ...varsOf(':root[data-theme="light"] {') }],
+    ["라이트(시스템)", { ...dark, ...varsOf(":root:not([data-theme]) {") }],
+  ] as const;
+  for (const [name, vars] of themes) {
+    for (const key of ["s", "sp", "ss", "fc", "exc"]) {
+      it(`${name} ${key}: 가장 진한 배경(맨 위) 위에서 단계 글자·그라데이션 숫자·기록 수가 모두 4.5 이상이다`, () => {
+        const text = vars[`--stage-${key}-text`];
+        const bg = over(text, vars["--card"], parseFloat(vars["--stage-tile-tint"]) / 100);
+        expect(contrast(text, bg)).toBeGreaterThanOrEqual(4.5);
+        for (const sub of ["--fg-sub", "--fg-dim"]) expect(contrast(vars[sub], bg), sub).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(text, vars["--page"]), "페이지 배경(난이도 폴더 머리·칩 띠)").toBeGreaterThanOrEqual(4.5);
+        const num = vars[`--stage-${key}-num`];
+        if (!num) return;
+        const ref = /^var\((--[\w-]+)\)$/.exec(num);
+        const stops = hexes(ref ? vars[ref[1]] : num);
+        expect(stops.length).toBeGreaterThan(1);
+        for (const stop of stops) for (const base of [bg, vars["--page"]]) expect(contrast(stop, base), `${stop} on ${base}`).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
 describe("곡 상세 `서열표` 탭의 단계별 개수 칸(.stage-cell) 색 대비", () => {
   const mix = (a: string, b: string, ratio: number) =>
     `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * ratio + parseInt(b.slice(i, i + 2), 16) * (1 - ratio)).toString(16).padStart(2, "0")).join("")}`;
