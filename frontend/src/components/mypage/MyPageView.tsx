@@ -110,7 +110,7 @@ export function MyPageView({ userId, state, onStateChange }: { userId: number; s
           state.view === "mine" ? (
             <MyListsTab userId={userId} />
           ) : (
-            <SetlistTab userId={userId} />
+            <SetlistTab userId={userId} tab={state.setlistTab ?? "mine"} onTabChange={(setlistTab) => onStateChange({ ...state, setlistTab })} />
           )
         ) : tab === "rival" ? (
           <RivalTab userId={userId} />

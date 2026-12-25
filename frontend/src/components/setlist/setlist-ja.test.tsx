@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTranslator } from "use-intl/core";
 import ja from "../../../messages/ja.json";
@@ -50,12 +50,12 @@ describe("세트리스트 (일본어)", () => {
 
   function renderTab() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(<QueryClientProvider client={client}><AuthProvider><SetlistTab userId={1} /></AuthProvider></QueryClientProvider>);
+    return render(<QueryClientProvider client={client}><AuthProvider><SetlistTab userId={1} tab="mine" onTabChange={() => {}} /></AuthProvider></QueryClientProvider>);
   }
 
   it("빈 목록 문구가 새 표현(プレイする)이다", async () => {
     renderTab();
-    expect(await screen.findByText("追加した曲がありません。上の検索欄で、今日プレイする曲を探して追加してみましょう。")).toBeInTheDocument();
+    expect(await screen.findByText("今日プレイする曲を追加しておくと、記録を保存したときに完了と表示されます。")).toBeInTheDocument();
   });
 
   it("줄에 `基準 5.6`(서열 난이도 숫자)과 일본어 버튼이 나온다", async () => {
@@ -64,8 +64,10 @@ describe("세트리스트 (일본어)", () => {
     const rows = within(await screen.findByRole("list", { name: "セットリスト" })).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("基準 5.6");
     expect(rows[1]).toHaveTextContent("基準 未定");
-    expect(within(rows[0]).getAllByRole("button").map((b) => b.textContent)).toEqual(["入力", "外す"]);
-    expect(within(rows[1]).getAllByRole("button").map((b) => b.textContent)).toEqual(["編集", "外す"]);
+    expect(within(rows[0]).getAllByRole("button").map((b) => b.textContent)).toEqual(["入力", ""]); // 마지막은 ⋮(글자 없음)
+    expect(within(rows[1]).getAllByRole("button").map((b) => b.textContent)).toEqual([""]);
+    fireEvent.click(within(rows[1]).getByRole("button"));
+    expect(within(rows[1]).getAllByRole("button").map((b) => b.textContent)).toEqual(["", "編集", "外す"]);
   });
 
   it("ko·ja 메시지 키 구성이 같다 (새 키 포함)", () => {

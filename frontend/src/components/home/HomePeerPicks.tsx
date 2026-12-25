@@ -8,6 +8,7 @@ import { ChartLine } from "@/components/table/ChartLine";
 import { StageRatePill } from "@/components/table/StageRatePill";
 import { ApiError } from "@/lib/api";
 import type { RecommendationItem } from "@/lib/api-types";
+import { SETLIST_RECOMMEND_HREF } from "@/lib/my-page";
 import { useJackets } from "@/lib/jackets";
 import { pickHomeRecommendations } from "@/lib/peer-picks";
 import { addToSetlist, fetchRecommendations, fetchSetlist, SETLIST_LIMIT, setlistKeys } from "@/lib/setlist";
@@ -87,7 +88,7 @@ export function HomePeerPicks({ userId }: { userId: number }) {
       </ul>
       <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-fg-sub">
         <span className="whitespace-nowrap font-num">{t("Progress.setlistCount", { count: items.length, limit: SETLIST_LIMIT })}</span>
-        <Link href="/me?tab=list" className="flex min-h-11 items-center text-fg hover:underline">
+        <Link href={SETLIST_RECOMMEND_HREF} className="flex min-h-11 items-center text-fg hover:underline">
           {t("Progress.morePicks")}
         </Link>
       </div>

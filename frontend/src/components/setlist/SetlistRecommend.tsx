@@ -6,35 +6,35 @@ import { AverageLevelHelp } from "@/components/HelpTip";
 import { Pager } from "@/components/Pager";
 import { PeerReason } from "@/components/setlist/PeerReason";
 import { RecommendRangeForm } from "@/components/setlist/RecommendRangeForm";
+import { SetlistLine } from "@/components/setlist/SetlistLine";
+import { SetlistSegment } from "@/components/setlist/SetlistSegment";
 import { useToast } from "@/components/Toast";
-import { ChartLine } from "@/components/table/ChartLine";
-import { StageRatePill } from "@/components/table/StageRatePill";
 import { ApiError } from "@/lib/api";
 import type { RecommendationItem } from "@/lib/api-types";
 import { formatTier } from "@/lib/format";
-import { useJackets } from "@/lib/jackets";
-import { addToSetlist, fetchRecommendations, formatOffsetRange, SETLIST_LIMIT, setlistKeys } from "@/lib/setlist";
+import { addToSetlist, fetchRecommendations, formatGoalRange, SETLIST_LIMIT, setlistKeys } from "@/lib/setlist";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { useTranslations } from "next-intl";
 
 /**
- * 내 실력대 추천 (D37): 내 레이팅 목록의 평균 난이도를 기준으로 오늘 도전해 볼 채보를 두 묶음으로 보여 준다.
- * - SS 기준: 평균보다 쉬운 쪽(ssMin~ssMax)에서 기록이 없거나 SS 미만인 채보
- * - S 기준: 평균 근처에서 위쪽(sMin~sMax)에서 기록이 없거나 S 미만인 채보
- * 상태별 화면: READY 두 묶음 / STARTER 기록이 없는 신규는 입문 난이도 이하의 S 기준만 / INSUFFICIENT 단일·그 외 데이터가 적다는 안내만.
+ * 내 실력대 추천 (D37): 내 레이팅 목록의 평균 난이도를 기준으로 오늘 도전해 볼 채보를 `SS 목표 | S 목표`로 나눠 보여 준다(한 번에 한쪽, 2026-12-25).
+ * - SS 목표: 평균보다 쉬운 쪽(ssMin~ssMax)에서 기록이 없거나 SS 미만인 채보
+ * - S 목표: 평균 근처에서 위쪽(sMin~sMax)에서 기록이 없거나 S 미만인 채보
+ * 상태별 화면: READY 두 목표 전환 / STARTER 기록이 없는 신규는 입문 난이도 이하의 S 목표만 / INSUFFICIENT 단일·그 외 데이터가 적다는 안내만.
  * 줄마다 `담기`를 누른다(한꺼번에 담는 버튼은 없다). 담으면 서버가 그 채보를 추천에서 빼므로 목록이 새로 채워진다.
- * 줄마다 근거(D89): 같은 티어대 공개 유저가 레이팅에 반영한 곡은 묶음 맨 앞에 `비슷한 실력대 N명이 레이팅에 반영`과 사유 칩으로 보이고(반영 인원 순),
+ * 줄마다 근거(D89): 같은 티어대 공개 유저가 레이팅에 반영한 곡은 묶음 맨 앞에 `비슷한 실력대 N명이 레이팅에 반영`으로 보이고(반영 인원 순),
  * 기준 인원 미만이라 근거가 없는 곡은 그 아래 `내 평균 난이도 근처`로 이어진다. 순서·근거는 모두 서버가 정해 주고 화면은 나눠 그리기만 한다.
- * 범위 숫자와 개수는 서버 값이라 화면에 하드코딩하지 않는다. `범위 조정`으로 사용자가 SS·S 범위를 직접 정할 수 있다(저장하면 내 설정, 기본값으로 되돌릴 수 있다).
+ * 범위 숫자와 개수는 서버 값이라 화면에 하드코딩하지 않는다. 전환 칸의 숫자는 그 목표로 추천하는 기준 난이도 범위다. `범위 조정`으로 사용자가 SS·S 범위를 직접 정할 수 있다(저장하면 내 설정, 기본값으로 되돌릴 수 있다).
  */
-export function SetlistRecommend({ userId, addedIds, full }: { userId: number; addedIds: ReadonlySet<number>; full: boolean }) {
+export function SetlistRecommend({ userId, addedIds, full, className = "" }: { userId: number; addedIds: ReadonlySet<number>; full: boolean; className?: string }) {
   const t = useTranslations();
   const queryClient = useQueryClient();
   const toast = useToast();
-  // SS 기준과 S 기준은 각자 자기 쪽을 넘긴다(한쪽을 넘겨도 다른 쪽 목록은 그대로)
+  // SS 목표와 S 목표는 각자 자기 쪽을 넘긴다(한쪽을 넘겨도 다른 쪽 목록은 그대로)
   const [ssPage, setSsPage] = useState(0);
   const [sPage, setSPage] = useState(0);
   const [adjusting, setAdjusting] = useState(false);
+  const [goal, setGoal] = useState<"ss" | "s">("ss");
 
   const result = useQuery({
     queryKey: setlistKeys.recommend(userId, ssPage, sPage),
@@ -51,20 +51,44 @@ export function SetlistRecommend({ userId, addedIds, full }: { userId: number; a
     onError: (error) => toast(error instanceof ApiError ? error.message : t("Common.actionFailed"), { kind: "error" }),
   });
 
+  const data = result.data;
+  const ready = data?.status === "READY";
+  const starter = data?.status === "STARTER";
+  // 신규(STARTER)는 S 목표만 있다
+  const shown = starter ? "s" : goal;
+  const goalLabel = (title: string, min: number, max: number) => (
+    <>
+      {title} {data?.baseTier != null ? <span className="font-num">{formatGoalRange(data.baseTier, min, max)}</span> : null}
+    </>
+  );
+
   return (
-    <section aria-label={t("Setlist.recommendAria")} className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4">
-      <h2 className="text-sm font-bold text-fg">{t("Setlist.recommendAria")}</h2>
+    <section aria-label={t("Setlist.recommendAria")} className={`rounded-2xl border border-line bg-card ${className}`}>
+      <div className="flex min-h-12 flex-wrap items-center gap-x-2 border-b border-row-line pl-3.5 pr-1.5">
+        <h2 className="flex min-h-11 items-center text-[15px] font-bold text-fg">{t("Setlist.recommendAria")}</h2>
+        {ready ? (
+          <>
+            <p className="text-xs text-fg-sub">
+              {t.rich("Setlist.averageShort", { n: (c) => <span className="font-num">{c}</span>, tier: formatTier(data.baseTier, t) })}
+              <AverageLevelHelp />
+            </p>
+            <button type="button" aria-expanded={adjusting} onClick={() => setAdjusting((open) => !open)} className="ml-auto min-h-11 px-2 text-xs text-fg-sub hover:text-fg">
+              {t("Setlist.adjustRange")} <span aria-hidden="true">{adjusting ? "\u25B4" : "\u25BE"}</span>
+            </button>
+          </>
+        ) : null}
+      </div>
 
       {result.isPending ? (
-        <p className="text-sm text-fg-sub">{t("Setlist.recLoading")}</p>
+        <p className="p-3.5 text-sm text-fg-sub">{t("Setlist.recLoading")}</p>
       ) : result.isError ? (
-        <ErrorRetry onRetry={() => void result.refetch()} retrying={result.isFetching}>
+        <ErrorRetry className="p-3.5" onRetry={() => void result.refetch()} retrying={result.isFetching}>
           {result.error instanceof ApiError ? result.error.message : t("Setlist.recFailed")}
         </ErrorRetry>
       ) : result.data.status === "UNAVAILABLE" ? (
-        <p className="break-keep text-sm text-fg-sub">{t("Setlist.recNotYet")}</p>
+        <p className="break-keep p-3.5 text-sm text-fg-sub">{t("Setlist.recNotYet")}</p>
       ) : result.data.status === "INSUFFICIENT" ? (
-        <p className="break-keep text-sm text-fg-sub">
+        <p className="break-keep p-3.5 text-sm text-fg-sub">
           {t("Setlist.insufficient", {
             ratedSingle: result.data.ratedSingle,
             requiredSingle: result.data.requiredSingle,
@@ -74,52 +98,35 @@ export function SetlistRecommend({ userId, addedIds, full }: { userId: number; a
         </p>
       ) : (
         <>
-          {result.data.status === "STARTER" ? (
-            <p className="break-keep text-xs text-fg-sub">
-              {t.rich("Setlist.starterNote", { n: (c) => <span className="font-num text-fg">{c}</span>, tier: formatTier(result.data.baseTier, t) })}
-            </p>
-          ) : (
-            <p className="text-xs text-fg-sub">
-              {t.rich("Setlist.basedOn", { n: (c) => <span className="font-num text-fg">{c}</span>, tier: formatTier(result.data.baseTier, t) })}
-              <AverageLevelHelp />
-            </p>
-          )}
-          {result.data.status === "READY" ? (
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                aria-expanded={adjusting}
-                onClick={() => setAdjusting((open) => !open)}
-                className="flex min-h-9 w-fit items-center gap-1 rounded-lg border border-ctl px-3 text-sm text-fg hover:bg-table-head"
-              >
-                {t("Setlist.adjustRange")} {adjusting ? "\u25B4" : "\u25BE"}
-              </button>
-              {result.data.customRange && !adjusting ? <p className="text-xs text-fg-sub">{t("Setlist.customRange")}</p> : null}
-              {adjusting ? <RecommendRangeForm current={result.data} onDone={() => setAdjusting(false)} /> : null}
-            </div>
-          ) : null}
-          {full ? <p className="break-keep text-xs text-fg-sub">{t("Setlist.limitFull", { limit: SETLIST_LIMIT })}</p> : null}
-          {result.data.status === "READY" ? (
-            <Group
-              title={t("Setlist.ssBasis")}
-              range={formatOffsetRange(result.data.ssMin, result.data.ssMax, t)}
-              items={result.data.ssChallenge}
-              page={ssPage}
-              totalPages={result.data.ssTotalPages}
-              onPage={setSsPage}
-              addedIds={addedIds}
-              full={full}
-              pendingId={add.isPending ? add.variables?.songDifficultyId : undefined}
-              onAdd={(item) => add.mutate(item)}
-            />
-          ) : null}
+          <div className="flex flex-col gap-2 px-3 pb-2 pt-2.5">
+            {starter ? (
+              <p className="break-keep text-xs text-fg-sub">
+                {t.rich("Setlist.starterNote", { n: (c) => <span className="font-num text-fg">{c}</span>, tier: formatTier(result.data.baseTier, t) })}
+              </p>
+            ) : (
+              <>
+                {adjusting ? <RecommendRangeForm current={result.data} onDone={() => setAdjusting(false)} /> : null}
+                <SetlistSegment
+                  label={t("Setlist.goalAria")}
+                  value={goal}
+                  onChange={setGoal}
+                  items={[
+                    { value: "ss", label: goalLabel(t("Setlist.ssBasis"), result.data.ssMin, result.data.ssMax) },
+                    { value: "s", label: goalLabel(t("Setlist.sBasis"), result.data.sMin, result.data.sMax) },
+                  ]}
+                />
+                {result.data.customRange && !adjusting ? <p className="text-xs text-fg-sub">{t("Setlist.customRange")}</p> : null}
+              </>
+            )}
+            {full ? <p className="break-keep text-xs text-fg-sub">{t("Setlist.limitFull", { limit: SETLIST_LIMIT })}</p> : null}
+          </div>
           <Group
-            title={t("Setlist.sBasis")}
-            range={result.data.status === "STARTER" ? t("Setlist.starterRange", { tier: formatTier(result.data.baseTier, t) }) : formatOffsetRange(result.data.sMin, result.data.sMax, t)}
-            items={result.data.sFill}
-            page={sPage}
-            totalPages={result.data.sTotalPages}
-            onPage={setSPage}
+            key={shown}
+            title={shown === "ss" ? t("Setlist.ssBasis") : t("Setlist.sBasis")}
+            items={shown === "ss" ? result.data.ssChallenge : result.data.sFill}
+            page={shown === "ss" ? ssPage : sPage}
+            totalPages={shown === "ss" ? result.data.ssTotalPages : result.data.sTotalPages}
+            onPage={shown === "ss" ? setSsPage : setSPage}
             addedIds={addedIds}
             full={full}
             pendingId={add.isPending ? add.variables?.songDifficultyId : undefined}
@@ -133,7 +140,6 @@ export function SetlistRecommend({ userId, addedIds, full }: { userId: number; a
 
 function Group({
   title,
-  range,
   items,
   page,
   totalPages,
@@ -144,7 +150,6 @@ function Group({
   onAdd,
 }: {
   title: string;
-  range: string;
   items: readonly RecommendationItem[];
   page: number;
   totalPages: number;
@@ -155,69 +160,57 @@ function Group({
   onAdd: (item: RecommendationItem) => void;
 }) {
   const t = useTranslations();
-  const jackets = useJackets();
-  // 서버가 근거 있는 줄을 앞에 두고 준다. 근거 있는 줄이 이 쪽에 하나라도 있을 때만 두 소제목으로 나눈다(없으면 예전 모양 그대로)
+  // 서버가 근거 있는 줄을 앞에 두고 준다. 근거 있는 줄이 이 쪽에 하나라도 있을 때만 두 소제목으로 나눈다
   const hasPeer = items.some((item) => item.reason === "PEER_TIER");
   return (
-    <div className="flex flex-col gap-1">
-      <h3 className="text-xs font-bold text-fg-sub">
-        {title} <span className="font-normal text-fg-dim">({range})</span>
-      </h3>
+    <>
       {items.length === 0 ? (
-        <p className="text-sm text-fg-dim">{t("Setlist.recEmpty")}</p>
+        <p className="px-3.5 pb-4 pt-1 text-sm text-fg-sub">{t("Setlist.recEmpty")}</p>
       ) : (
-        <ul aria-label={t("Setlist.recGroupAria", { title })} className="flex flex-col">
+        <ul aria-label={t("Setlist.recGroupAria", { title })}>
           {items.map((item, index) => {
             const added = addedIds.has(item.songDifficultyId);
-            const stage = item.mine?.stage ?? null;
             const peer = item.reason === "PEER_TIER";
             // 소제목은 목록 항목이 아니라서 role="presentation"(세는 줄 수에 들지 않는다)
             const subHead = !hasPeer ? null : index === 0 && peer ? "peer" : !peer && items[index - 1]?.reason === "PEER_TIER" ? "near" : null;
             return (
               <Fragment key={item.songDifficultyId}>
-              {subHead ? (
-                <li role="presentation" className="px-1 pb-1 pt-2 text-[11px] font-bold text-fg-sub first:pt-0">
-                  {subHead === "peer" ? t("Setlist.peerGroupTitle") : t("Setlist.nearGroupTitle")}{" "}
-                  <span className="font-normal text-fg-dim">· {subHead === "peer" ? t("Setlist.peerGroupNote") : t("Setlist.nearGroupNote")}</span>
-                </li>
-              ) : null}
-              <ChartLine
-                className="border-t border-row-line first:border-t-0"
-                jacket={jackets.visible ? { url: jackets.urlOf(item.songId) } : null}
-                pattern={item.pattern}
-                tier={item.tier}
-                title={item.title}
-                // 곡명을 누르면 곡 상세(그 채보)로 간다. 담기 전에 곡 정보를 볼 수 있게(2026-10-27)
-                href={`/songs/${item.songId}?from=table&chart=${item.songDifficultyId}`}
-                part={item.part}
-                difficulty={item.difficulty}
-                level={item.level}
-                foot={item.reason ? <PeerReason item={item} /> : undefined}
-                // 오른쪽: 내 랭크·달성률 알약(기록이 없으면 `–`) 위, `담기`/`담김` 아래. 줄이 좁아서(카드 안 360px) 버튼을 알약 아래에 쌓는다.
-                // 보이는 높이 26px, ::after로 눌리는 영역만 사방 6px 넓힌다. `담김`은 초록 테두리 + 초록 글자(글자로도 구분된다)
-                aside={
-                  <div className="flex w-[72px] shrink-0 flex-col items-end gap-1.5">
-                    <StageRatePill stage={stage} rate={item.mine?.rate} />
+                {subHead ? (
+                  <li role="presentation" className="border-t border-row-line px-3.5 pb-0.5 pt-2 text-[11px] font-bold text-fg-sub first:border-t-0 first:pt-0">
+                    {subHead === "peer" ? t("Setlist.peerGroupTitle") : t("Setlist.nearGroupTitle")}{" "}
+                    <span className="font-normal text-fg-dim">· {subHead === "peer" ? t("Setlist.peerGroupNote") : t("Setlist.nearGroupNote")}</span>
+                  </li>
+                ) : null}
+                <SetlistLine
+                  chart={item}
+                  // 곡명을 누르면 곡 상세(그 채보)로 간다. 담기 전에 곡 정보를 볼 수 있게(2026-10-27)
+                  href={`/songs/${item.songId}?from=table&chart=${item.songDifficultyId}`}
+                  showMine
+                  foot={item.reason ? <PeerReason item={item} plain /> : undefined}
+                  aside={
                     <button
                       type="button"
                       disabled={added || full || pendingId === item.songDifficultyId}
                       onClick={() => onAdd(item)}
                       aria-label={added ? t("Setlist.addedAria", { title: item.title }) : t("Setlist.addAria", { title: item.title })}
-                      className={`relative flex h-[26px] w-full items-center justify-center rounded-md border px-1 text-xs after:absolute after:-inset-1.5 after:content-[''] ${
-                        added ? "border-done text-done-text" : "border-ctl text-fg enabled:hover:bg-table-head disabled:text-disabled"
+                      className={`motion-press flex min-h-11 min-w-[52px] shrink-0 items-center justify-center whitespace-nowrap rounded-[11px] px-2.5 text-[13px] font-bold ${
+                        added ? "border border-ctl text-fg" : "bg-chip-on-bg text-chip-on-fg disabled:border disabled:border-ctl disabled:bg-transparent disabled:text-disabled"
                       }`}
                     >
                       {added ? t("Setlist.addedMark") : t("Setlist.addBtn")}
                     </button>
-                  </div>
-                }
-              />
+                  }
+                />
               </Fragment>
             );
           })}
         </ul>
       )}
-      <Pager page={page} totalPages={totalPages} onChange={onPage} />
-    </div>
+      {totalPages > 1 ? (
+        <div className="border-t border-row-line py-3">
+          <Pager page={page} totalPages={totalPages} onChange={onPage} />
+        </div>
+      ) : null}
+    </>
   );
 }

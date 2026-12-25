@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { koT as t } from "@/i18n/ko-translator";
-import type { SetlistItemResponse } from "@/lib/api-types";
-import { doneCount, formatOffsetRange, formatTierOffset } from "@/lib/setlist";
+import type { ChartRowResponse, SetlistItemResponse } from "@/lib/api-types";
+import { doneCount, formatGoalRange, groupBySong } from "@/lib/setlist";
 
 function item(id: number, done: boolean): SetlistItemResponse {
   return {
@@ -17,16 +16,24 @@ describe("doneCount", () => {
   });
 });
 
-describe("추천 범위 표기", () => {
-  it("부호가 보이게 쓴다(음수는 평균보다 쉬운 곡)", () => {
-    expect(formatTierOffset(-0.6)).toBe("\u22120.6");
-    expect(formatTierOffset(0.4)).toBe("+0.4");
-    expect(formatTierOffset(0)).toBe("\u00b10");
-    expect(formatTierOffset(-0.25)).toBe("\u22120.25");
+describe("formatGoalRange", () => {
+  it("평균 + 하한 ~ 상한 안의 0.1 단위만 적는다(하한 올림, 상한 내림)", () => {
+    expect(formatGoalRange(6.2, -0.6, -0.1)).toBe("5.6~6.1");
+    expect(formatGoalRange(5.67, -0.6, -0.1)).toBe("5.1~5.5"); // 5.07~5.57
+    expect(formatGoalRange(5.7, 0.1, 0.5)).toBe("5.8~6.2"); // 소수 오차가 있어도 끝 값이 빠지지 않는다
   });
 
-  it("범위를 `평균 하한 ~ 상한`으로 쓴다", () => {
-    expect(formatOffsetRange(-0.6, -0.1, t)).toBe("평균 \u22120.6 ~ \u22120.1");
-    expect(formatOffsetRange(-0.1, 0.4, t)).toBe("평균 \u22120.1 ~ +0.4");
+  it("한 칸이면 숫자 하나, 0.1 단위가 하나도 없으면 계산한 값 그대로", () => {
+    expect(formatGoalRange(5.67, 0, 0.1)).toBe("5.7");
+    expect(formatGoalRange(5.62, 0, 0.05)).toBe("5.62~5.67");
+  });
+});
+
+describe("groupBySong", () => {
+  const row = (id: number, songId: number): ChartRowResponse => ({ songDifficultyId: id, songId, title: `곡${songId}`, addedVersion: null, part: "GUITAR", difficulty: "MASTER", level: 9, mine: null });
+
+  it("떨어져 있어도 같은 곡이면 처음 나온 자리에 모은다", () => {
+    const songs = groupBySong([row(1, 10), row(2, 20), row(3, 10)]);
+    expect(songs.map((s) => [s.songId, s.charts.map((c) => c.songDifficultyId)])).toEqual([[10, [1, 3]], [20, [2]]]);
   });
 });

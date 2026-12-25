@@ -37,6 +37,15 @@ export function parseRatingTab(value: string | null | undefined): RatingTabKey {
   return RATING_TAB_KEYS.find((key) => key === value) ?? "list";
 }
 
+/**
+ * `세트리스트` 안의 탭(`담은 곡 | 추천`). 첫 값이 기본이고 주소에는 `?tab=list&sub=recommend`로 쓴다(2026-12-25).
+ * lg 이상은 두 칸을 나란히 보여 줘서 탭이 없지만, 폭이 바뀌어도 고른 값은 주소에 남는다.
+ */
+export type SetlistTabKey = "mine" | "recommend";
+
+/** 세트리스트의 추천 탭으로 바로 가는 주소 */
+export const SETLIST_RECOMMEND_HREF = "/me?tab=list&sub=recommend";
+
 export interface MyPageSubViewItem {
   /** 기본(첫) 항목은 null */
   value: MyPageSubView | null;
@@ -78,6 +87,8 @@ export interface MyPageState {
   view: MyPageSubView | null;
   /** `내 레이팅`에서 고른 탭. 없으면 기본(`list`)이다. 다른 탭·`분석`에서는 쓰지 않는다. */
   ratingTab?: RatingTabKey;
+  /** `세트리스트`에서 고른 탭. 없으면 기본(`mine`, 담은 곡)이다. */
+  setlistTab?: SetlistTabKey;
 }
 
 export const DEFAULT_MY_PAGE_STATE: MyPageState = { tab: "rating", axis: "tier", view: null };
@@ -98,6 +109,7 @@ export function myPageStateFromParams(params: URLSearchParams): MyPageState {
   const ratingTab = parseRatingTab(params.get("sub"));
   // `sub`는 `내 레이팅`에서만 뜻이 있다. 기본 탭이면 상태에도 적지 않는다(주소와 같은 규칙)
   if (tab === "rating" && view === null && ratingTab !== "list") return { tab, axis, view, ratingTab };
+  if (tab === "list" && view === null && params.get("sub") === "recommend") return { tab, axis, view, setlistTab: "recommend" };
   return { tab, axis, view };
 }
 
@@ -112,7 +124,7 @@ export function isLegacyMyPageQuery(params: URLSearchParams): boolean {
 
 /**
  * 기본값(레이팅 탭, 통계의 난이도 기준, 기본 하위 전환, 레이팅 안의 첫 탭)은 주소에 쓰지 않는다.
- * 기준(axis)은 통계 탭일 때만, view는 그 탭에 있는 하위 전환일 때만, sub는 `내 레이팅`일 때만 쓴다.
+ * 기준(axis)은 통계 탭일 때만, view는 그 탭에 있는 하위 전환일 때만, sub는 `내 레이팅`과 `세트리스트`일 때만 쓴다.
  */
 export function myPageStateToQuery(state: MyPageState): string {
   const params = new URLSearchParams();
@@ -125,6 +137,8 @@ export function myPageStateToQuery(state: MyPageState): string {
   } else if (state.tab === "rating" && state.ratingTab && state.ratingTab !== "list") {
     params.set("tab", "rating");
     params.set("sub", state.ratingTab);
+  } else if (state.tab === "list" && state.setlistTab === "recommend") {
+    params.set("sub", state.setlistTab);
   }
   return params.toString();
 }
