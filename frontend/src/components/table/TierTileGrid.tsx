@@ -39,7 +39,9 @@ function FullStageMark({ stage }: { stage: FullStage }) {
 }
 
 /**
- * 서열표 첫 화면의 난이도 타일 격자(3열, 480px 이상 4열). 타일 하나가 난이도 하나이고 누르면 그 난이도 폴더(/table/folder/{tier})로 간다.
+ * 서열표 첫 화면의 난이도 타일 격자(3열, 480px 이상 4열, 640px 이상 6열, 1024px 이상 8열).
+ * 넓은 화면에서는 칸이 늘어난 만큼 글자도 키운다(1024px 이상 숫자 24px, 아래 글자 13px).
+ * 타일 하나가 난이도 하나이고 누르면 그 난이도 폴더(/table/folder/{tier})로 간다.
  * 컴팩트 타일(2026-11-21, D92, 시안 Tier35 C안): 가운데 난이도 숫자 · 아래 `기록/전체`(기록이 없으면 `기록 없음`) · 맨 아래 가장자리에 3px 단계 분포 막대(홈 StageBar와 같은 색).
  * - 진행 정도는 막대가 말한다(예전의 타일이 진해지는 색조는 없앴다). 기록이 0인 타일은 점선 윤곽 + 흐린 글자.
  * - 전곡 기록 타일(홈과 같은 isDone): 위쪽 가장자리 전폭 3px 선(가장 낮은 단계 색, 약한 빛 번짐) + 숫자가 단계 글자색 + 옅은 배경(그 단계 색, --st-tile) + 기록 수 옆 `S↑`(EXC는 `EXC`).
@@ -104,7 +106,7 @@ export function TierTileGrid({
     ? t(order === "hard" ? "tilesFoldHigher" : "tilesFoldLower", { count: folded.length, from: range.from, to: range.to })
     : "";
   return (
-    <ul aria-label={label} className="grid grid-cols-3 gap-2 min-[480px]:grid-cols-4">
+    <ul aria-label={label} className="grid grid-cols-3 gap-2 min-[480px]:grid-cols-4 min-[640px]:grid-cols-6 min-[1024px]:grid-cols-8 min-[1024px]:gap-2.5">
       {range ? (
         <li className="col-span-full">
           <button
@@ -139,7 +141,7 @@ export function TierTileGrid({
               // data-stage는 이 타일 안의 --st-bar/--st-text를 정한다(위쪽 선·숫자·`S↑` 글자). relative·overflow-hidden: 위쪽 선과 아래 막대를 둥근 모서리 안에 가둔다.
               // 평균 타일은 주황 outline(border를 키우면 높이가 달라진다). 빛남 막(::after)이 position 기준이 되도록 relative
               data-stage={fullStage ?? undefined}
-              className={`relative flex flex-col overflow-hidden rounded-xl border px-1 pt-2 hover:opacity-90 ${
+              className={`relative flex flex-col overflow-hidden rounded-xl border px-1 pt-2 hover:opacity-90 min-[1024px]:pt-3.5 ${
                 fullStage ? "[background:var(--st-tile),var(--card)]" : "bg-card"
               } ${tile.recorded === 0 ? "border-dashed border-line" : "border-line"} ${
                 isAverage ? `outline outline-2 -outline-offset-1 outline-weak ${intro && !reduced ? "tile-glow" : ""}` : ""
@@ -153,10 +155,10 @@ export function TierTileGrid({
                   className="stage-bar absolute inset-x-0 top-0 h-[3px] shadow-[0_1px_8px_var(--st-text)]"
                 />
               ) : null}
-              <span className={`text-center font-num text-lg font-bold leading-none ${numberColor}`}>{tile.tier.toFixed(1)}</span>
+              <span className={`text-center font-num text-lg font-bold leading-none min-[640px]:text-xl min-[640px]:leading-none min-[1024px]:text-2xl min-[1024px]:leading-none ${numberColor}`}>{tile.tier.toFixed(1)}</span>
               {/* 숫자 사이의 공백: 화면 배치에는 영향이 없고, 읽기 프로그램·접근성 이름이 `5.8 4/10`으로 나뉘어 읽히게 한다 */}
               {" "}
-              <span className="mt-0.5 flex items-baseline justify-center gap-1 font-num text-[10px] leading-3">
+              <span className="mt-0.5 flex items-baseline justify-center gap-1 font-num text-[10px] leading-3 min-[640px]:text-[11px] min-[1024px]:mt-1.5 min-[1024px]:text-[13px] min-[1024px]:leading-4">
                 {tile.recorded === 0 ? (
                   <span className="text-fg-dim">{t("tilesNoRecord")}</span>
                 ) : (
@@ -169,7 +171,7 @@ export function TierTileGrid({
               {done ? <span className="sr-only">{" "}{t("tilesDone")}</span> : null}
               {isAverage ? <span className="sr-only">{" "}{t("tilesMyAverage")}</span> : null}
               {/* 단계 분포 막대: 타일 아래 가장자리에 좌우 끝까지(-mx-1 = 타일 안쪽 여백만큼). 기록 없는 부분은 바탕색 */}
-              <span aria-hidden="true" className="-mx-1 mt-1.5 block">
+              <span aria-hidden="true" className="-mx-1 mt-1.5 block min-[1024px]:mt-2.5">
                 <StageBar counts={tile} total={tile.total} className="h-[3px]" />
               </span>
             </Link>
