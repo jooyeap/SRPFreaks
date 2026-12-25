@@ -24,9 +24,20 @@ export function RivalRecordsCard({ viewerId, songDifficultyId }: { viewerId: num
   if (!Array.isArray(data) || data.length === 0) {
     return null;
   }
+  // 제목 오른쪽의 `1승 1패`(비긴 기록이 있으면 `1무`까지). 둘 다 기록한 라이벌만 센다
+  const played = data.flatMap((r) => (r.diff === null ? [] : [r.diff]));
+  const ties = played.filter((diff) => diff === 0).length;
+  const summary = [
+    `${played.filter((diff) => diff > 0).length}${t("win")}`,
+    `${played.filter((diff) => diff < 0).length}${t("lose")}`,
+    ...(ties > 0 ? [`${ties}${t("tie")}`] : []),
+  ].join(" ");
   return (
     <section aria-label={t("recordsTitle")} className={`flex flex-col gap-0.5 ${SONG_CARD}`}>
-      <h2 className={SONG_CARD_TITLE}>{t("recordsTitle")}</h2>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className={SONG_CARD_TITLE}>{t("recordsTitle")}</h2>
+        {played.length > 0 ? <p className="font-num text-xs text-fg-sub">{summary}</p> : null}
+      </div>
       <ul>
         {data.map((r) => {
           const state = r.diff === null ? null : r.diff > 0 ? "win" : r.diff < 0 ? "lose" : "tie";

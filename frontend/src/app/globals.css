@@ -249,6 +249,16 @@ body {
   border-color: color-mix(in srgb, var(--st-text) 38%, transparent);
   background-image: linear-gradient(90deg, color-mix(in srgb, var(--st-text) 20%, transparent), transparent 85%);
 }
+/*
+ * 곡 상세 `서열표` 탭의 단계별 개수 칸(2026-12-25): 단계 색을 카드색에 옅게 섞은 배경.
+ * 불투명하게 섞어서 강조한 줄 위에서도 배경이 같다.
+ * 라이트 테마는 단계 글자색만으로는 대비 4.5가 안 되는 단계가 있어 기본 글자색을 섞어 진하게 한다.
+ */
+.stage-cell { background: color-mix(in srgb, var(--st-text) 20%, var(--card)); color: var(--stage-cell-fg, var(--st-text)); }
+:root[data-theme="light"] .stage-cell { --stage-cell-fg: color-mix(in srgb, var(--st-text) 75%, var(--fg)); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .stage-cell { --stage-cell-fg: color-mix(in srgb, var(--st-text) 75%, var(--fg)); }
+}
 /* 내 기록 막대의 빈 부분 */
 .stage-track { background: color-mix(in srgb, var(--fg) 12%, transparent); }
 /*

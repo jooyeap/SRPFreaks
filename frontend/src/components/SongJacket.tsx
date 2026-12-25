@@ -49,6 +49,7 @@ export function SongJacket({
   className = "",
   children,
   badge,
+  collapse,
 }: {
   url?: string | null;
   title?: string;
@@ -56,10 +57,12 @@ export function SongJacket({
   children?: React.ReactNode;
   /** 재킷 왼쪽 위 모서리에 걸쳐 놓을 표지(속성 칩 등). 있으면 바깥 상자가 overflow visible이 된다. */
   badge?: React.ReactNode;
+  /** 곡 상세 머리에서 스크롤에 따라 움직일 때의 이름(`data-collapse`, use-collapsing-header) */
+  collapse?: string;
 }) {
   if (badge) {
     return (
-      <div className={`relative shrink-0 ${className}`}>
+      <div data-collapse={collapse} className={`relative shrink-0 ${className}`}>
         <div aria-hidden={url ? undefined : true} className="absolute inset-0 overflow-hidden rounded-[inherit] bg-jacket">
           {url ? <JacketImg url={url} title={title} /> : null}
           {children}
@@ -69,7 +72,7 @@ export function SongJacket({
     );
   }
   return (
-    <div aria-hidden={url ? undefined : true} className={`relative shrink-0 overflow-hidden bg-jacket ${className}`}>
+    <div data-collapse={collapse} aria-hidden={url ? undefined : true} className={`relative shrink-0 overflow-hidden bg-jacket ${className}`}>
       {url ? <JacketImg url={url} title={title} /> : null}
       {children}
     </div>

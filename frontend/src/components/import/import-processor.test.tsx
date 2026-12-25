@@ -135,13 +135,13 @@ describe("가져오기 처리 모달(미리보기·저장·결과)", () => {
     await screen.findByText(/곡을 저장했습니다/);
   }
 
-  it("저장이 끝나고 기록할 수 있으면 `지금 레이팅 기록하기`를 보여 주고, 누르면 한 번만 기록한다", async () => {
+  it("저장이 끝나고 기록할 수 있으면 `지금 레이팅 저장하기`를 보여 주고, 누르면 한 번만 기록한다", async () => {
     snapshotStatus = { available: true, reason: null, replacesToday: false };
     await saveOne();
-    fireEvent.click(await screen.findByRole("button", { name: "지금 레이팅 기록하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "지금 레이팅 저장하기" }));
     await waitFor(() => expect(snapshotPosts).toBe(1));
     // 기록하고 나면 오늘은 더 할 수 없으니 버튼이 사라진다
-    await waitFor(() => expect(screen.queryByRole("button", { name: "지금 레이팅 기록하기" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "지금 레이팅 저장하기" })).toBeNull());
   });
 
   it("오늘 이미 기록했으면 `오늘 기록 갱신`으로 보이고 누르면 오늘 기록을 덮어쓴다", async () => {
@@ -154,7 +154,7 @@ describe("가져오기 처리 모달(미리보기·저장·결과)", () => {
   it("점수가 같아 기록할 수 없으면 버튼을 보이지 않는다", async () => {
     snapshotStatus = { available: false, reason: "NO_CHANGE", replacesToday: false };
     await saveOne();
-    expect(screen.queryByRole("button", { name: "지금 레이팅 기록하기" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "지금 레이팅 저장하기" })).toBeNull();
     expect(snapshotPosts).toBe(0);
   });
 
@@ -173,7 +173,7 @@ describe("가져오기 처리 모달(미리보기·저장·결과)", () => {
     renderIt();
     fireEvent.click(await screen.findByRole("button", { name: "2곡 저장" }));
     expect(await screen.findByText("저장된 기록이 없습니다")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "지금 레이팅 기록하기" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "지금 레이팅 저장하기" })).toBeNull();
   });
 
   it("취소하면 받은 플레이를 비운다", async () => {

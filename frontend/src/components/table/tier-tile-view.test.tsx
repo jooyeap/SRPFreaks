@@ -191,7 +191,7 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("정렬: 어려운 순");
   });
 
-  it("필터 아이콘으로 필터를 열고(걸린 조건 수 표시), 바꾸면 서버에 다시 묻지 않고 타일의 기록/전체가 바뀐다", async () => {
+  it("필터 아이콘으로 필터를 열고, 바꾸면 서버에 다시 묻지 않고 타일의 기록/전체가 바뀐다", async () => {
     // 5.8: 상 2곡(기록 1) + 하 2곡(기록 0). 기본 필터(상·중)에서는 1/2, 추천 `전체`로 풀면 1/4
     const mixed = tier(5.8, 1, 2);
     const low = tier(5.8, 0, 2, "하");
@@ -207,12 +207,17 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(button).toHaveAccessibleName("필터 1개 적용"); // 기본 필터(추천 상·중)도 걸린 조건이다
-    expect(button).toHaveTextContent("1");
+    expect(button).toHaveAccessibleName("필터"); // 처음 값(추천 상·중)은 세지 않는다
+    expect(button).toHaveTextContent("");
     expect(screen.getByText("속성은 SRN+ 옵션 사용 기준")).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("group", { name: "추천" })).getByRole("button", { name: "전체" }));
     expect(screen.getByRole("link", { name: /^5\.8/ })).toHaveTextContent("1/4");
-    expect(button).toHaveAccessibleName("필터"); // 풀면 숫자가 사라진다
+    expect(button).toHaveAccessibleName("필터"); // 푼 것도 건 조건이 아니다
+    fireEvent.click(within(screen.getByRole("group", { name: "추천" })).getByRole("button", { name: "상" }));
+    expect(button).toHaveAccessibleName("필터 1개 적용");
+    expect(button).toHaveTextContent("1");
+    fireEvent.click(within(screen.getByRole("group", { name: "속성" })).getByRole("button", { name: "단일" }));
+    expect(button).toHaveAccessibleName("필터 2개 적용");
     expect(fetchMock.mock.calls.length).toBe(before);
   });
 
