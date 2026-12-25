@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { BarFill } from "@/components/BarFill";
 import { Collapse } from "@/components/Collapse";
+import { StageCells } from "@/components/mypage/StageCells";
 import { StageBar } from "@/components/table/StageBar";
-import { groupStage, visibleChipsOf } from "@/components/table/TierGroupSection";
+import { groupStage } from "@/components/table/TierGroupSection";
 import type { RateBucketKey, RateFolderResponse } from "@/lib/api-types";
 import {
   bucketBadges,
@@ -20,6 +21,7 @@ import {
   formatFolderAverage,
   type StatsAxis,
 } from "@/lib/rate-folders";
+import { EMPTY_MARK } from "@/lib/format";
 import { stagger } from "@/lib/motion";
 import { useTranslations } from "next-intl";
 
@@ -35,22 +37,70 @@ const BUCKET_CHIP: Record<RateBucketKey, string> = {
 };
 
 /**
- * 폴더(레벨 폴더 또는 서열표 난이도) 하나: 접힌 머리에 제목, `기록 n/전체`, 평균(includeZero가 `0% 포함/미포함`을 정한다), 단계 분포 막대와 EXC/FC/SS/S+/S/S 미만 칩, 펼치면 달성률 구간 7개(막대 + 개수)가 나온다.
+ * 폴더 한 줄의 내용(48px): 이름 · 단계 막대 · `기록/전체` · 평균 · 끝 표시. 모바일 목록과 데스크톱 왼쪽 목록이 같이 쓴다.
+ * 폴더의 채보를 모두 플레이했고 모두 같은 단계 이상이면 숫자 아래에 `SS↑`처럼 적는다(색만으로 전달하지 않는다).
+ * 막대는 장식이다. 단계별 개수는 펼친 안(데스크톱은 오른쪽 상세)에 글자로 있다.
+ */
+export function FolderRowContent({
+  axis,
+  folder,
+  includeZero,
+  index,
+  end,
+}: {
+  axis: StatsAxis;
+  folder: RateFolderResponse;
+  includeZero: boolean;
+  index?: number;
+  /** 줄 끝의 장식 글자(`▾` 등) */
+  end: string;
+}) {
+  const t = useTranslations("MyPage");
+  const tRoot = useTranslations(); // folderLabel은 전체 문구 사전을 받는다
+  const counts = folderStageCounts(folder);
+  const reached = groupStage(counts);
+  const average = folderAverage(folder, includeZero);
+  return (
+    <span className={`grid min-h-12 w-full items-center gap-[9px] px-3.5 ${axis === "level" ? "grid-cols-[74px_minmax(0,1fr)_auto_54px_10px]" : "grid-cols-[40px_minmax(0,1fr)_48px_54px_10px]"}`}>
+      <span className={`whitespace-nowrap font-num font-bold text-fg ${axis === "level" ? "text-[13px]" : "text-base"}`}>{folderLabel(axis, folder.key, tRoot)}</span>
+      <StageBar counts={counts} total={folder.total} className="stage-track h-[7px]" motionKey={`folder:${axis}:${folder.key}`} motionIndex={index} />
+      <span className="flex flex-col items-end whitespace-nowrap font-num text-xs leading-tight text-fg-sub">
+        <span>
+          <span className="sr-only">{t("rowRecorded")} </span>
+          {folder.recorded}/{folder.total}
+        </span>
+        {reached ? (
+          <span data-stage={reached} className="stage-text text-[10px] font-bold">
+            <span className="sr-only">{t("allAtLeast", { stage: reached })}</span>
+            <span aria-hidden="true">{reached === "EXC" ? reached : `${reached}↑`}</span>
+          </span>
+        ) : null}
+      </span>
+      <span className="text-right font-num text-sm font-bold text-fg">
+        <span className="sr-only">{t("rowAverage")} </span>
+        {average === null ? EMPTY_MARK : `${average.toFixed(1)}%`}
+      </span>
+      <span aria-hidden="true" className="text-[11px] text-fg-dim">
+        {end}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * 폴더(레벨 폴더 또는 서열표 난이도) 한 줄. 누르면 그 자리에서 단계별 개수와 달성률 구간 7개가 펼쳐진다.
  * 구간을 누르면 그 폴더·구간의 채보 목록 화면으로 간다.
- * 폴더의 채보를 모두 플레이했고 모두 같은 단계 이상이면 그 단계(S/S+/SS/FC/EXC) 색으로 머리가 밝아진다(곡 목록·서열표 묶음과 같은 규칙).
- * 색만으로 구분하지 않도록 개수와 구간 이름이 글자로 같이 있다. 막대는 장식이라 aria-hidden이다.
- * 95~100% 구간에는 막대 아래에 MAX(100.00)와 FC(풀콤보, 100 미만) 개수를 뱃지로 따로 보인다.
+ * 줄의 평균은 소수 첫째 자리로 줄여 적고, 정확한 값(둘째 자리)은 펼친 안에 있다(2026-12-25, 시안 stats-3 B안).
  */
 export function RateFolderCard({ axis, folder, includeZero, index }: { axis: StatsAxis; folder: RateFolderResponse; includeZero: boolean; index?: number }) {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
   const title = folderLabel(axis, folder.key, t);
-  const counts = folderStageCounts(folder);
-  const reached = groupStage(counts);
+  const reached = groupStage(folderStageCounts(folder));
   const bodyId = `rate-folder-${axis}-${folder.key.toFixed(2)}`;
 
   return (
-    <section aria-label={t("MyPage.folderAria", { axis, title })} className="overflow-hidden rounded-2xl border border-line bg-card">
+    <section aria-label={t("MyPage.folderAria", { axis, title })} className="border-b border-row-line last:border-b-0">
       <h3>
         <button
           type="button"
@@ -58,55 +108,37 @@ export function RateFolderCard({ axis, folder, includeZero, index }: { axis: Sta
           aria-controls={bodyId}
           onClick={() => setOpen((v) => !v)}
           data-stage={reached ?? undefined}
-          className={`relative flex w-full flex-col gap-2 py-3 pl-4 pr-3 text-left ${reached ? "stage-tint" : ""}`}
+          className={`relative flex w-full text-left hover:bg-table-head ${reached ? "stage-tint" : ""}`}
         >
           {reached ? <span className="stage-bar absolute inset-y-0 left-0 w-1" aria-hidden="true" /> : null}
-          <span className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-num text-lg font-semibold text-fg">
-              {title} <span className="ml-1 text-sm font-normal text-fg-sub">{t("Songs.chartCount", { count: folder.total })}</span>
-            </span>
-            {/* 모두 달성한 폴더는 단계 글자도 같이 보인다(색만으로 전달하지 않는다) */}
-            {reached ? (
-              <span data-stage={reached} className="stage-text font-num text-xs font-bold">
-                {t("MyPage.allAtLeast", { stage: reached })}
-              </span>
-            ) : null}
-            <span className="ml-auto flex items-baseline gap-2 text-sm text-fg-sub">
-              <span className="text-xs text-fg-dim">
-                {t("MyPage.recordedCount", { recorded: folder.recorded, total: folder.total })}
-              </span>
-              <span>
-                {t.rich("MyPage.averageRich", { n: (c) => <span className="font-num font-semibold text-fg">{c}</span>, value: formatFolderAverage(folderAverage(folder, includeZero)) })}
-              </span>
-              <span aria-hidden="true" className="text-fg-dim">
-                {open ? "▴" : "▾"}
-              </span>
-            </span>
-          </span>
-          {/* 폴더 전체의 단계 분포: 막대(장식) + 같은 숫자를 글자 칩으로 오른쪽에 모아 보인다 */}
-          <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5">
-            <StageBar counts={counts} total={folder.total} className="h-2 min-w-24 flex-1" motionKey={`folder:${axis}:${folder.key}`} motionIndex={index} />
-            {/* 칩이 6개(S+ 포함)가 되어, 360px에서 두 자리 수 여섯 개가 한 줄에 들어가게 모바일만 여백과 글자를 줄인다. 세 자리 수처럼 넘치면 줄이 바뀐다 */}
-            <span className="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-1.5">
-              {visibleChipsOf(counts).map((chip) => (
-                <span
-                  key={chip.key}
-                  data-stage={chip.stage ?? undefined}
-                  className={`whitespace-nowrap rounded-lg border border-ctl px-1 py-0.5 text-[11px] sm:px-2 sm:text-xs ${
-                    chip.count === 0 ? "text-fg-faint" : chip.stage ? "stage-text" : "text-fg-sub"
-                  }`}
-                >
-                  {chip.stage ? chip.label : t("Progress.belowS")} <span className="font-num">{chip.count}</span>
-                </span>
-              ))}
-            </span>
-          </span>
+          <FolderRowContent axis={axis} folder={folder} includeZero={includeZero} index={index} end={open ? "▴" : "▾"} />
         </button>
       </h3>
       <Collapse open={open} id={bodyId}>
-        {() => <BucketList axis={axis} folder={folder} />}
+        {() => (
+          <div className="border-t border-row-line bg-table-head/40">
+            <FolderFigures folder={folder} includeZero={includeZero} className="px-3.5 pt-3" />
+            <BucketList axis={axis} folder={folder} />
+          </div>
+        )}
       </Collapse>
     </section>
+  );
+}
+
+/** 펼친 폴더의 머리: `기록 n/전체`와 정확한 평균, 단계별 개수 6칸 */
+export function FolderFigures({ folder, includeZero, className = "" }: { folder: RateFolderResponse; includeZero: boolean; className?: string }) {
+  const t = useTranslations("MyPage");
+  return (
+    <div className={`flex flex-col gap-2 ${className}`}>
+      <p className="flex items-baseline justify-between gap-3 text-xs text-fg-sub">
+        <span>{t("recordedCount", { recorded: folder.recorded, total: folder.total })}</span>
+        <span>
+          {t.rich("averageRich", { n: (c) => <span className="font-num font-semibold text-fg">{c}</span>, value: formatFolderAverage(folderAverage(folder, includeZero)) })}
+        </span>
+      </p>
+      <StageCells counts={folderStageCounts(folder)} />
+    </div>
   );
 }
 
@@ -114,7 +146,7 @@ export function RateFolderCard({ axis, folder, includeZero, index }: { axis: Sta
  * 달성률 구간 7개(막대 + 개수) 목록. 모바일 아코디언과 데스크톱 우측 상세가 같이 쓴다. 구간을 누르면 채보 목록 화면으로 간다.
  * className으로 배치(세로 목록 / 2열 격자)만 바꾼다.
  */
-export function BucketList({ axis, folder, className = "flex flex-col gap-1.5 border-t border-row-line p-2.5" }: { axis: StatsAxis; folder: RateFolderResponse; className?: string }) {
+export function BucketList({ axis, folder, className = "flex flex-col gap-1.5 p-2.5" }: { axis: StatsAxis; folder: RateFolderResponse; className?: string }) {
   const t = useTranslations();
   const title = folderLabel(axis, folder.key, t);
   const badges = bucketBadges(folder, "R95");

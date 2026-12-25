@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PatternRadarCard, PatternRadarView } from "@/components/mypage/PatternRadarCard";
+import { PatternRadarView } from "@/components/mypage/PatternRadarCard";
+import { TableStatsCards } from "@/components/mypage/TableStatsCards";
 import type { TableEntryResponse, TierGroupResponse } from "@/lib/api-types";
 import { patternStats } from "@/lib/pattern-radar";
 
@@ -24,42 +25,24 @@ afterEach(cleanup);
 describe("PatternRadarView (D127)", () => {
   const stats = patternStats([group([...many(1, "단일", 34, 92.4), ...many(100, "복합", 22, 88.1), ...many(200, "이중", 14, 79.8), ...many(300, "삼중", 3, 70.2)])]);
 
-  it("축마다 '속성 · N곡'과 평균, 5곡 미만은 흐린 글자와 빈 점", () => {
+  it("줄마다 속성·곡 수·평균, 5곡 미만은 빈 점과 '아직 적어요' (막대 목록은 없다)", () => {
     const { container } = render(<PatternRadarView stats={stats} />);
-    const single = container.querySelector('g[data-axis="단일"]')!;
-    expect(single).toHaveTextContent("단일 · 34곡");
-    expect(single).toHaveTextContent("92.4");
-    expect(single.getAttribute("data-few")).toBe("false");
-    const triple = container.querySelector('g[data-axis="삼중"]')!;
-    expect(triple).toHaveTextContent("삼중 · 3곡");
-    expect(triple.getAttribute("data-few")).toBe("true");
+    const rows = screen.getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual(["단일34곡92.4%", "복합22곡88.1%", "이중14곡79.8%", "삼중3곡아직 적어요70.2%"]);
+    expect(rows[0]).toHaveAttribute("data-few", "false");
+    expect(rows[3]).toHaveAttribute("data-few", "true");
+    expect(container.querySelector("[data-bar]")).toBeNull();
     expect(container.querySelector('circle[data-key="삼중"]')?.getAttribute("data-hollow")).toBe("true");
     expect(container.querySelector('circle[data-key="단일"]')?.getAttribute("data-hollow")).toBe("false");
-    expect(screen.getByRole("img")).toHaveAccessibleName(/속성별 달성률 레이더/);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/속성별 달성률 레이더: 단일 34곡 평균 92\.4/);
   });
 
-  it("줄: 곡 수 글자·평균, 5곡 미만은 '아직 적어요'", () => {
-    render(<PatternRadarView stats={stats} />);
-    const rows = screen.getAllByRole("listitem");
-    expect(rows).toHaveLength(4);
-    expect(within(rows[0]).getByText("34곡 플레이")).toBeInTheDocument();
-    expect(rows[0]).not.toHaveTextContent("아직 적어요");
-    expect(rows[3]).toHaveTextContent("3곡 플레이 · 아직 적어요");
-    expect(rows[3]).toHaveTextContent("70.2");
-  });
-
-  it("PC 크기: 레이더는 최대 폭이 있고, 2단 묶음 안에 레이더와 목록이 같이 있다", () => {
+  it("레이더는 작은 고정 폭이고 줄 목록과 나란하다. 안내 박스는 그 아래 전폭이다", () => {
     render(<PatternRadarView stats={stats} />);
     const radar = screen.getByRole("img");
-    const list = screen.getByRole("list");
-    expect(radar).toHaveClass("mx-auto", "w-full", "max-w-[26rem]");
+    expect(radar).toHaveClass("w-[140px]", "shrink-0");
     const layout = radar.parentElement!;
-    expect(layout).toHaveClass("flex-col", "md:grid", "md:grid-cols-2", "md:items-center");
-    expect(list.parentElement).toBe(layout);
-    // 위쪽 구분선은 한 단일 때만 있다
-    expect(list).toHaveClass("border-t", "md:border-t-0");
-    // 안내 박스는 2단 아래 전폭이다
-    expect(layout.querySelector("[data-hint]")).toBeNull();
+    expect(screen.getByRole("list").parentElement).toBe(layout);
     expect(layout.nextElementSibling).toHaveAttribute("data-hint", "삼중");
   });
 
@@ -79,17 +62,16 @@ describe("PatternRadarView (D127)", () => {
 
   it("기록이 없는 속성은 평균 –이고 레이더 점은 중심", () => {
     const { container } = render(<PatternRadarView stats={patternStats([group(many(1, "단일", 6, 90))])} />);
-    expect(container.querySelector('g[data-axis="삼중"]')).toHaveTextContent("–");
-    expect(screen.getAllByRole("listitem")[3]).toHaveTextContent("–");
+    expect(screen.getAllByRole("listitem")[3]).toHaveTextContent("삼중0곡아직 적어요–");
     const dot = container.querySelector('circle[data-key="삼중"]')!;
-    expect(Number(dot.getAttribute("cx"))).toBeCloseTo(160, 1);
-    expect(Number(dot.getAttribute("cy"))).toBeCloseTo(146, 1);
+    expect(Number(dot.getAttribute("cx"))).toBeCloseTo(80, 1);
+    expect(Number(dot.getAttribute("cy"))).toBeCloseTo(70, 1);
     expect(screen.getByText("복합은 아직 0곡만 쳤어요. 다양한 속성에도 도전해 보세요.")).toBeInTheDocument();
   });
 });
 
-describe("PatternRadarCard (불러오기)", () => {
-  it("서열표 전체 채보를 받아 그린다", async () => {
+describe("TableStatsCards (불러오기)", () => {
+  it("서열표 전체 채보를 한 번 받아 난이도별 평균과 속성별 달성률을 같이 그린다", async () => {
     const tables = [{ id: 1, status: "ACTIVE", noteOption: "SUPER_RANDOM_PLUS" }];
     const page = { content: [group([...many(1, "단일", 6, 90)])], totalPages: 1 };
     const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
@@ -98,11 +80,25 @@ describe("PatternRadarCard (불러오기)", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <PatternRadarCard userId={1} />
+        <TableStatsCards userId={1} />
       </QueryClientProvider>,
     );
     await waitFor(() => expect(screen.getByText("속성별 달성률")).toBeInTheDocument());
-    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("6곡 플레이");
+    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("단일6곡");
+    expect(screen.getByRole("region", { name: "난이도별 내 평균" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/entries"))).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("못 받으면 오류와 `다시 시도`를 한 번만 보인다", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: "INTERNAL", message: "x", timestamp: "t" }), { status: 500, headers: { "Content-Type": "application/json" } })));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TableStatsCards userId={1} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("난이도별·속성별 평균을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "다시 시도" })).toHaveLength(1);
     vi.unstubAllGlobals();
   });
 });

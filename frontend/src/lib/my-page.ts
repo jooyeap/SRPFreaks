@@ -71,7 +71,7 @@ export function tabFromParam(value: string | null): MyPageTab {
   return "rating";
 }
 
-/** 마이페이지의 화면 상태: 탭, 탭 안의 하위 전환(기본은 null), 통계 탭의 기준(레벨 폴더 / 서열표 난이도). */
+/** 마이페이지의 화면 상태: 탭, 탭 안의 하위 전환(기본은 null), 통계 탭의 기준(난이도 / 레벨). */
 export interface MyPageState {
   tab: MyPageTab;
   axis: StatsAxis;
@@ -80,7 +80,7 @@ export interface MyPageState {
   ratingTab?: RatingTabKey;
 }
 
-export const DEFAULT_MY_PAGE_STATE: MyPageState = { tab: "rating", axis: "level", view: null };
+export const DEFAULT_MY_PAGE_STATE: MyPageState = { tab: "rating", axis: "tier", view: null };
 
 /** 그 탭에 실제로 있는 하위 전환만 인정한다(예: `?tab=stats&view=analysis`의 view는 버린다). */
 function viewFor(tab: MyPageTab, value: string | null): MyPageSubView | null {
@@ -90,7 +90,7 @@ function viewFor(tab: MyPageTab, value: string | null): MyPageSubView | null {
 
 export function myPageStateFromParams(params: URLSearchParams): MyPageState {
   const rawTab = params.get("tab");
-  const axis = params.get("axis") === "tier" ? "tier" : "level";
+  const axis = params.get("axis") === "level" ? "level" : "tier"; // 기본은 난이도(2026-12-25). 옛 주소의 axis=tier도 그대로 난이도다
   // 옛 주소 ?tab=analysis는 「레이팅 탭의 분석」으로 읽는다
   if (rawTab === "analysis") return { tab: "rating", axis, view: "analysis" };
   const tab = tabFromParam(rawTab);
@@ -111,13 +111,13 @@ export function isLegacyMyPageQuery(params: URLSearchParams): boolean {
 }
 
 /**
- * 기본값(레이팅 탭, 레벨 폴더, 기본 하위 전환, 레이팅 안의 첫 탭)은 주소에 쓰지 않는다.
+ * 기본값(레이팅 탭, 통계의 난이도 기준, 기본 하위 전환, 레이팅 안의 첫 탭)은 주소에 쓰지 않는다.
  * 기준(axis)은 통계 탭일 때만, view는 그 탭에 있는 하위 전환일 때만, sub는 `내 레이팅`일 때만 쓴다.
  */
 export function myPageStateToQuery(state: MyPageState): string {
   const params = new URLSearchParams();
   if (state.tab !== "rating") params.set("tab", state.tab);
-  if (state.tab === "stats" && state.axis === "tier") params.set("axis", "tier");
+  if (state.tab === "stats" && state.axis === "level") params.set("axis", "level");
   const view = viewFor(state.tab, state.view);
   if (view) {
     if (state.tab === "rating") params.set("tab", "rating"); // ?tab=rating&view=analysis 처럼 탭을 먼저 쓴다

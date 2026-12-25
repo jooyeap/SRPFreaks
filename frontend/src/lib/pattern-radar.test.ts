@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TableEntryResponse, TierGroupResponse } from "@/lib/api-types";
 import {
-  barRatios,
   fewestPattern,
   formatPatternAverage,
   patternStats,
@@ -76,16 +75,6 @@ describe("속성별 평균·곡 수 (D127)", () => {
     const s = patternStats([group(8, [...many(1, "단일", 4, 90), ...many(10, "복합", 5, 90)])]);
     expect(s[0].few).toBe(true);
     expect(s[1].few).toBe(false);
-  });
-
-  it("막대 비율은 가장 많이 친 속성이 1이다(모두 0이면 0)", () => {
-    const stats = patternStats([group(8, [...many(1, "단일", 34, 92), ...many(100, "복합", 17, 88), ...many(200, "삼중", 3, 70)])]);
-    const r = barRatios(stats);
-    expect(r[0]).toBe(1);
-    expect(r[1]).toBeCloseTo(0.5, 5);
-    expect(r[2]).toBe(0);
-    expect(r[3]).toBeCloseTo(3 / 34, 5);
-    expect(barRatios(patternStats([]))).toEqual([0, 0, 0, 0]);
   });
 });
 

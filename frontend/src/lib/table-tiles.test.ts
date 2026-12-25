@@ -5,10 +5,8 @@ import {
   foldRange,
   layoutTiles,
   markIntroPlayed,
-  markTipSeen,
   resetTableTilesForTest,
   wasIntroPlayed,
-  wasTipSeen,
 } from "@/lib/table-tiles";
 
 /** 4.9 ~ 7.0 (0.1 단위) 타일 22개 */
@@ -95,23 +93,15 @@ describe("기억 (첫 진입 연출 · 안내 말풍선)", () => {
     expect(wasIntroPlayed()).toBe(true);
   });
 
-  it("저장소를 못 써도 던지지 않는다 (연출은 메모리로 유지, 안내는 안 본 것으로 본다)", () => {
+  it("저장소를 못 써도 던지지 않는다 (연출은 메모리로 유지)", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("blocked");
     });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");
     });
-    expect(wasTipSeen()).toBe(false);
-    expect(() => markTipSeen()).not.toThrow();
     expect(wasIntroPlayed()).toBe(false);
     expect(() => markIntroPlayed()).not.toThrow();
     expect(wasIntroPlayed()).toBe(true);
-  });
-
-  it("안내를 닫았다는 기억은 이 기기에 남는다", () => {
-    expect(wasTipSeen()).toBe(false);
-    markTipSeen();
-    expect(wasTipSeen()).toBe(true);
   });
 });

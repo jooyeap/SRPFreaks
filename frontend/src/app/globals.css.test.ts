@@ -171,3 +171,83 @@ describe("globals.css 테마 변수", () => {
     expect(m?.[1]).toMatch(/overflow-wrap:\s*anywhere/);
   });
 });
+
+describe("폴더 화면 아래 알약(.folder-pill-float) 글자 대비", () => {
+  /** 불투명도 alpha인 색을 바탕 위에 얹은 색 */
+  function over(color: string, base: string, alpha: number): string {
+    const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+    return `#${[1, 3, 5].map((i) => Math.round(at(color, i) * alpha + at(base, i) * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
+  }
+  const alpha = Number(/\.folder-pill-float \{\s*background: color-mix\(in srgb, var\(--card\) (\d+)%, transparent\)/.exec(css)?.[1]) / 100;
+  // 뒤에 올 수 있는 가장 나쁜 바탕: 글자가 밝은 다크는 흰색, 글자가 어두운 라이트는 검정
+  const themes = [
+    ["다크", varsOf(":root {"), "#ffffff"],
+    ["라이트(직접 선택)", varsOf(':root[data-theme="light"] {'), "#000000"],
+    ["라이트(시스템)", varsOf(":root:not([data-theme]) {"), "#000000"],
+  ] as const;
+  for (const [name, vars, worst] of themes) {
+    it(`${name}: 뒤가 ${worst}여도 글자 4.5 이상, 진행 막대 3 이상이다`, () => {
+      const bg = over(vars["--card"], worst, alpha);
+      expect(contrast(vars["--fg"], bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars["--fg-sub"], bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars["--stage-ss-bar"], bg)).toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  it("흐림을 모르는 브라우저에서는 불투명한 카드 색이 바탕이다", () => {
+    expect(css).toMatch(/\.folder-pill-float \{ background: var\(--card\);/);
+  });
+});
+
+describe("전곡 기록 타일(--st-tile)의 글자 대비", () => {
+  const hexes = (value: string) => value.match(/#[0-9a-f]{6}/g) ?? [];
+  const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  const over = (color: string, base: string, alpha: number) =>
+    `#${[1, 3, 5].map((i) => Math.round(at(color, i) * alpha + at(base, i) * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
+  const dark = varsOf(":root {");
+  const themes = [
+    ["다크", dark],
+    ["라이트(직접 선택)", { ...dark, ...varsOf(':root[data-theme="light"] {') }],
+    ["라이트(시스템)", { ...dark, ...varsOf(":root:not([data-theme]) {") }],
+  ] as const;
+  for (const [name, vars] of themes) {
+    for (const key of ["s", "sp", "ss", "fc", "exc"]) {
+      it(`${name} ${key}: 가장 진한 배경(맨 위) 위에서 단계 글자·그라데이션 숫자·기록 수가 모두 4.5 이상이다`, () => {
+        const text = vars[`--stage-${key}-text`];
+        const bg = over(text, vars["--card"], parseFloat(vars["--stage-tile-tint"]) / 100);
+        expect(contrast(text, bg)).toBeGreaterThanOrEqual(4.5);
+        for (const sub of ["--fg-sub", "--fg-dim"]) expect(contrast(vars[sub], bg), sub).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(text, vars["--page"]), "페이지 배경(난이도 폴더 머리·칩 띠)").toBeGreaterThanOrEqual(4.5);
+        const num = vars[`--stage-${key}-num`];
+        if (!num) return;
+        const ref = /^var\((--[\w-]+)\)$/.exec(num);
+        const stops = hexes(ref ? vars[ref[1]] : num);
+        expect(stops.length).toBeGreaterThan(1);
+        for (const stop of stops) for (const base of [bg, vars["--page"]]) expect(contrast(stop, base), `${stop} on ${base}`).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
+describe("곡 상세 `서열표` 탭의 단계별 개수 칸(.stage-cell) 색 대비", () => {
+  const mix = (a: string, b: string, ratio: number) =>
+    `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * ratio + parseInt(b.slice(i, i + 2), 16) * (1 - ratio)).toString(16).padStart(2, "0")).join("")}`;
+  const themes = {
+    다크: { vars: varsOf(":root {"), own: 1 },
+    라이트: { vars: varsOf(':root[data-theme="light"] {'), own: 0.75 },
+  };
+  it("칸 색은 단계 글자색 20%이고, 라이트 글자는 단계색 75% + 기본 글자색이다 (아래 계산의 전제)", () => {
+    expect(css).toContain(".stage-cell { background: color-mix(in srgb, var(--st-text) 20%, var(--card));");
+    expect(css.match(/--stage-cell-fg: color-mix\(in srgb, var\(--st-text\) 75%, var\(--fg\)\)/g)).toHaveLength(2);
+  });
+  for (const [name, { vars, own }] of Object.entries(themes)) {
+    it(`${name}: 여섯 단계 모두 숫자 대비 4.5 이상이다`, () => {
+      for (const stage of ["exc", "fc", "ss", "sp", "s", "a"]) {
+        // 라이트에서 바꾸지 않은 변수는 기본(다크) 정의를 그대로 쓴다
+        const raw = vars[`--stage-${stage}-text`] ?? varsOf(":root {")[`--stage-${stage}-text`];
+        const color = raw.startsWith("var(") ? vars[raw.slice(4, -1)] : raw;
+        expect(contrast(mix(color, vars["--fg"], own), mix(color, vars["--card"], 0.2)), stage).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+});

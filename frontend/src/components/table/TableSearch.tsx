@@ -38,18 +38,26 @@ export function TableSearch({
   userId,
   groups,
   trailing,
+  onTextChange,
 }: {
   userId: number;
   groups: readonly TierGroupResponse[] | undefined;
   /**
-   * 주면 폴더 화면의 한 줄 모양(D113, 시안 Rules6)이 된다: 제목·안내 글자·카드 테두리 없이 `입력칸 + trailing`(필터 버튼) 한 줄이고,
-   * 결과는 검색어가 있을 때만 그 아래 카드로 나온다. 안 주면 지금까지의 카드 모양(서열표 첫 화면)이다.
+   * 입력칸 오른쪽에 붙는 버튼(폴더 화면의 필터 버튼, D113, 시안 Rules6).
+   * 결과는 두 화면 모두 검색어가 있을 때만 입력칸 아래 카드로 나온다.
+   * 안 주면 서열표 첫 화면에서 펼친 모양이다(2026-12-25): 입력 전에는 안내 글자 한 줄을 보인다.
    */
   trailing?: ReactNode;
+  /** 입력 글자가 바뀔 때 알린다(첫 화면은 글자가 있는 동안 검색칸을 접지 않는다) */
+  onTextChange?: (text: string) => void;
 }) {
   const t = useTranslations();
   const placeholder = useSearchPlaceholder();
-  const [text, setText] = useState("");
+  const [text, setTextState] = useState("");
+  const setText = (next: string) => {
+    setTextState(next);
+    onTextChange?.(next);
+  };
   const [query, setQuery] = useState(""); // 입력이 300ms 멈춘 뒤의 값. 이 값이 바뀔 때만 서버를 부른다
 
   useEffect(() => {
@@ -72,7 +80,7 @@ export function TableSearch({
 
   const line = trailing !== undefined;
 
-  // 검색어가 있을 때의 결과 영역(불러오는 중·오류·없음·목록). 카드 모양과 한 줄 모양이 같이 쓴다
+  // 검색어가 있을 때의 결과 영역(불러오는 중·오류·없음·목록)
   const resultsBody = search.isPending ? (
     <p className="text-sm text-fg-sub">{t("Table.searching")}</p>
   ) : search.isError ? (
@@ -135,38 +143,24 @@ export function TableSearch({
       onChange={(event) => setText(event.target.value)}
       placeholder={placeholder}
       aria-label={t("Table.searchQueryAria")}
-      className={`${line ? "min-h-11 min-w-0 flex-1" : "min-h-12 w-full"} rounded-[10px] border border-ctl bg-page px-4 py-2 text-[15px] text-fg placeholder:text-fg-dim`}
+      className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-ctl bg-page px-4 py-2 text-[15px] text-fg placeholder:text-fg-dim"
     />
   );
-
-  if (line) {
-    return (
-      <>
-        <SearchFocusButton targetId={TABLE_SEARCH_INPUT_ID} />
-        <section aria-label={t("Table.searchTitle")} className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            {input}
-            {trailing}
-          </div>
-          <div aria-live="polite">
-            {query === "" ? null : <div className="max-h-[60vh] overflow-y-auto rounded-2xl border border-line bg-card p-3">{resultsBody}</div>}
-          </div>
-        </section>
-      </>
-    );
-  }
 
   return (
     <>
       <SearchFocusButton targetId={TABLE_SEARCH_INPUT_ID} />
-
-      <section aria-label={t("Table.searchTitle")} className="flex flex-col gap-2 rounded-2xl border border-line bg-card p-4">
-        <h2 className="text-sm font-bold text-fg">{t("Table.searchTitle")}</h2>
-
-        {input}
-
-        <div aria-live="polite" className="max-h-[60vh] overflow-y-auto">
-          {query === "" ? <p className="text-sm text-fg-sub">{t("Table.searchHint")}</p> : resultsBody}
+      <section aria-label={t("Table.searchTitle")} className={`flex flex-col gap-2 ${line ? "" : "motion-reveal"}`}>
+        <div className="flex items-center gap-2">
+          {input}
+          {trailing}
+        </div>
+        <div aria-live="polite">
+          {query !== "" ? (
+            <div className="max-h-[60vh] overflow-y-auto rounded-2xl border border-line bg-card p-3">{resultsBody}</div>
+          ) : line ? null : (
+            <p className="break-keep text-xs text-fg-sub">{t("Table.searchHint")}</p>
+          )}
         </div>
       </section>
     </>

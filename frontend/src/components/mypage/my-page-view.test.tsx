@@ -110,10 +110,12 @@ describe("MyPageView", () => {
   it("통계 탭 맨 위에 전체 달성 현황(합산한 단계별 개수)을 보여 준다", async () => {
     renderView("stats");
     const overall = await screen.findByRole("region", { name: "전체 달성 현황" });
-    expect(overall).toHaveTextContent("기록 10/20");
+    expect(overall).toHaveTextContent("10 / 20 기록");
+    expect(overall).toHaveTextContent("50%");
     expect(within(overall).getByText("EXC").closest("li")).toHaveTextContent("1");
     expect(within(overall).getByText("FC").closest("li")).toHaveTextContent("2");
     expect(overall).toHaveTextContent("S 미만 2");
+    expect(within(overall).getAllByRole("listitem")).toHaveLength(6); // 한 줄 6칸
   });
 
   it("레이팅 탭이 선택돼 있으면 내 레이팅을 보여 준다", async () => {
@@ -125,7 +127,8 @@ describe("MyPageView", () => {
     renderView("stats");
     expect(await screen.findByRole("region", { name: "레벨 9.50 ~ 9.99" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "통계" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: "레벨 폴더" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "레벨" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("tab").slice(-2).map((el) => el.textContent)).toEqual(["난이도", "레벨"]); // 난이도가 먼저
     expect(screen.queryByRole("region", { name: "내 레이팅" })).toBeNull();
   });
 
@@ -150,38 +153,45 @@ describe("MyPageView", () => {
     renderView("stats");
     const card = await screen.findByRole("region", { name: "레벨 9.50 ~ 9.99" });
     fireEvent.click(within(card).getByRole("button", { name: /9\.50 ~ 9\.99/ }));
-    const row = within(card).getAllByRole("listitem")[0];
+    const buckets = within(within(card).getByRole("list", { name: /달성률 구간/ })).getAllByRole("listitem");
+    const row = buckets[0];
     const segs = Array.from(row.querySelectorAll("[data-segment]"));
     // R95 3개 = EXC 1 + FC 1 + SS 1, 폴더 전체 10개 기준 각 10%
     expect(segs.map((e) => e.getAttribute("data-segment"))).toEqual(["EXC", "FC", "SS"]);
     expect(segs.map((e) => e.getAttribute("data-stage"))).toEqual(["EXC", "FC", "SS"]);
     expect(segs.map((e) => (e as HTMLElement).style.width)).toEqual(["10%", "10%", "10%"]);
     // 다른 구간은 한 칸(S 구간 90~94.99는 1개)
-    expect(within(card).getAllByRole("listitem")[1].querySelectorAll("[data-segment]")).toHaveLength(1);
+    expect(buckets[1].querySelectorAll("[data-segment]")).toHaveLength(1);
   });
 
-  it("폴더 머리에 평균이 보이고 `0% 포함`을 누르면 미플레이를 0%로 넣은 평균으로 바뀐다", async () => {
+  it("폴더 줄에 평균이 보이고 `미플레이도 0%로 계산`을 켜면 미플레이를 0%로 넣은 평균으로 바뀐다", async () => {
     renderView("stats");
     const card = await screen.findByRole("region", { name: "레벨 9.50 ~ 9.99" });
-    expect(within(card).getByRole("button", { name: /9\.50 ~ 9\.99/ })).toHaveTextContent("평균 91.50%"); // 기본은 0% 미포함
-    expect(screen.getByRole("button", { name: "0% 미포함" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(card).getByRole("button", { name: /9\.50 ~ 9\.99/ })).toHaveTextContent("평균 91.5%"); // 기본은 0% 미포함
+    const zero = screen.getByRole("checkbox", { name: "미플레이도 0%로 계산" });
+    expect(zero).not.toBeChecked();
 
-    fireEvent.click(screen.getByRole("button", { name: "0% 포함" }));
+    fireEvent.click(zero);
 
-    expect(within(card).getByRole("button", { name: /9\.50 ~ 9\.99/ })).toHaveTextContent("평균 54.90%");
+    expect(zero).toBeChecked();
+    const row = within(card).getByRole("button", { name: /9\.50 ~ 9\.99/ });
+    expect(row).toHaveTextContent("평균 54.9%");
+    fireEvent.click(row);
+    expect(card).toHaveTextContent("평균 54.90%"); // 펼친 안에는 둘째 자리까지
   });
 
-  it("폴더 머리에 단계 분포 칩(EXC/FC/SS/S/S 미만)을 모아 보인다", async () => {
+  it("단계별 개수는 줄이 아니라 펼친 안에 6칸으로 보인다", async () => {
     renderView("stats");
     const card = await screen.findByRole("region", { name: "레벨 9.50 ~ 9.99" });
     const header = within(card).getByRole("button", { name: /9\.50 ~ 9\.99/ });
     // R95 3개 = EXC 1 + FC 1 + SS 1, S = R90 1 + R80 1, S 미만 = BELOW 1
-    for (const text of ["EXC 1", "FC 1", "SS 1", "S 2", "S 미만 1"]) {
-      expect(header).toHaveTextContent(text);
-    }
+    expect(header).not.toHaveTextContent("EXC");
+    fireEvent.click(header);
+    const cells = within(within(card).getByRole("list", { name: "단계 분포" })).getAllByRole("listitem");
+    expect(cells.map((el) => el.textContent)).toEqual(["EXC 1", "FC 1", "SS 1", "S+ 0", "S 2", "S 미만 1"]);
   });
 
-  it("서버가 S+ 개수를 주면 칩과 막대가 6단계로 나뉜다", async () => {
+  it("서버가 S+ 개수를 주면 개수와 막대가 6단계로 나뉜다", async () => {
     fetchMock.mockImplementation((input) => {
       const url = String(input);
       if (url.includes("/stats/level-rate-folders")) return Promise.resolve(json({ folders: [{ ...rateFolders.folders[0], sPlus: 1 }] }));
@@ -191,9 +201,9 @@ describe("MyPageView", () => {
     const card = await screen.findByRole("region", { name: "레벨 9.50 ~ 9.99" });
     const header = within(card).getByRole("button", { name: /9\.50 ~ 9\.99/ });
     // S 이상 구간 2개(R90 1 + R80 1) = S+ 1 + S 1
-    for (const text of ["EXC 1", "FC 1", "SS 1", "S+ 1", "S 1", "S 미만 1"]) {
-      expect(header).toHaveTextContent(text);
-    }
+    fireEvent.click(header);
+    const cells = within(within(card).getByRole("list", { name: "단계 분포" })).getAllByRole("listitem");
+    expect(cells.map((el) => el.textContent)).toEqual(["EXC 1", "FC 1", "SS 1", "S+ 1", "S 1", "S 미만 1"]);
     const bar = header.querySelector("[data-stage-bar]");
     expect(Array.from(bar?.children ?? []).map((e) => e.getAttribute("data-stage"))).toEqual(["EXC", "FC", "SS", "S+", "S", "A"]);
   });
@@ -216,9 +226,9 @@ describe("MyPageView", () => {
     expect(screen.getByRole("region", { name: "레벨 10.00 ~ 10.49" })).toBeInTheDocument();
   });
 
-  it("서열표 난이도 기준을 누르면 바꿔 달라고 알린다", async () => {
+  it("난이도 기준을 누르면 바꿔 달라고 알린다", async () => {
     const onStateChange = renderView("stats");
-    fireEvent.click(await screen.findByRole("tab", { name: "서열표 난이도" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "난이도" }));
     expect(onStateChange).toHaveBeenCalledWith({ tab: "stats", axis: "tier", view: null });
   });
 
@@ -255,7 +265,8 @@ describe("MyPageView", () => {
     renderView("stats");
     const card = await screen.findByRole("region", { name: "레벨 8.00 ~ 8.49" });
     expect(within(card).getByRole("button")).toHaveAttribute("data-stage", "SS"); // EXC 1 + 나머지 SS 3 -> 모두 SS 이상
-    expect(card).toHaveTextContent("전부 SS 이상");
+    expect(card).toHaveTextContent("전부 SS 이상"); // 읽는 글자
+    expect(within(card).getByText("SS↑")).toBeInTheDocument(); // 보이는 글자
   });
 
   it("탭을 누르면 바꿔 달라고 부모에게 알린다(탭을 바꾸면 하위 전환은 기본으로 돌아간다)", async () => {
@@ -416,12 +427,12 @@ describe("MyPageView", () => {
       const item = within(list).getByRole("button", { name: /9\.50 ~ 9\.99/ });
       fireEvent.click(item);
       const detail = screen.getByRole("region", { name: "9.50 ~ 9.99 상세" });
-      expect(item).toHaveTextContent("평균 91.50%");
+      expect(item).toHaveTextContent("평균 91.5%");
       expect(detail).toHaveTextContent("평균 91.50%");
 
-      fireEvent.click(screen.getByRole("button", { name: "0% 포함" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "미플레이도 0%로 계산" }));
 
-      expect(item).toHaveTextContent("평균 54.90%");
+      expect(item).toHaveTextContent("평균 54.9%");
       expect(detail).toHaveTextContent("평균 54.90%");
     });
 

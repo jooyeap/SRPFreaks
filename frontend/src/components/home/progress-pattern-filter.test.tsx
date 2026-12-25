@@ -175,6 +175,25 @@ describe("진행도 칸 지도의 난이도 색 (전곡 완료)", () => {
     expect(link(/6\.8/)).toHaveTextContent("FC↑");
   });
 
+  it("카드 배경은 전곡 S 이상이면 그 단계 색, S 미만이 섞인 전곡 기록이면 색 없음, 그 밖은 파란 색조다 (2026-12-25)", () => {
+    render(
+      <ProgressTiles
+        label="칸"
+        groups={[
+          group({ key: "7.0", label: "7.0", ss: 4 }),
+          group({ key: "5.5", label: "5.5", ss: 3, belowS: 1 }),
+          group({ key: "5.0", label: "5.0", recorded: 2, ss: 2 }),
+        ]}
+      />,
+    );
+    const bg = (name: RegExp) => link(name).style.getPropertyValue("--tile-bg");
+    expect(link(/7\.0/)).toHaveAttribute("data-stage", "SS");
+    expect(bg(/7\.0/)).toBe("var(--st-tile)");
+    expect(bg(/5\.5/)).toBe("transparent");
+    expect(link(/5\.5/).innerHTML).not.toContain("text-done-text");
+    expect(bg(/5\.0/)).toContain("--stage-ss-bar");
+  });
+
   it("기록 없는 채보가 있거나 가장 낮은 단계가 S 미만이면 색·막대·글자가 없다", () => {
     render(
       <ProgressTiles

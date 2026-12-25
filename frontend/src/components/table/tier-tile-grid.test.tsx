@@ -79,7 +79,8 @@ describe("TierTileGrid", () => {
       expect(t.querySelector("[data-full-line]")).toHaveAttribute("data-stage", "S+");
       expect(t.querySelector("[data-full-line]")).toHaveClass("stage-bar", "h-[3px]", "inset-x-0", "top-0");
       expect(t.querySelector("span.font-num.text-lg")).toHaveClass("stage-text");
-      expect(t.className).toContain("var(--done-tint)");
+      expect(t.className).toContain("var(--st-tile)"); // 배경도 그 단계 색(초록 고정이 아니다)
+      expect(t.className).not.toContain("--done");
       const mark = t.querySelector("[data-full-stage]") as HTMLElement;
       expect(mark).toHaveAttribute("data-full-stage", "S+");
       expect(mark.querySelector("[aria-hidden='true']")).toHaveTextContent("S+↑");
@@ -88,13 +89,13 @@ describe("TierTileGrid", () => {
       expect(t).toHaveTextContent("21/21");
     });
 
-    it("전곡 EXC는 화살표 없이 `EXC`이고 숫자와 글자가 그라데이션 글자(stage-grad-text)다", () => {
+    it("전곡 EXC는 화살표 없이 `EXC`이고 숫자가 그라데이션 글자(stage-grad-text)다", () => {
       render(<TierTileGrid tiles={[tile(5.0, 16, 16, { exc: 16 })]} average={null} order="hard" label="난이도 목록" />);
       const t = screen.getByRole("link");
       expect(t).toHaveAttribute("data-stage", "EXC");
       expect(t.querySelector("span.font-num.text-lg")).toHaveClass("stage-grad-text");
       const mark = t.querySelector("[data-full-stage]") as HTMLElement;
-      expect(mark).toHaveClass("stage-grad-text");
+      expect(mark).toHaveClass("stage-text"); // 10px 글자는 단색(라이트 대비 4.5)
       expect(mark.querySelector("[aria-hidden='true']")?.textContent).toBe("EXC");
       expect(within(mark).getByText(/모든 채보가 EXC입니다/)).toHaveClass("sr-only");
     });
@@ -107,7 +108,7 @@ describe("TierTileGrid", () => {
       expect(t.querySelector("[data-full-line]")).toBeNull();
       expect(t.querySelector("[data-full-stage]")).toBeNull();
       expect(within(t).queryByText("완료")).toBeNull();
-      expect(t.className).not.toContain("var(--done-tint)");
+      expect(t.className).not.toContain("var(--st-tile)");
     });
 
     it("전체가 0이면 완료가 아니다", () => {
@@ -115,14 +116,18 @@ describe("TierTileGrid", () => {
       expect(screen.getByRole("listitem")).not.toHaveAttribute("data-done");
     });
 
-    it("전곡 기록이지만 S 미만(A/B/C)이 섞이면 단계를 정할 수 없어 선·글자 없이 숫자만 완료 색이다 (홈과 같은 규칙)", () => {
+    it("전곡 기록이지만 S 미만(A/B/C)이 섞이면 선·글자·배경·숫자 색이 없고 `n/n`과 숨은 글자 `완료`만 남는다 (2026-12-25)", () => {
       render(<TierTileGrid tiles={[tile(5.1, 4, 4, { ss: 3, belowS: 1 })]} average={null} order="hard" label="난이도 목록" />);
       const t = screen.getByRole("link");
       expect(screen.getByRole("listitem")).toHaveAttribute("data-done", "true");
       expect(t).not.toHaveAttribute("data-stage");
       expect(t.querySelector("[data-full-line]")).toBeNull();
       expect(t.querySelector("[data-full-stage]")).toBeNull();
-      expect(t.querySelector("span.font-num.text-lg")).toHaveClass("text-done-text");
+      expect(t.querySelector("span.font-num.text-lg")).toHaveClass("text-fg");
+      expect(t).toHaveClass("bg-card");
+      expect(t.className).not.toMatch(/--done|--st-tile/);
+      expect(t).toHaveTextContent("4/4");
+      expect(within(t).getByText("완료")).toHaveClass("sr-only");
     });
 
     it("색은 CSS 변수만 쓴다: 컴포넌트 클래스·style에 색 값(#, rgb)이 없다", () => {

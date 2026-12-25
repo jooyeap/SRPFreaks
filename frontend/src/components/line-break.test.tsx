@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import ko from "../../messages/ko.json";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RivalGuide } from "@/components/guide/RivalGuide";
-import { TableTip } from "@/components/table/TableTip";
+import { TableOverviewCard } from "@/components/table/TableOverviewCard";
 import { PatternFromGridBar } from "@/components/table/PatternFromGridBar";
 import { PeerReason } from "@/components/setlist/PeerReason";
 import { vi } from "vitest";
@@ -21,11 +21,13 @@ describe("긴 안내 문구의 줄바꿈 (break-keep)", () => {
     vi.restoreAllMocks();
   });
 
-  it("서열표 첫 방문 안내", () => {
-    render(<TableTip />);
-    expect(screen.getByText(ko.Table.tilesTip).className).toContain("break-keep");
-    // flex 안의 글줄은 min-w-0이 있어야 좁은 폭에서 `×` 버튼을 화면 밖으로 밀어내지 않는다(D101)
-    expect(screen.getByText(ko.Table.tilesTip).className).toContain("min-w-0");
+  it("서열표 첫 화면의 시작 안내", () => {
+    const none = { recorded: 0, total: 9, exc: 0, fc: 0, ss: 0, sPlus: 0, s: 0, belowS: 0 };
+    render(<TableOverviewCard overview={none} average={null} openTier={5} returnState={() => ({ query: "", unfolded: false })} />);
+    const hint = screen.getByText(ko.Table.tilesStartHint);
+    expect(hint.className).toContain("break-keep");
+    // flex 안의 글줄은 min-w-0이 있어야 좁은 폭에서 `폴더 열기`를 화면 밖으로 밀어내지 않는다(D101)
+    expect(hint.parentElement?.className).toContain("min-w-0");
   });
 
   it("라이벌 설명서의 목록", () => {

@@ -3,12 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { OverallStageCard } from "@/components/mypage/OverallStageCard";
-import { PatternRadarCard } from "@/components/mypage/PatternRadarCard";
 import { Pager, usePaged } from "@/components/Pager";
 import { RateFolderMaster } from "@/components/mypage/RateFolderMaster";
 import { DESKTOP_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import { RateFolderCard } from "@/components/mypage/RateFolderCard";
-import { AverageToggle } from "@/components/table/FilterChips";
+import { TableStatsCards } from "@/components/mypage/TableStatsCards";
 import { Skeleton } from "@/components/Skeleton";
 import { useSkeletonFade } from "@/lib/use-skeleton-fade";
 import { ApiError } from "@/lib/api";
@@ -23,8 +22,8 @@ import type { Translator } from "@/i18n/translator";
 import type { MessageKey } from "@/i18n/translator";
 
 const AXES: readonly { value: StatsAxis; labelKey: MessageKey }[] = [
-  { value: "level", labelKey: "MyPage.axisLevel" },
   { value: "tier", labelKey: "MyPage.axisTier" },
+  { value: "level", labelKey: "MyPage.axisLevel" },
 ];
 
 function errorMessage(error: unknown, t: Translator): string {
@@ -32,7 +31,8 @@ function errorMessage(error: unknown, t: Translator): string {
 }
 
 /**
- * 통계 탭: `레벨 폴더 | 서열표 난이도` 두 기준 중 하나를 골라, 폴더마다 달성률 구간별 채보 수를 보여 준다.
+ * 통계 탭(2026-12-25 개정, 시안 stats-3 B안): 전체 현황 → 난이도별 내 평균 그래프 → 속성별 달성률 → `난이도 | 레벨` 폴더 목록.
+ * 폴더 목록은 두 기준 중 하나를 골라 본다. 줄을 누르면 단계별 개수와 달성률 구간별 채보 수가 펼쳐진다.
  * 레벨 폴더는 곡 목록의 0.5 단위 폴더와 같고(모든 채보), 서열표 난이도는 서열표에 올라 있고 난이도가 정해진 채보만 센다.
  * 두 기준은 한 번에 하나만 불러온다(고른 쪽만 요청). 집계는 서버가 한다.
  * 맨 위에 전체 달성 현황을 둔다. 곡 목록의 폴더 API(/songs/chart-folders)를 합산하고 곡 목록 화면과 같은 쿼리 키라 캐시를 함께 쓴다.
@@ -47,7 +47,7 @@ export function StatsTab({ userId, axis, onAxisChange }: { userId: number; axis:
   });
   const overallFade = useSkeletonFade(overall.isPending);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {overall.data ? (
         <div className={overallFade}>
           <OverallStageCard stages={overall.data} />
@@ -57,30 +57,39 @@ export function StatsTab({ userId, axis, onAxisChange }: { userId: number; axis:
           {t("MyPage.overallFailed")}
         </ErrorRetry>
       ) : (
-        <Skeleton label={t("MyPage.overallLoading")} className="h-[8.5rem]" />
+        <Skeleton label={t("MyPage.overallLoading")} className="h-[7.75rem]" />
       )}
-      <PatternRadarCard userId={userId} />
-      <div role="tablist" aria-label={t("MyPage.axesAria")} className="flex gap-1 border-b border-line">
-        {AXES.map((a) => {
-          const selected = a.value === axis;
-          return (
-            <button
-              key={a.value}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => onAxisChange(a.value)}
-              // 선택은 굵은 글씨와 아래 줄로도 보인다(색만으로 구분하지 않는다)
-              className={`-mb-px min-h-11 border-b-2 px-4 text-sm ${
-                selected ? "border-fg font-bold text-fg" : "border-transparent text-fg-sub hover:text-fg"
-              }`}
-            >
-              {t(a.labelKey)}
-            </button>
-          );
-        })}
+      <TableStatsCards userId={userId} />
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <div role="tablist" aria-label={t("MyPage.axesAria")} className="grid grid-cols-2 rounded-xl bg-table-head ring-1 ring-inset ring-line">
+          {AXES.map((a) => {
+            const selected = a.value === axis;
+            return (
+              <button
+                key={a.value}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => onAxisChange(a.value)}
+                className="motion-press group flex min-h-11 items-stretch rounded-xl p-[3px] text-[13px]"
+              >
+                {/* 선택은 굵은 글씨와 반전된 칸으로도 보인다(색만으로 구분하지 않는다). 보이는 칸은 38px, 누르는 칸은 44px */}
+                <span
+                  className={`flex flex-1 items-center justify-center whitespace-nowrap rounded-[9px] px-[13px] ${
+                    selected ? "bg-chip-on-bg font-bold text-chip-on-fg" : "text-fg-sub group-hover:bg-card"
+                  }`}
+                >
+                  {t(a.labelKey)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <label className="flex min-h-11 cursor-pointer items-center gap-1.5 text-xs text-fg-sub">
+          <input type="checkbox" checked={includeZero} onChange={(event) => setIncludeZero(event.target.checked)} className="size-4 shrink-0 accent-[var(--check-line)]" />
+          {t("MyPage.includeZero")}
+        </label>
       </div>
-      <AverageToggle includeZero={includeZero} onChange={setIncludeZero} />
       {axis === "level" ? <LevelFolders userId={userId} includeZero={includeZero} /> : <TierFolders userId={userId} includeZero={includeZero} />}
     </div>
   );
@@ -135,11 +144,11 @@ function FolderList({
   const t = useTranslations();
   const fade = useSkeletonFade(!query.data && !query.isError);
   if (query.data) {
-    // StatsTab의 gap-4와 같은 간격의 상자 하나로 감싸 스켈레톤→본문 페이드를 건다(모션 PR 6, 배치는 그대로)
+    // StatsTab의 gap-3과 같은 간격의 상자 하나로 감싸 스켈레톤→본문 페이드를 건다(모션 PR 6, 배치는 그대로)
     return query.data.folders.length === 0 ? (
       <p className="text-sm text-fg-sub">{emptyText}</p>
     ) : (
-      <div className={`flex flex-col gap-4 ${fade}`}>
+      <div className={`flex flex-col gap-3 ${fade}`}>
         <PagedFolders key={axis} axis={axis} folders={query.data.folders} includeZero={includeZero} />
       </div>
     );
@@ -156,7 +165,7 @@ function FolderList({
 
 /** 폴더가 많아서(특히 서열표 난이도) 10개씩 나눠 보여 준다. */
 function PagedFolders({ axis, folders, includeZero }: { axis: StatsAxis; folders: readonly RateFolderResponse[]; includeZero: boolean }) {
-  // 데스크톱은 좌우 분할(좌: 폴더 목록, 우: 상세), 모바일은 접이식 카드
+  // 데스크톱은 좌우 분할(좌: 폴더 목록, 우: 상세), 모바일은 그 자리에서 펼치는 줄 목록
   const desktop = useMediaQuery(DESKTOP_QUERY);
   if (desktop) return <RateFolderMaster axis={axis} folders={folders} includeZero={includeZero} />;
   return <MobileFolders axis={axis} folders={folders} includeZero={includeZero} />;
@@ -166,7 +175,7 @@ function MobileFolders({ axis, folders, includeZero }: { axis: StatsAxis; folder
   const { page, totalPages, pageItems, setPage } = usePaged(folders);
   return (
     <>
-      <div className="flex flex-col gap-2.5">
+      <div className="overflow-hidden rounded-2xl border border-line bg-card">
         {pageItems.map((folder, i) => (
           <RateFolderCard key={folder.key} axis={axis} folder={folder} includeZero={includeZero} index={i} />
         ))}

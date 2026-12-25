@@ -9,7 +9,11 @@ import { formatTier } from "@/lib/format";
 import type { TierGroupResponse } from "@/lib/api-types";
 import { useTranslations } from "next-intl";
 
-/** 바 전체 높이: 구분선 1px + 위 여백 10px + 알약 48px + 아래 여백 8px = 67px. 토스트·본문 여백이 이 값을 쓴다(--bottom-bar-h) */
+/**
+ * 막대가 차지하는 높이: 위 여유 9px + 알약 48px + 아래 여백 10px = 67px.
+ * 토스트와 푸터·본문 아래 여백이 이 값을 쓴다(--bottom-bar-h).
+ * 위 여유는 맨 아래까지 내렸을 때 마지막 줄이 알약에 붙지 않게 하는 몫이다.
+ */
 export const FOLDER_BAR_HEIGHT = "67px";
 
 /**
@@ -20,6 +24,10 @@ export const FOLDER_BAR_HEIGHT = "67px";
  * 맨 끝 난이도에서는 없는 쪽 구역을 숨기되(aria-hidden + inert) 자리는 남긴다: 그리드 `1fr auto 1fr`라 가운데 라벨이 항상 정중앙이다.
  * 하단 탭바 바로 위에 고정한다(--tabbar-h, 넓은 화면은 0). 이동은 replace(뒤로 가기 한 번이 서열표).
  * 가운데의 n/전체는 폴더 머리와 같은 값(같은 필터로 센 값)을 부모가 넘긴다.
+ *
+ * 2026-12-25 개정: 화면 폭 전체의 배경과 구분선을 없애고 알약만 띄운다.
+ * 알약은 반투명 + 흐림이고, 불투명도와 글자 대비 근거는 globals.css의 .folder-pill-float에 있다.
+ * 바탕(nav)은 누름을 통과시켜 알약 바깥의 곡 줄을 그대로 누를 수 있다.
  */
 export function FolderNeighborBar({
   neighbors,
@@ -50,12 +58,12 @@ export function FolderNeighborBar({
   }, []);
 
   return (
-    <nav aria-label={t("Table.neighborTiers")} className="fixed inset-x-0 bottom-[var(--tabbar-h)] z-30 border-t border-line bg-card pt-[10px] pb-2">
+    <nav aria-label={t("Table.neighborTiers")} className="pointer-events-none fixed inset-x-0 bottom-[var(--tabbar-h)] z-30 pb-[10px] lg:pb-[calc(10px+env(safe-area-inset-bottom))]">
       {/* 넓은 화면의 왼쪽 아래에는 곡 검색 둥근 버튼(SearchFocusButton)이 떠 있어서 그만큼 비워 둔다 */}
       <div className="mx-auto w-full max-w-[1200px] px-4 lg:pl-20">
         <div
           data-testid="folder-pill"
-          className="mx-auto grid h-12 max-w-md grid-cols-[1fr_auto_1fr] items-stretch rounded-3xl border border-ctl bg-card p-1"
+          className="folder-pill-float pointer-events-auto mx-auto grid h-12 max-w-md grid-cols-[1fr_auto_1fr] items-stretch rounded-3xl border border-ctl p-1"
         >
           <Zone group={neighbors.lower} direction="prev" selected={selectedSide === "lower"} onNavigate={onNavigate} />
           <div data-testid="folder-pill-center" className="pointer-events-none flex flex-col items-center justify-center px-2">
@@ -67,7 +75,8 @@ export function FolderNeighborBar({
                 style={{ width: `${folderProgressPercent(recorded, total)}%` }}
               />
             </span>
-            <span className="font-num text-[9px] leading-tight text-fg-dim">
+            {/* 반투명 바탕에서는 --fg-dim의 대비가 4.5에 못 미쳐 --fg-sub를 쓴다 */}
+            <span className="font-num text-[9px] leading-tight text-fg-sub">
               {recorded}/{total}
             </span>
           </div>
