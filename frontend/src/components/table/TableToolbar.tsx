@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl";
  *  - 정렬: 지금 순서(`정렬: 어려운 순`). 누르면 반대 순서가 되고, 바꾼 순서는 아래 안내 줄에 글자로 나온다
  *  - 필터: 처음 값과 다르게 건 조건 수. 숫자 배지로도 보이고, 처음 값이면 배지가 없다
  * 모두 44px로 눌린다.
+ * 넓은 화면(1024px 이상)에서는 요약 카드 오른쪽에 놓이므로 보기 칸 폭을 176px로 고정한다.
  */
 export function TableToolbar({
   mode,
@@ -43,8 +44,8 @@ export function TableToolbar({
   const orderLabel = t("Table.orderButton", { order: name(order), next: name(other) });
   const filterLabel = filterCount > 0 ? t("Table.filterButtonCount", { count: filterCount }) : t("Songs.filter");
   return (
-    <div className="flex items-center gap-2">
-      <div role="group" aria-label={t("Table.viewLabel")} className="grid min-w-0 flex-1 grid-cols-2 rounded-xl bg-table-head ring-1 ring-inset ring-line md:max-w-56">
+    <div className="flex items-center gap-2 lg:shrink-0">
+      <div role="group" aria-label={t("Table.viewLabel")} className="grid min-w-0 flex-1 grid-cols-2 rounded-xl bg-table-head ring-1 ring-inset ring-line md:max-w-56 lg:w-44 lg:flex-none">
         {(["folder", "pattern"] as const).map((value) => {
           const on = mode === value;
           return (

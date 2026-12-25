@@ -45,7 +45,7 @@ export function TableOverviewCard({
   const counts = t("overviewCount", { recorded, total });
 
   return (
-    <section aria-label={t("overviewLabel")} className={`rounded-2xl border border-line bg-card px-4 pt-1.5 ${recorded > 0 ? "pb-[13px]" : "pb-1.5"}`}>
+    <section aria-label={t("overviewLabel")} className={`rounded-2xl border border-line bg-card px-4 pt-1.5 lg:min-w-0 lg:flex-1 ${recorded > 0 ? "pb-[13px]" : "pb-1.5"}`}>
       {/* 줄 높이 44px 이상: `폴더 열기`가 줄 높이만큼 눌린다 */}
       <div className="flex min-h-[52px] items-center gap-3">
         {average !== null ? <span className="font-num text-3xl font-bold leading-none text-fg">{average.toFixed(1)}</span> : null}

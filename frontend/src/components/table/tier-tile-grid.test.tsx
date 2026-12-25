@@ -39,10 +39,10 @@ describe("TierTileGrid", () => {
     vi.restoreAllMocks();
   });
 
-  it("타일에는 난이도 숫자와 기록/전체, 아래 단계 분포 막대가 있고 누르면 그 난이도 폴더로 간다 (3열, 480px 이상 4열)", () => {
+  it("타일에는 난이도 숫자와 기록/전체, 아래 단계 분포 막대가 있고 누르면 그 난이도 폴더로 간다 (3열, 480px 4열, 640px 6열, 1024px 8열)", () => {
     render(<TierTileGrid tiles={[tile(5.8, 10, 4, { s: 1, belowS: 3 })]} average={null} order="hard" label="난이도 목록" />);
     const list = screen.getByRole("list", { name: "난이도 목록" });
-    expect(list).toHaveClass("grid-cols-3", "min-[480px]:grid-cols-4");
+    expect(list).toHaveClass("grid-cols-3", "min-[480px]:grid-cols-4", "min-[640px]:grid-cols-6", "min-[1024px]:grid-cols-8");
     const t = screen.getByRole("link");
     expect(t).toHaveAttribute("href", "/table/folder/5.8");
     expect(t.textContent).toBe("5.8 4/10"); // 막대는 글자가 없는 장식(aria-hidden)이다
