@@ -37,7 +37,7 @@ describe("placeLabels (값 글자가 선과 점을 가리지 않는 자리)", ()
     const used = text.length > 5 ? labels.slice(-1) : labels;
     const places = placeLabels({ labels: used, points, segments: [{ points }] });
     for (const label of used) {
-      for (const width of [186, 266, 560, 1090]) expect(touches(label, text, places.get(label.key)!, points, width), `${label.key} @${width}`).toBe(false);
+      for (const width of [166, 246, 520, 1070]) expect(touches(label, text, places.get(label.key)!, points, width), `${label.key} @${width}`).toBe(false);
     }
   });
 
