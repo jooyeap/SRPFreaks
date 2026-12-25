@@ -24,7 +24,7 @@ export function RatingEntryCard({
   entry: SkillEntryResponse;
   /** 있으면 카드 맨 왼쪽(띠 바로 오른쪽)에 그린다. 후보곡 탭의 순위 번호(D112). 레이팅 목록은 넘기지 않는다. */
   leading?: ReactNode;
-  /** 있으면 오른쪽 칸 맨 아래(달성률 알약 아래)에 그린다. 후보곡 탭의 `진입선까지 N점`(D112)에 쓴다. 레이팅 목록은 넘기지 않는다. */
+  /** 있으면 오른쪽 칸 맨 아래(달성률 알약 아래)에 그린다. 후보곡 탭의 `보더까지 N점`(D112)에 쓴다. 레이팅 목록은 넘기지 않는다. */
   footer?: ReactNode;
   /** 있으면 `삭제` 버튼을 그린다(관리자가 남의 기록을 지울 때만, D29). 카드 전체를 덮는 링크보다 위(z-10)에 둔다. */
   onDelete?: (entry: SkillEntryResponse) => void;
@@ -63,7 +63,9 @@ export function RatingEntryCard({
           }
         />
       ) : null}
-      <div className="min-w-0 flex-1">
+      {/* footer가 있으면(후보곡) 가운데 칸에 채보 알약 폭(약 114px)을 먼저 지켜 준다.
+          오른쪽 `보더까지 N점`이 길어도 알약을 덮지 않고, 자리가 모자라면 그 글자가 두 줄로 꺾인다 */}
+      <div className={`flex-1 ${footer ? "min-w-[114px] max-[359px]:min-w-0" : "min-w-0"}`}>
         <p className={`truncate ${jackets.visible ? "text-[13px]" : "text-sm"} ${nameAccent ? "stage-name" : "text-fg"}`}>
           {/* 곡명 링크의 클릭 영역을 ::after로 카드 전체에 넓힌다(카드 안에 다른 링크·버튼이 없다). 서열표에서 들어온 것과 같은 상세 화면(서열표 정보 포함)으로 간다 */}
           <Link
@@ -93,7 +95,7 @@ export function RatingEntryCard({
         </p>
       </div>
       {/* 오른쪽: 점수(위) / `[SS | 95.75]` 랭크·달성률 알약(아래). 서열표 줄의 오른쪽 칸과 같은 모양이다(2026-11-02, 시안 `레이팅 카드 알약 통일` A) */}
-      <div className="flex shrink-0 flex-col items-end gap-1">
+      <div className={`flex flex-col items-end gap-1 ${footer ? "max-[359px]:shrink-0" : "shrink-0"}`}>
         {/* 곡 점수는 플레이어 티어 색 글자다(lib/chart-tier.ts). 숫자가 그대로 보이므로 색만으로 전달하지 않는다. 하수봉 기준을 넘으면 빛이 더해진다 */}
         <p {...chartTierAttrs(entry.score)} className="tier-score font-num pr-1 text-lg font-semibold leading-6 tabular-nums">
           {formatScore(entry.score)}

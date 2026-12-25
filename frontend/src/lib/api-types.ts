@@ -150,7 +150,7 @@ export interface SkillResponse {
 
 /**
  * 후보곡 한 줄 (GET /skills/me/candidates, D110). entry는 레이팅 목록 항목과 같은 필드이고 rank는 그룹 안 전체 순위(단일 16~25, 그 외 26~35)다.
- * gapToEntry = 진입선 점수 - 이 곡 점수(0 이상). 서버가 계산한 값을 그대로 보여 주고 화면에서 다시 계산하지 않는다.
+ * gapToEntry = 레이팅 보더 점수 - 이 곡 점수(0 이상). 서버가 계산한 값을 그대로 보여 주고 화면에서 다시 계산하지 않는다.
  */
 export interface RatingCandidate {
   entry: SkillEntryResponse;

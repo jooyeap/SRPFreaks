@@ -401,15 +401,13 @@ describe("MyPageView", () => {
       }));
     });
 
-    it("왼쪽에 폴더 목록만 있고 폴더를 고르면 오른쪽에 달성률 구간이 나온다", async () => {
-      renderView("stats");
+    it("레벨 기준은 처음부터 첫 폴더가 골라져 오른쪽에 달성률 구간이 나온다 (주소·초점은 그대로)", async () => {
+      const onStateChange = renderView("stats");
       const list = await screen.findByRole("list", { name: "폴더 목록" });
-      expect(screen.getByText(/왼쪽 폴더를 선택해 주세요/)).toBeInTheDocument();
-      expect(screen.queryByRole("list", { name: "9.50 ~ 9.99 달성률 구간" })).toBeNull();
-
       const item = within(list).getByRole("button", { name: /9\.50 ~ 9\.99/ });
-      expect(item).toHaveAttribute("aria-pressed", "false");
-      fireEvent.click(item);
+      expect(onStateChange).not.toHaveBeenCalled();
+      expect(document.body).toHaveFocus();
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes("play-level"))).toBe(false); // 레벨 폴더에는 평균 난이도가 없다
 
       expect(item).toHaveAttribute("aria-pressed", "true");
       const detail = screen.getByRole("region", { name: "9.50 ~ 9.99 상세" });
@@ -450,5 +448,76 @@ describe("MyPageView", () => {
       expect(screen.getByRole("region", { name: "8.00 ~ 8.49 상세" })).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "9.50 ~ 9.99 상세" })).toBeNull();
     });
+
+    describe("서열표 난이도 기준의 처음 폴더 (2026-12-25)", () => {
+      /** 7.0 ~ 5.0 (0.1 단위, 5.7 제외) 20개. 한 페이지는 10개다 */
+      const keys = Array.from({ length: 21 }, (_, i) => (70 - i) / 10).filter((k) => k !== 5.7);
+      function givenTiers(playLevel: () => Promise<Response>, list: () => number[] = () => keys) {
+        fetchMock.mockImplementation((input) => {
+          const url = String(input);
+          if (url.includes("/stats/tier-rate-folders")) return Promise.resolve(json({ folders: list().map((key) => ({ ...rateFolders.folders[0], key })) }));
+          if (url.includes("/difficulty-tables/")) return Promise.resolve(json({}, 404));
+          if (url.includes("/difficulty-tables")) {
+            return Promise.resolve(json([{ id: 3, name: "SRN+ 서열표", instrumentPart: "GUITAR", noteOption: "SUPER_RANDOM_PLUS", status: "ACTIVE", revision: 1 }]));
+          }
+          if (url.includes("/skills/me/play-level")) return playLevel();
+          if (url.includes("/songs/chart-folders")) return Promise.resolve(json(folders));
+          return Promise.resolve(json({}, 404));
+        });
+      }
+      const pressed = (list: HTMLElement) => within(list).getAllByRole("button").filter((b) => b.getAttribute("aria-pressed") === "true");
+
+      it("내 평균 난이도 폴더를 고르고 그 폴더가 있는 페이지를 연다. 주소·초점은 바뀌지 않는다", async () => {
+        givenTiers(() => Promise.resolve(json({ status: "READY", tier: 5.52 })));
+        const onStateChange = renderView("stats", "tier");
+        expect(await screen.findByRole("region", { name: /5\.5 상세$/ })).toBeInTheDocument();
+        const list = screen.getByRole("list", { name: "폴더 목록" });
+        expect(pressed(list)).toHaveLength(1);
+        expect(pressed(list)[0]).toHaveTextContent("5.5");
+        expect(screen.getByText("2 / 2")).toBeInTheDocument();
+        expect(onStateChange).not.toHaveBeenCalled();
+        expect(document.body).toHaveFocus();
+      });
+
+      it("평균 난이도의 폴더가 없으면 서열표 첫 화면처럼 가장 가까운(같은 거리면 낮은) 폴더를 고른다", async () => {
+        givenTiers(() => Promise.resolve(json({ status: "READY", tier: 5.7 })));
+        renderView("stats", "tier");
+        expect(await screen.findByRole("region", { name: /5\.6 상세$/ })).toBeInTheDocument();
+      });
+
+      it.each([
+        ["평균을 못 낸 유저", () => Promise.resolve(json({ status: "NEW_PLAYER", tier: null }))],
+        ["평균을 못 받음", () => Promise.resolve(json({}, 500))],
+      ] as const)("%s이면 첫 폴더를 고른다", async (_name, playLevel) => {
+        givenTiers(playLevel);
+        renderView("stats", "tier");
+        expect(await screen.findByRole("region", { name: /7\.0 상세$/ })).toBeInTheDocument();
+        expect(screen.getByText("1 / 2")).toBeInTheDocument();
+      });
+
+      it("평균을 기다리는 동안은 폴더를 고르지 않고 불러오는 중으로 둔다", async () => {
+        givenTiers(() => new Promise(() => {}));
+        renderView("stats", "tier");
+        await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes("play-level"))).toBe(true));
+        expect(screen.queryByRole("list", { name: "폴더 목록" })).toBeNull();
+      });
+
+      it("사용자가 고른 폴더는 페이지를 넘겨도 그대로다", async () => {
+        givenTiers(() => Promise.resolve(json({ status: "READY", tier: 5.5 })));
+        renderView("stats", "tier");
+        const list = await screen.findByRole("list", { name: "폴더 목록" });
+        fireEvent.click(within(list).getByRole("button", { name: /^5\.2/ }));
+        fireEvent.click(screen.getByRole("button", { name: "이전" }));
+        expect(pressed(list)).toHaveLength(0);
+        expect(screen.getByRole("region", { name: /5\.2 상세$/ })).toBeInTheDocument();
+      });
+    });
+  });
+
+  it("모바일은 처음부터 펼치지 않고 평균 난이도도 묻지 않는다", async () => {
+    renderView("stats");
+    const row = within(await screen.findByRole("region", { name: "레벨 9.50 ~ 9.99" })).getByRole("button");
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("play-level"))).toBe(false);
   });
 });
