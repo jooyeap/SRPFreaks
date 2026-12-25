@@ -33,6 +33,16 @@ describe("TierFolderNav (칩 띠)", () => {
     expect(items[1]).not.toHaveAttribute("data-done");
   });
 
+  it("숫자 색은 전곡 S 이상일 때만 가장 낮은 단계 색이고, S 미만이 섞이면 색이 없다 (타일과 같은 규칙)", () => {
+    const mixed = group({ tier: 5.6, total: 3, recorded: 3, ss: 2, belowS: 1 });
+    const full = group({ tier: 5.7, total: 3, recorded: 3, ss: 2, sPlus: 1, belowS: 0 });
+    render(<TierFolderNav groups={[group({ tier: 5.8 }), full, mixed]} currentTier={5.8} />);
+    expect(screen.getByText("5.7")).toHaveAttribute("data-stage", "S+");
+    expect(screen.getByText("5.7")).toHaveClass("stage-text");
+    expect(screen.getByText("5.6")).not.toHaveAttribute("data-stage");
+    expect(screen.getByText("5.6")).toHaveClass("text-fg");
+  });
+
   it("없는 난이도면 아무것도 그리지 않는다", () => {
     const { container } = render(<TierFolderNav groups={groups} currentTier={7.7} />);
     expect(container).toBeEmptyDOMElement();

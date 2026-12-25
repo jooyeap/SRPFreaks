@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  changedFilterCount,
   clearTableReturn,
   DEFAULT_VIEW_STATE,
   folderStartFilters,
@@ -122,5 +123,21 @@ describe("서열표 -> 폴더 복귀 기억", () => {
     clearTableReturn();
     expect(readTableReturn()).toBeNull();
     expect(sessionStorage.getItem("srp.tableReturn")).toBeNull();
+  });
+});
+
+describe("changedFilterCount (필터 배지)", () => {
+  const f = (recommend: string[], pattern: string[] = []) => ({ part: null, recommend, pattern });
+
+  it("처음 값(상·중)과 추천 전체는 0, 다르게 건 조건만 센다", () => {
+    expect(changedFilterCount(DEFAULT_VIEW_STATE.filters, "folder")).toBe(0);
+    expect(changedFilterCount(f([]), "folder")).toBe(0);
+    expect(changedFilterCount(f(["상"]), "folder")).toBe(1);
+    expect(changedFilterCount(f(["상", "중", "하"]), "folder")).toBe(1);
+    expect(changedFilterCount(f(["하"], ["단일"]), "folder")).toBe(2);
+  });
+
+  it("속성별 화면에서는 속성 필터를 세지 않는다", () => {
+    expect(changedFilterCount(f(["상", "중"], ["단일"]), "pattern")).toBe(0);
   });
 });

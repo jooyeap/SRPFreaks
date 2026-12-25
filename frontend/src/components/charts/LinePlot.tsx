@@ -1,10 +1,12 @@
+import { placeLabels, type LabelPlace } from "@/lib/plot-labels";
+
 export interface PlotPoint {
   key: string;
   x: number;
   y: number;
   /** 속이 빈 점(예: 아직 저장하지 않은 지금 값) */
   hollow?: boolean;
-  /** 점 위에 적는 값 */
+  /** 점 옆에 적는 값. 선과 점을 가리지 않는 자리를 골라 쓴다(lib/plot-labels.ts) */
   value?: string;
 }
 
@@ -44,8 +46,15 @@ export function LinePlot({
 }) {
   const left = (x: number) => `${round(x * 100)}%`;
   const bottom = (y: number) => `${round(y * 100)}%`;
+  const places = placeLabels({
+    labels: points.flatMap((p) => (p.value === undefined ? [] : [{ key: p.key, x: p.x, y: p.y, text: p.value }])),
+    points,
+    segments,
+    blocks: guides.map((g) => ({ y: g.y, width: g.text.length * GUIDE_CHAR_WIDTH, side: g.side ?? "left" })),
+  });
+  const placeOf = (point: PlotPoint): LabelPlace => places.get(point.key) ?? { anchor: "middle", dx: 0, dy: 9 };
   return (
-    <div role="img" aria-label={label} className="pb-8 pl-9 pr-2 pt-6">
+    <div role="img" aria-label={label} className="pb-8 pl-9 pr-3 pt-6">
       <div aria-hidden="true" className="relative h-[108px] font-num text-[11px] leading-none text-fg-sub">
         {yTicks.map((tick) => (
           <div key={tick.text} data-plot-tick={tick.text} className="absolute -left-1 right-0 border-t border-row-line" style={{ bottom: bottom(tick.y) }}>
@@ -86,9 +95,8 @@ export function LinePlot({
             <span
               key={point.key}
               data-plot-value={point.key}
-              // 오른쪽 끝의 긴 값(레이팅)은 카드 밖으로 나가지 않게 오른쪽을 맞춘다
-              className={`absolute mb-2.5 whitespace-nowrap text-xs font-bold leading-none text-fg ${endAligned(point) ? "-translate-x-full" : "-translate-x-1/2"}`}
-              style={{ left: endAligned(point) ? `calc(${left(point.x)} + 0.5rem)` : left(point.x), bottom: bottom(point.y) }}
+              className={`absolute whitespace-nowrap text-xs font-bold leading-[10px] text-fg ${ANCHOR_CLASS[placeOf(point).anchor]}`}
+              style={{ left: `calc(${left(point.x)} + ${placeOf(point).dx}px)`, bottom: `calc(${bottom(point.y)} + ${placeOf(point).dy}px)` }}
             >
               {point.value}
             </span>
@@ -104,10 +112,11 @@ export function LinePlot({
   );
 }
 
-/** 오른쪽 끝의 점이고 값이 길면(5글자 초과) 가운데 맞춤으로는 카드 여백을 넘는다 */
-function endAligned(point: PlotPoint): boolean {
-  return point.x > 0.9 && (point.value?.length ?? 0) > 5;
-}
+/** 글자를 점에 맞추는 쪽 */
+const ANCHOR_CLASS: Record<LabelPlace["anchor"], string> = { start: "", middle: "-translate-x-1/2", end: "-translate-x-full" };
+
+/** 점선 이름(11px 글자)의 대략 폭. 값 글자가 피해 갈 자리를 정할 때만 쓴다 */
+const GUIDE_CHAR_WIDTH = 6.5;
 
 /** 좌표 글자를 짧게(소수 둘째 자리) */
 function round(value: number): number {

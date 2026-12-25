@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { folderHref, tierParam } from "@/lib/difficulty-table";
+import { lowestFullStage } from "@/lib/progress";
 import { formatTier } from "@/lib/format";
 import type { TierGroupResponse } from "@/lib/api-types";
 import { useTranslations } from "next-intl";
@@ -106,6 +107,7 @@ export function TierFolderNav({
           {[...groups].reverse().map((g) => {
             const here = g.tier === currentTier;
             const done = g.total > 0 && g.recorded >= g.total;
+            const stage = here ? null : lowestFullStage(g);
             const hinted = dragHint !== null && !here && g.tier === dragHint.tier;
             return (
               <li key={tierParam(g.tier)} className="shrink-0" data-done={done ? "true" : undefined}>
@@ -116,7 +118,7 @@ export function TierFolderNav({
                   onClick={onLinkClick}
                   aria-current={here ? "page" : undefined}
                   data-drag-hint={hinted ? (dragHint.strong ? "strong" : "weak") : undefined}
-                  // 지금 난이도는 배경으로 강조하고, 완료는 글자 색으로 구분한다(숫자 n/n이 같이 있어 색만으로 구분하지 않는다)
+                  // 지금 난이도는 배경으로 강조하고, 전곡 S 이상은 가장 낮은 단계의 글자색이다(타일과 같은 규칙, 숫자 n/n이 같이 있어 색만으로 구분하지 않는다)
                   className={`flex min-w-[3.25rem] flex-col items-center rounded-xl border px-2 py-1 ${
                     here
                       ? "border-transparent bg-chip-on-bg text-chip-on-fg"
@@ -125,7 +127,7 @@ export function TierFolderNav({
                         : "border-ctl hover:bg-table-head"
                   }`}
                 >
-                  <span className={`font-num text-sm font-bold ${here ? "" : done ? "text-done-text" : "text-fg"}`}>{formatTier(g.tier, t)}</span>
+                  <span data-stage={stage ?? undefined} className={`font-num text-sm font-bold ${here ? "" : stage ? "stage-text" : "text-fg"}`}>{formatTier(g.tier, t)}</span>
                   <span className={`font-num text-[10px] ${here ? "" : "text-fg-dim"}`}>
                     {g.recorded}/{g.total}
                   </span>

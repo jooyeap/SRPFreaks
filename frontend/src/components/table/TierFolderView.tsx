@@ -49,6 +49,7 @@ import { dragOffsetPx, dragPassed, FOLDER_SWIPE_RULES, neighborGroups, type Swip
 import { alignListHead, requestFolderScrollAdjust, stickyTopOffset, takeFolderScrollAdjust } from "@/lib/folder-scroll";
 import { formatTier } from "@/lib/format";
 import { carryFolderTab, clearCarriedFolderTab, peekCarriedFolderTab, type FolderTab } from "@/lib/folder-tab";
+import { lowestFullStage } from "@/lib/progress";
 import { fetchMyPlayLevel, skillKeys } from "@/lib/rating";
 import { DEFAULT_SORT, sortEntries, type TableSort } from "@/lib/table-sort";
 import { averageTenth, layoutTiles } from "@/lib/table-tiles";
@@ -389,6 +390,7 @@ export function TierFolderView({
       <FolderHeader
         tier={rawGroup.tier}
         done={group.total > 0 && group.recorded >= group.total}
+        fullStage={lowestFullStage(group)}
         isAverage={averageTier !== null && averageTier === rawGroup.tier}
         backHref={tableReturnHref()}
         trailing={<FolderTabs value={tab} onChange={setTab} />}
