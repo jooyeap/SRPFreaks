@@ -23,7 +23,7 @@ describe("SkillSnapshotPanel", () => {
   const fetchMock = vi.fn<typeof fetch>();
   let status: SkillSnapshotStatusResponse;
   let rows: SkillSnapshotResponse[];
-  let totalPages: number;
+  let current: number;
   let postResponse: () => Response;
   let compare: SnapshotCompareResponse;
   let compareStatus: number;
@@ -34,19 +34,21 @@ describe("SkillSnapshotPanel", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
       <QueryClientProvider client={client}>
-        <SkillSnapshotPanel userId={1} />
+        <SkillSnapshotPanel userId={1} current={current} />
       </QueryClientProvider>,
     );
   }
-  const button = () => screen.getByRole("button", { name: /지금 레이팅 저장하기|저장 중입니다/ });
+  const button = () => screen.getByRole("button", { name: /저장하기|저장 중입니다/ });
 
   beforeEach(() => {
     status = { available: true, reason: null, replacesToday: false };
     rows = [row(2, "2026-10-09", 130, 10), row(1, "2026-10-01", 120, null)];
-    totalPages = 1;
+    current = 151.7;
     postResponse = () => json(row(3, "2026-10-10", 140, 10), 201);
     compare = emptyCompare;
     compareStatus = 200;
+    // 날짜만 고정한다(타이머는 진짜). 올해 날짜는 짧게 적으므로 해가 바뀌어도 테스트가 같아야 한다
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-10T03:00:00Z") });
     fetchMock.mockReset();
     fetchMock.mockImplementation((input, init) => {
       const url = String(input);
@@ -55,41 +57,83 @@ describe("SkillSnapshotPanel", () => {
         return Promise.resolve(compareStatus === 200 ? json(compare) : json({ code: "ERROR", message: "비교하지 못했습니다.", timestamp: "t" }, compareStatus));
       }
       if (url.includes("/snapshots/status")) return Promise.resolve(json(status));
-      return Promise.resolve(json({ content: rows, page: 0, size: 10, totalElements: rows.length, totalPages }));
+      const params = new URL(url, "http://x").searchParams;
+      const page = Number(params.get("page"));
+      const size = Number(params.get("size"));
+      return Promise.resolve(json({ content: rows.slice(page * size, (page + 1) * size), page, size, totalElements: rows.length, totalPages: Math.ceil(rows.length / size) }));
     });
     vi.stubGlobal("fetch", fetchMock);
   });
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("카드 제목은 `레이팅 추이`이고 설명은 `기록`이 아니라 `저장`으로 쓴다 (D112)", async () => {
-    renderPanel();
-    const card = await screen.findByRole("region", { name: "레이팅 추이" });
-    expect(within(card).getByRole("heading", { name: "레이팅 추이" })).toBeInTheDocument();
-    expect(within(card).getByText("레이팅을 저장해 두면 날짜별로 얼마나 올랐는지 비교할 수 있습니다. 저장은 하루에 한 번, 점수가 달라졌을 때만 가능합니다.")).toBeInTheDocument();
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it("날짜, 총점·증감, 비교 버튼 글자는 줄 중간에서 꺾이지 않고, 좁은 화면에서는 날짜 아래에 총점·증감이 온다", async () => {
-    rows = [row(2, "2026-12-23", 10210.98, 121.7), row(1, "2026-12-21", 10089.28, null)];
+  const list = () => screen.findByRole("list", { name: "레이팅 저장 내역" });
+  /** n개의 저장. 최근 것부터 하루 간격, 1점씩 내려간다 */
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) => row(1000 - i, new Date(Date.UTC(2026, 9, 9) - i * 864e5).toISOString().slice(0, 10), 5000 - i, i === n - 1 ? null : 1));
+
+  it("저장 카드: 마지막 저장 날짜와 그 뒤의 변화를 보이고, 긴 설명은 처음 저장하는 사람에게만 보인다", async () => {
     renderPanel();
-    const date = await screen.findByText("2026-12-23");
-    expect(date).toHaveClass("whitespace-nowrap");
-    // 기호와 숫자는 한 덩어리 글자다
-    const numbers = screen.getByText("▲ +121.70").parentElement;
-    expect(numbers).toHaveClass("whitespace-nowrap");
-    expect(numbers).toHaveTextContent("10210.98");
-    expect(date.nextElementSibling).toBe(numbers);
-    expect(date.parentElement).toHaveClass("flex-col", "sm:flex-row");
-    expect(screen.getByRole("button", { name: "2026-12-23 저장을 이전 저장과 비교" })).toHaveClass("whitespace-nowrap", "shrink-0");
+    await list();
+    const card = screen.getByRole("region", { name: "레이팅 저장" });
+    expect(card).toHaveTextContent("마지막 저장(10-092026-10-09) 이후"); // 보이는 날짜 + 읽는 전체 날짜
+    expect(within(card).getByText("10-09")).toHaveAttribute("aria-hidden", "true");
+    expect(within(card).getByText("2026-10-09")).toHaveClass("sr-only");
+    expect(within(card).getByText("▲ +21.70")).toBeInTheDocument();
+    expect(within(card).queryByText(/레이팅을 저장해 두면/)).toBeNull();
   });
 
-  it("날짜별 목록과 증감을 글자로 보여 준다 (오름 ▲ +, 첫 기록 –)", async () => {
+  it("순서는 저장 카드 → 그래프 → 목록이다", async () => {
     renderPanel();
-    const list = await screen.findByRole("list", { name: "레이팅 저장 내역" });
-    const items = within(list).getAllByRole("listitem");
-    expect(items[0]).toHaveTextContent("2026-10-09");
-    expect(items[0]).toHaveTextContent("130.00");
-    expect(items[0]).toHaveTextContent("▲ +10.00");
-    expect(items[1]).toHaveTextContent("–");
+    const rowsList = await list();
+    const card = screen.getByRole("region", { name: "레이팅 저장" });
+    const trend = screen.getByRole("region", { name: "레이팅 추이" });
+    expect(card.compareDocumentPosition(trend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(trend.compareDocumentPosition(rowsList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("줄은 44px이고 전체가 버튼이다. 증감을 글자로 보이고(오름 ▲ +), 첫 저장은 `첫 저장`이라 누를 수 없다", async () => {
+    renderPanel();
+    const items = within(await list()).getAllByRole("listitem");
+    const button = within(items[0]).getByRole("button");
+    expect(button).toHaveClass("min-h-11", "w-full");
+    expect(button).toHaveAccessibleName("2026-10-09 130.00 ▲ +10.00 이전 저장과 비교");
+    expect(items[1]).toHaveTextContent("첫 저장");
+    expect(within(items[1]).queryByRole("button")).toBeNull();
+  });
+
+  it("지난해 저장은 연도까지 적는다", async () => {
+    rows = [row(2, "2026-01-02", 130, 10), row(1, "2025-12-30", 120, null)];
+    renderPanel();
+    const items = within(await list()).getAllByRole("listitem");
+    expect(within(items[0]).getByText("01-02")).toBeInTheDocument();
+    expect(within(items[1]).getAllByText("2025-12-30")).toHaveLength(2); // 보이는 글자와 읽는 글자
+  });
+
+  it("처음에는 최근 5개만 보이고, `더 보기`를 누르면 나머지가 나오며 초점이 새로 나온 첫 줄로 간다", async () => {
+    rows = many(12);
+    renderPanel();
+    expect(within(await list()).getAllByRole("listitem")).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: "이전 저장 7개 더 보기" }));
+    const items = within(await list()).getAllByRole("listitem");
+    expect(items).toHaveLength(12);
+    expect(within(items[5]).getByRole("button")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /더 보기/ })).toBeNull();
+  });
+
+  it("50개를 넘으면 그래프는 최근 50개까지 그리고, 목록은 다음 묶음을 더 받는다", async () => {
+    rows = many(70);
+    renderPanel();
+    await list();
+    expect(screen.getByText("최근 저장 50번")).toBeInTheDocument();
+    expect(document.querySelectorAll("[data-plot-point]")).toHaveLength(51); // 저장 50 + 지금
+    fireEvent.click(screen.getByRole("button", { name: "이전 저장 65개 더 보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "이전 저장 20개 더 보기" }));
+    await waitFor(async () => expect(within(await list()).getAllByRole("listitem")).toHaveLength(70));
+    expect(document.querySelectorAll("[data-plot-point]")).toHaveLength(51);
+    expect(screen.queryByRole("button", { name: /더 보기/ })).toBeNull();
   });
 
   it("총점 글자는 그 점수의 플레이어 티어 색을 갖고, 숫자는 그대로 보인다", async () => {
@@ -101,10 +145,10 @@ describe("SkillSnapshotPanel", () => {
     expect(within(list).getByText("3845.42")).toHaveAttribute("data-tier", "GREEN_GRADIENT");
   });
 
-  it("내려간 기록은 ▼ -로 보인다", async () => {
+  it("내려간 저장은 ▼ −로 보인다", async () => {
     rows = [row(2, "2026-10-09", 110, -10), row(1, "2026-10-01", 120, null)];
     renderPanel();
-    expect(await screen.findByText("▼ -10.00")).toBeInTheDocument();
+    expect(await screen.findByText("▼ −10.00")).toBeInTheDocument();
   });
 
   it("저장할 수 있으면 버튼이 켜져 있고, 누르면 POST 한 뒤 목록을 다시 읽는다", async () => {
@@ -144,29 +188,40 @@ describe("SkillSnapshotPanel", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some((c) => c[1]?.method === "POST")).toBe(true));
   });
 
-  it("기록이 하나도 없으면 안내만 보인다", async () => {
+  it("저장이 하나도 없으면 안내와 긴 설명만 보이고 그래프와 목록은 없다", async () => {
     rows = [];
     renderPanel();
     expect(await screen.findByText("아직 저장한 레이팅이 없습니다.")).toBeInTheDocument();
+    expect(screen.getByText("레이팅을 저장해 두면 날짜별로 얼마나 올랐는지 비교할 수 있습니다. 저장은 하루에 한 번, 점수가 달라졌을 때만 가능합니다.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "레이팅 추이" })).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
   });
 
-  it("페이지가 둘 이상이면 이전/다음 이동이 나온다", async () => {
-    totalPages = 3;
+  it("저장이 1개면 그래프 대신 짧은 안내를 보인다", async () => {
+    rows = [row(1, "2026-10-09", 130, null)];
     renderPanel();
-    const nav = await screen.findByRole("navigation", { name: "저장 내역 페이지 이동" });
-    expect(within(nav).getByRole("button", { name: "이전" })).toBeDisabled();
-    fireEvent.click(within(nav).getByRole("button", { name: "다음" }));
-    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("page=1"))).toBe(true));
+    await list();
+    expect(screen.getByText("레이팅을 두 번 이상 저장하면 추이 그래프가 표시됩니다.")).toBeInTheDocument();
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("그래프 마지막은 속이 빈 점으로 지금 레이팅을 적고, 읽는 글이 있다", async () => {
+    renderPanel();
+    await list();
+    const now = document.querySelector("[data-plot-point='now']");
+    expect(now).toHaveClass("bg-card", "border-check-line");
+    expect(document.querySelector("[data-plot-value='now']")).toHaveTextContent("151.70");
+    expect(screen.getByRole("img")).toHaveAccessibleName(/2026-10-01 120\.00부터 지금 151\.70까지, 저장 2번\. 가장 낮은 값 120\.00, 가장 높은 값 151\.70\./);
   });
 
   describe("이전 기록과 비교", () => {
-    const compareButton = (date: string) => screen.getByRole("button", { name: `${date} 저장을 이전 저장과 비교` });
+    const compareButton = (date: string) => screen.getByRole("button", { name: new RegExp(`^${date} .*이전 저장과 비교`) });
 
     it("가장 오래된 기록에는 비교 버튼이 없고, 이전 기록이 있는 줄에만 있다", async () => {
       renderPanel();
       await screen.findByRole("list", { name: "레이팅 저장 내역" });
       expect(compareButton("2026-10-09")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "2026-10-01 저장을 이전 저장과 비교" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^2026-10-01/ })).not.toBeInTheDocument();
     });
 
     it("누르기 전에는 비교를 불러오지 않고, 누르면 기록 갱신에 새로 들어온 곡 NEW와 오른 곡을 묶어 보여 준다", async () => {
@@ -217,7 +272,7 @@ describe("SkillSnapshotPanel", () => {
       await screen.findByRole("list", { name: "레이팅 저장 내역" });
       fireEvent.click(compareButton("2026-10-09"));
       expect(await screen.findByText("곡 목록에는 달라진 점이 없습니다.")).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "2026-10-09 저장을 이전 저장과 비교" }));
+      fireEvent.click(compareButton("2026-10-09"));
       await waitFor(() => expect(screen.queryByText("곡 목록에는 달라진 점이 없습니다.")).not.toBeInTheDocument());
     });
 

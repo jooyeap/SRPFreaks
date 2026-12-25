@@ -14,14 +14,15 @@ import type {
  * 기록을 저장·수정·삭제해 레이팅이 바뀌면(records.ts가 "skill" 키를 무효화) `기록하기` 가능 여부도 다시 읽는다.
  */
 export const snapshotKeys = {
-  list: (userId: number, page: number) => ["skill", userId, "snapshots", page] as const,
+  list: (userId: number) => ["skill", userId, "snapshots", "list"] as const,
   status: (userId: number) => ["skill", userId, "snapshots-status"] as const,
   all: (userId: number) => ["skill", userId, "snapshots"] as const,
   compare: (userId: number, snapshotId: number) => ["skill", userId, "snapshots", "compare", snapshotId] as const,
   compareCurrent: (userId: number) => ["skill", userId, "snapshots", "compare-current"] as const,
 };
 
-export const SNAPSHOT_PAGE_SIZE = 10;
+/** 한 번에 받는 저장 수. 서버가 허용하는 가장 큰 값이고, 추이 그래프가 그리는 최근 저장 수이기도 하다(첫 묶음) */
+export const SNAPSHOT_PAGE_SIZE = 50;
 
 export function fetchSnapshots(page: number, signal?: AbortSignal): Promise<PageResponse<SkillSnapshotResponse>> {
   return apiFetch<PageResponse<SkillSnapshotResponse>>("/skills/me/snapshots", {
@@ -95,4 +96,18 @@ export function formatChange(change: number | null): { text: string; direction: 
     return { text: "±0.00", direction: "flat" };
   }
   return change > 0 ? { text: `▲ +${fixed}`, direction: "up" } : { text: `▼ -${fixed}`, direction: "down" };
+}
+
+/**
+ * 저장 내역 탭의 증감 표기. 내려간 값은 숫자 앞에 빼기 기호(U+2212)를 쓴다: `▼ −3.58`.
+ * 레이팅 탭·홈의 표기(formatChange)는 바꾸지 않으려고 따로 둔다.
+ */
+export function formatTrendChange(change: number | null): ReturnType<typeof formatChange> {
+  const result = formatChange(change);
+  return { ...result, text: result.text.replace("-", "−") };
+}
+
+/** 저장 날짜(YYYY-MM-DD)를 짧게: 올해면 `12-23`, 다른 해면 연도까지 */
+export function shortSnapshotDate(date: string, today: string): string {
+  return date.slice(0, 4) === today.slice(0, 4) ? date.slice(5) : date;
 }

@@ -180,12 +180,12 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("저장 내역 탭: 기존 레이팅 추이 카드(제목·설명·저장 버튼)가 그대로 나온다", async () => {
+  it("저장 내역 탭: 저장한 적이 없으면 저장 카드에 안내·설명·저장 버튼이 나온다", async () => {
     renderView();
     fireEvent.click(await screen.findByRole("tab", { name: "저장 내역" }));
-    const card = await screen.findByRole("region", { name: "레이팅 추이" });
-    expect(within(card).getByText(/저장은 하루에 한 번, 점수가 달라졌을 때만 가능합니다\./)).toBeInTheDocument();
-    expect(within(card).getByRole("button", { name: "지금 레이팅 저장하기" })).toBeEnabled();
+    const card = await screen.findByRole("region", { name: "레이팅 저장" });
+    expect(await within(card).findByText(/저장은 하루에 한 번, 점수가 달라졌을 때만 가능합니다\./)).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "저장하기" })).toBeEnabled();
     expect(await within(card).findByText("아직 저장한 레이팅이 없습니다.")).toBeInTheDocument();
     // 레이팅 목록은 이 탭에 없다
     expect(screen.queryByRole("region", { name: "단일" })).toBeNull();
