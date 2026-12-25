@@ -17,6 +17,11 @@ const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
 const nextConfig: NextConfig = {
   // 배포용: 실행에 필요한 파일만 .next/standalone 에 모아 준다. Docker 이미지에 node_modules 전체를 넣지 않아도 된다.
   output: "standalone",
+  // 서버 이미지 빌드에서만 타입 검사를 건너뛴다(메모리와 시간을 아끼려고).
+  // 같은 검사는 CI가 먼저 하고, Deploy는 CI가 성공한 커밋만 배포한다.
+  // 값은 Dockerfile의 build 단계에서만 켠다.
+  // 정확히 "1"일 때만 건너뛰므로 로컬과 CI의 빌드는 계속 검사한다.
+  typescript: { ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === "1" },
   // 모든 화면 응답에 CSP를 붙인다 (정책 내용과 이유는 src/lib/csp.ts)
   async headers() {
     return [
