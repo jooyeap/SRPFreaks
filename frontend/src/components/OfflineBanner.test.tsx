@@ -27,6 +27,15 @@ describe("OfflineBanner", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("보이는 동안 높이를 --top-banner-h로 알리고 사라지면 지운다 (곡 화면의 위쪽 고정 바가 그 아래에 붙는다)", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(37);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(<OfflineBanner />);
+    expect(document.documentElement.style.getPropertyValue("--top-banner-h")).toBe("37px");
+    act(() => setOnline(true));
+    expect(document.documentElement.style.getPropertyValue("--top-banner-h")).toBe("");
+  });
+
   it("처음부터 끊겨 있어도 안내를 보인다", () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     render(<OfflineBanner />);

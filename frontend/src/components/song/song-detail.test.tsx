@@ -301,6 +301,17 @@ describe("SongDetailView", () => {
     expect(screen.getByText("이 곡의 다른 채보 2개")).toBeInTheDocument();
   });
 
+  it("모인 바가 있어도 제목(h1)과 뒤로가기 버튼은 하나씩이다 (2026-12-25)", async () => {
+    renderView("table", 10);
+    await screen.findByRole("heading", { level: 1, name: "테스트곡" });
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "뒤로" })).toHaveLength(1);
+    const bar = screen.getByTestId("song-compact-bar");
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    expect(bar).toHaveTextContent("테스트곡Guitar · MAS 9.80");
+    expect(bar.querySelectorAll("button, a")).toHaveLength(0);
+  });
+
   it("서열표에서: EXC 기록의 달성률 숫자는 그라데이션 글자로 나온다", async () => {
     renderView("table", 10);
     const mine = await screen.findByRole("region", { name: "내 기록" });
