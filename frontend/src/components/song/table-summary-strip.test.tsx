@@ -71,4 +71,21 @@ describe("TableSummaryStrip", () => {
     expect(container.querySelector("dl")?.className).toContain("flex-wrap");
     expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3,6}|rgb\(/);
   });
+
+  describe("서열표 변경 알림에서 왔을 때 (D61)", () => {
+    const strip = () => document.querySelector("dl") as HTMLElement;
+
+    it("기준 칸에 이전 값(취소선)과 `변경` 칩을 보이고 줄을 강조한다", () => {
+      render(<TableSummaryStrip group={group(7.0)} entry={entry({})} arrival={{ beforeTier: 6.5, afterTier: 7.0, beforeScore: 1, afterScore: 2 }} />);
+      expect(strip()).toHaveClass("arrive-glow");
+      expect(strip()).toHaveTextContent("이전 값 6.5");
+      expect(screen.getByText("변경")).toBeInTheDocument();
+    });
+
+    it("알림 뒤에 또 바뀌어 지금 값과 다르면 강조하지 않는다", () => {
+      render(<TableSummaryStrip group={group(7.0)} entry={entry({})} arrival={{ beforeTier: 6.0, afterTier: 6.5, beforeScore: 1, afterScore: 2 }} />);
+      expect(strip()).not.toHaveClass("arrive-glow");
+      expect(screen.queryByText("변경")).toBeNull();
+    });
+  });
 });

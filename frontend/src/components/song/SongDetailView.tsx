@@ -24,8 +24,10 @@ import { useDetailNav } from "@/components/song/use-detail-nav";
 import { SongHeader } from "@/components/song/SongHeader";
 import { SongCompactBar } from "@/components/song/SongCompactBar";
 import { TableEntryEditDialog, type TableEntryTarget } from "@/components/song/TableEntryEditDialog";
-import { InfoCards, LevelTable } from "@/components/song/SongInfo";
-import { GroupSongList, OtherCharts, TableInfoCard } from "@/components/song/TableContext";
+import { InfoCards, LevelTable, songsDetailHref } from "@/components/song/SongInfo";
+import { GroupSongList, OtherCharts, tableDetailHref, type OtherChart } from "@/components/song/TableContext";
+import { NearbyFolders, TierProgressCard } from "@/components/song/TierProgressCards";
+import { SongDetailTabs, type SongDetailTabItem } from "@/components/song/SongDetailTabs";
 import { TableSummaryStrip } from "@/components/song/TableSummaryStrip";
 import { ApiError } from "@/lib/api";
 import { allGroupsKey, fetchAllTierGroups, fetchDifficultyTables, pickRatingTable, tableKeys } from "@/lib/difficulty-table";
@@ -33,9 +35,10 @@ import { difficultyLabel, formatTier, partLabel } from "@/lib/format";
 import { availableCombos } from "@/lib/song-admin";
 import { useRecordDelete } from "@/components/RecordDeleteProvider";
 import { fetchBestRecord, recordKeys } from "@/lib/records";
-import { entriesOfSong, fetchSongDetail, findChart, resolveChart, songKeys, type SongDetailOrigin } from "@/lib/songs";
+import { entriesOfSong, fetchSongDetail, findChart, resolveChart, songKeys, sortCharts, type SongDetailOrigin } from "@/lib/songs";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { runAfterHistorySettled } from "@/lib/history-layers";
+import { DEFAULT_SONG_DETAIL_TAB, songDetailTabsFor, visibleSongDetailTab, type SongDetailTab } from "@/lib/song-detail-tab";
 import { useCollapsingHeader, useSongBarScrollPadding } from "@/lib/use-collapsing-header";
 import { isLoggedInViewer } from "@/lib/viewer";
 import { useTranslations } from "next-intl";
@@ -52,8 +55,9 @@ function errorMessage(error: unknown, t: Translator): string {
 
 /**
  * 곡 상세. 어디서 들어왔는지(origin)에 따라 구성이 다르다 (DESIGN-UI 6장).
- *  - table: 서열표 정보, 속성 칩, 이 곡의 다른 채보, 같은 난이도의 곡 목록
- *  - songs: 정보 카드(버전), 레벨 정보 표 (속성은 표시하지 않는다)
+ *  - table: 서열표 요약 줄, 속성 칩, 마지막 탭이 `서열표`(난이도 진행도, 폴더별 진행, 변경 이력)
+ *  - songs: 마지막 탭이 `정보`(버전, 레벨 정보 표, 변경 이력). 속성은 표시하지 않는다
+ * `내 기록` 아래는 탭으로 나눈다(2026-12-25): `비교 | 레이팅 | 다른 곡 | 서열표(정보)`.
  * 서열표 전체는 한 번만 받아서(묶음 단위 페이지를 이어 붙임) 기준 난이도, 추천, 내 기록, 묶음 통계를 모두 여기서 꺼낸다.
  * 서열표를 못 받아도(서열표가 없거나 오류) 곡 정보와 기록 등록은 그대로 쓸 수 있게, 서열표 쪽 칸만 비워 둔다.
  */
@@ -65,6 +69,8 @@ export function SongDetailView({
   canEditTable = false,
   canEditJacket = false,
   tierArrival = null,
+  tab: tabProp,
+  onTabChange,
 }: {
   songId: number;
   chartId: number | null;
@@ -76,6 +82,9 @@ export function SongDetailView({
   canEditJacket?: boolean;
   /** 서열표 변경 알림(D61)에서 왔을 때 알림에 있던 전·후 값. 바뀐 카드를 잠깐 강조하고 이전 값을 같이 보여 준다 */
   tierArrival?: TierArrival | null;
+  /** 고른 탭. 페이지가 주소(`?tab=`)에서 읽어 넘긴다. 주지 않으면 이 화면이 스스로 갖는다(처음은 `비교`) */
+  tab?: SongDetailTab;
+  onTabChange?: (tab: SongDetailTab) => void;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -91,6 +100,8 @@ export function SongDetailView({
     // 처음 한 번만 지우면 된다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [localTab, setLocalTab] = useState<SongDetailTab>(DEFAULT_SONG_DETAIL_TAB);
+  const tab = tabProp ?? localTab;
   const [recordOpen, setRecordOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<TableEntryTarget | null>(null);
   const [songEdit, setSongEdit] = useState<SongEditTarget | null>(null);
@@ -119,7 +130,7 @@ export function SongDetailView({
 
   // 이전/다음 곡 이동: 열린 창이 있으면 스와이프를 끈다. 바는 목록에서 들어온 기억이 지금 채보와 맞을 때만 보인다(use-detail-nav)
   const dialogOpen = recordOpen || editTarget !== null || songEdit !== null || manageOpen || chartAddOpen || jacketOpen;
-  const nav = useDetailNav({ origin, chartId, userId, groups, swipeEnabled: !dialogOpen });
+  const nav = useDetailNav({ origin, chartId, userId, groups, swipeEnabled: !dialogOpen, tab });
   const navBar = nav.view ? (
     <>
       {/* 아래 고정 바에 마지막 줄이 가려지지 않게 그 높이만큼 비운다 */}
@@ -239,95 +250,151 @@ export function SongDetailView({
     </section>
   );
 
+  // 이 곡의 다른 채보. 서열표에서 왔으면 서열표에 있는 채보만, 곡 목록에서 왔으면 곡의 모든 채보다
+  const otherCharts: OtherChart[] = isTable
+    ? entriesOfSong(groups ?? [], data.id)
+        .filter((e) => e.songDifficultyId !== chart?.id)
+        .map((e) => ({ id: e.songDifficultyId, part: e.part, difficulty: e.difficulty, level: e.level, href: tableDetailHref(e), mine: e.mine }))
+    : sortCharts(data.difficulties)
+        .filter((c) => c.id !== chart?.id)
+        .map((c) => ({
+          id: c.id,
+          part: c.instrumentPart,
+          difficulty: c.difficultyType,
+          level: c.level,
+          href: songsDetailHref(data.id, c.id),
+          // 서열표에 없는 채보는 여기서 내 기록을 알 수 없다(undefined). `기록 없음`이라고 적지 않는다
+          mine: groups ? findChart(groups, c.id)?.entry.mine : undefined,
+        }));
+
+  const tabContent: Record<SongDetailTab, SongDetailTabItem> = {
+    compare: {
+      key: "compare",
+      label: t("Song.tabCompare"),
+      render: () =>
+        chart ? (
+          <>
+            {/* 곡별 순위 요약(D74): 카드 맨 아래 `전체 순위` 링크가 전체 순위 화면으로 간다 */}
+            <SongRankingCard songId={songId} chartId={chart.id} userId={userId} />
+            {/* 라이벌 기록(D56): 라이벌이 없으면 카드가 스스로 그리지 않는다 */}
+            <RivalRecordsCard viewerId={userId} songDifficultyId={chart.id} />
+            {/* 같은 티어 유저 기록(D53): 곡 목록에서 왔거나 서열표에 있는 채보일 때 */}
+            {!isTable || found ? <PeerStatsCard chartId={chart.id} userId={userId} /> : null}
+            {/* 플레이어 통계(D77): ROOT·ADMIN에게만. 공개 유저 기록의 인원·평균·폴더 대비를 숫자로만 보여 준다(서버도 ADMIN 미만은 403) */}
+            {canEditTable && (!isTable || found) ? <ChartStatsCard chartId={chart.id} viewerId={userId} /> : null}
+          </>
+        ) : null,
+    },
+    rating: {
+      key: "rating",
+      label: t("Song.tabRating"),
+      // 커트라인 · 목표 달성률 시뮬레이션(D71): 레이팅 대상이 아니면 카드를 숨기고 안내 한 줄만 보인다
+      render: () => (chart ? <RatingCutlineCard chartId={chart.id} userId={userId} /> : null),
+    },
+    songs: {
+      key: "songs",
+      label: t("Song.tabSongs"),
+      render: () => (
+        <>
+          <OtherCharts charts={otherCharts} />
+          {found ? (
+            <GroupSongList
+              group={found.group}
+              index={found.index}
+              hrefOf={isTable ? tableDetailHref : (entry) => songsDetailHref(entry.songId, entry.songDifficultyId)}
+            />
+          ) : groupsQuery.isPending && tableId !== null ? (
+            <p className="px-1 text-sm text-fg-sub">{t("Song.tableLoading")}</p>
+          ) : (
+            <p className="px-1 text-sm text-fg-sub">{t("Song.notInTable")}</p>
+          )}
+        </>
+      ),
+    },
+    info: {
+      key: "info",
+      label: isTable ? t("Song.tabTable") : t("Song.tabInfo"),
+      render: () => (
+        <>
+          {isTable ? (
+            found && groups ? (
+              <>
+                <TierProgressCard group={found.group} entry={found.entry} />
+                <NearbyFolders groups={groups} tier={found.group.tier} />
+              </>
+            ) : null
+          ) : (
+            <>
+              <LevelTable song={data} selectedId={chart?.id ?? null} groups={groups} />
+              <InfoCards song={data} />
+            </>
+          )}
+          <TierHistorySection songId={data.id} />
+        </>
+      ),
+    },
+  };
+
   return (
     // 좌우 스와이프: 세로 스크롤은 브라우저에 맡기고(pan-y) 확대(pinch-zoom)도 막지 않는다. 가로 스크롤 표·입력 칸·열린 창에서는 시작하지 않는다(useSwipeNav)
     <div ref={collapseRef} {...nav.swipe} className={`flex flex-col gap-4 ${nav.view ? "touch-pan-y touch-pinch-zoom" : ""}`}>
       <SongCompactBar floating songId={data.id} title={data.title} chart={chart} />
       {backBar}
       {/*
-        모바일(한 열)은 곡 정보 → 내 기록(기록 등록 버튼) → 나머지 정보 → 같은 난이도의 곡 순서로 보인다.
-        기록 등록이 이 화면의 가장 큰 목적인데, 예전에는 서열표 정보·다른 채보 아래에 있어 한참 내려가야 했다.
-        그래서 두 열(md 이상) 껍데기는 모바일에서 `contents`로 없애고, 네 덩어리에 order를 줘서 순서를 바꾼다.
-        md 이상에서는 order가 풀려(md:order-none) 예전처럼 왼쪽 열(정보) / 오른쪽 열(내 기록 + 같은 난이도의 곡)이다.
+        모바일(한 열)은 곡 정보 → 서열표 요약 → 내 기록(기록 등록 버튼) → 탭 순서다. 기록 등록이 이 화면의 가장 큰 목적이라 탭보다 위에 둔다.
+        md 이상은 두 열이다: 왼쪽은 곡 정보와 내 기록, 오른쪽은 탭과 그 내용.
       */}
       <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start">
-        <div className="contents md:flex md:flex-col md:gap-4">
-          <div className="order-1 flex flex-col gap-4 md:order-none">
-            <SongHeader
-              song={data}
-              chart={chart}
-              pattern={isTable ? (found?.entry.pattern ?? null) : null}
-              action={
-                // 재킷+정보 블록 아래 한 줄(2026-11-14): 리스트에 추가(로그인했을 때만, D76)가 남는 폭을 차지하고 ROOT·ADMIN의 `관리`는 작게(88px) 오른쪽에 둔다.
-                // 비로그인이면 둘 다 없으니 줄 자체를 그리지 않는다. 권한이 없으면 `관리`가 없어 담기 버튼이 줄 전체 폭이다.
-                loggedIn && (chart || canEditTable) ? (
-                  <>
-                    {chart ? <ListAddButton songDifficultyId={chart.id} title={data.title} fill /> : null}
-                    {canEditTable ? (
-                      <button
-                        type="button"
-                        onClick={() => setManageOpen(true)}
-                        className="h-11 w-[88px] shrink-0 rounded-xl border border-ctl px-3 py-1 text-sm text-fg-sub hover:text-fg"
-                      >
-                        {t("Song.manage")}
-                      </button>
-                    ) : null}
-                  </>
-                ) : undefined
-              }
-            />
-            {/* 서열표 요약 줄(D117): 서열표에서 들어왔고 이 채보가 서열표에 있을 때만. 없으면 빈 줄도 두지 않는다 */}
-            {isTable && found ? <TableSummaryStrip group={found.group} entry={found.entry} /> : null}
-          </div>
-          <div className="order-3 flex flex-col gap-4 md:order-none">
-            {isTable ? (
-              <>
-                {found ? (
-                  <>
-                    <TableInfoCard group={found.group} entry={found.entry} arrival={arrival} />
-                    {/* 같은 티어 유저 기록(D53): 로그인했을 때만. 기준 인원에 못 미치면 카드가 스스로 사라진다 */}
-                    {chart && loggedIn ? <PeerStatsCard chartId={chart.id} userId={userId} /> : null}
-                    {/* 플레이어 통계(D77): ROOT·ADMIN에게만. 공개 유저 기록의 인원·평균·폴더 대비를 숫자로만 보여 준다(서버도 ADMIN 미만은 403) */}
-                    {chart && canEditTable ? <ChartStatsCard chartId={chart.id} viewerId={userId} /> : null}
-                  </>
-                ) : (
-                  <p className={`text-sm text-fg-sub ${SONG_CARD}`}>
-                    {groupsQuery.isPending && tableId !== null
-                      ? t("Song.tableLoading")
-                      : t("Song.notInTable")}
-                  </p>
-                )}
-                {groups ? <OtherCharts charts={entriesOfSong(groups, data.id).filter((e) => e.songDifficultyId !== chart?.id)} /> : null}
-              </>
+        <div className="flex min-w-0 flex-col gap-4">
+          <SongHeader
+            song={data}
+            chart={chart}
+            pattern={isTable ? (found?.entry.pattern ?? null) : null}
+            action={
+              // 재킷+정보 블록 아래 한 줄(2026-11-14): 리스트에 추가(로그인했을 때만, D76)가 남는 폭을 차지하고 ROOT·ADMIN의 `관리`는 작게(88px) 오른쪽에 둔다.
+              // 비로그인이면 둘 다 없으니 줄 자체를 그리지 않는다. 권한이 없으면 `관리`가 없어 담기 버튼이 줄 전체 폭이다.
+              loggedIn && (chart || canEditTable) ? (
+                <>
+                  {chart ? <ListAddButton songDifficultyId={chart.id} title={data.title} fill /> : null}
+                  {canEditTable ? (
+                    <button
+                      type="button"
+                      onClick={() => setManageOpen(true)}
+                      className="h-11 w-[88px] shrink-0 rounded-xl border border-ctl px-3 py-1 text-sm text-fg-sub hover:text-fg"
+                    >
+                      {t("Song.manage")}
+                    </button>
+                  ) : null}
+                </>
+              ) : undefined
+            }
+          />
+          {/* 서열표 요약 줄(D117): 서열표에서 들어왔을 때만. 서열표에 없는 채보면 같은 자리에 그 안내를 둔다 */}
+          {isTable ? (
+            found ? (
+              <TableSummaryStrip group={found.group} entry={found.entry} arrival={arrival} />
             ) : (
-              <>
-                <InfoCards song={data} />
-                <LevelTable song={data} selectedId={chart?.id ?? null} groups={groups} />
-                {chart && loggedIn ? <PeerStatsCard chartId={chart.id} userId={userId} /> : null}
-                {chart && canEditTable ? <ChartStatsCard chartId={chart.id} viewerId={userId} /> : null}
-              </>
-            )}
-          </div>
-        </div>
-        <div className="contents md:flex md:flex-col md:gap-4">
-          <div className="order-2 flex flex-col gap-4 md:order-none">
-            {myRecord}
-            {/* 곡별 순위 요약(D74): 내 기록 카드 아래. 로그인했을 때만(서버도 비로그인은 401이라 부르지 않는다). 카드 맨 아래 `전체 순위` 링크가 전체 순위 화면(D74 구현 PR 3번)으로 간다 */}
-            {chart && loggedIn ? <SongRankingCard songId={songId} chartId={chart.id} userId={userId} /> : null}
-            {/* 커트라인 · 목표 달성률 시뮬레이션(D71): 내 기록 카드 아래. 로그인했을 때만, 레이팅 대상이 아니면 카드를 숨기고 안내 한 줄만 보인다 */}
-            {chart && loggedIn ? <RatingCutlineCard chartId={chart.id} userId={userId} /> : null}
-            {/* 라이벌 기록(D56): 로그인 + 라이벌이 있을 때만. 없으면 카드가 스스로 그리지 않는다 */}
-            {chart && loggedIn ? <RivalRecordsCard viewerId={userId} songDifficultyId={chart.id} /> : null}
-          </div>
-          {isTable && found ? (
-            <div className="order-4 md:order-none">
-              <GroupSongList group={found.group} index={found.index} />
-            </div>
+              <p className={`text-sm text-fg-sub ${SONG_CARD}`}>
+                {groupsQuery.isPending && tableId !== null ? t("Song.tableLoading") : t("Song.notInTable")}
+              </p>
+            )
           ) : null}
+          {/* 스위치가 꺼진 채보는 기록만 남고 레이팅 목록에는 안 들어간다. 이유를 알 수 있게 모든 사용자에게 탭 밖에서 보여 준다 */}
+          {isTable && found && !found.entry.ratingEnabled ? (
+            <p role="note" className="break-keep rounded-lg border border-ctl px-3 py-1.5 text-xs text-fg-sub">
+              {t("Song.ratingOff")}
+            </p>
+          ) : null}
+          {myRecord}
         </div>
+        {/* key: 채보가 바뀌면(좌우 이동) 열어 둔 탭 기억과 입력하던 값을 새로 시작한다 */}
+        <SongDetailTabs
+          key={chart?.id ?? 0}
+          tabs={songDetailTabsFor(loggedIn).map((key) => tabContent[key])}
+          value={visibleSongDetailTab(tab, loggedIn)}
+          onChange={(next) => (onTabChange ? onTabChange(next) : setLocalTab(next))}
+        />
       </div>
-
-      <TierHistorySection songId={data.id} />
 
       <RecordDialog
         chart={

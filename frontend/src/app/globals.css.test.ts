@@ -171,3 +171,26 @@ describe("globals.css 테마 변수", () => {
     expect(m?.[1]).toMatch(/overflow-wrap:\s*anywhere/);
   });
 });
+
+describe("곡 상세 `서열표` 탭의 단계별 개수 칸(.stage-cell) 색 대비", () => {
+  const mix = (a: string, b: string, ratio: number) =>
+    `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * ratio + parseInt(b.slice(i, i + 2), 16) * (1 - ratio)).toString(16).padStart(2, "0")).join("")}`;
+  const themes = {
+    다크: { vars: varsOf(":root {"), own: 1 },
+    라이트: { vars: varsOf(':root[data-theme="light"] {'), own: 0.75 },
+  };
+  it("칸 색은 단계 글자색 20%이고, 라이트 글자는 단계색 75% + 기본 글자색이다 (아래 계산의 전제)", () => {
+    expect(css).toContain(".stage-cell { background: color-mix(in srgb, var(--st-text) 20%, var(--card));");
+    expect(css.match(/--stage-cell-fg: color-mix\(in srgb, var\(--st-text\) 75%, var\(--fg\)\)/g)).toHaveLength(2);
+  });
+  for (const [name, { vars, own }] of Object.entries(themes)) {
+    it(`${name}: 여섯 단계 모두 숫자 대비 4.5 이상이다`, () => {
+      for (const stage of ["exc", "fc", "ss", "sp", "s", "a"]) {
+        // 라이트에서 바꾸지 않은 변수는 기본(다크) 정의를 그대로 쓴다
+        const raw = vars[`--stage-${stage}-text`] ?? varsOf(":root {")[`--stage-${stage}-text`];
+        const color = raw.startsWith("var(") ? vars[raw.slice(4, -1)] : raw;
+        expect(contrast(mix(color, vars["--fg"], own), mix(color, vars["--card"], 0.2)), stage).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+});

@@ -13,7 +13,7 @@ import { EXIT_FAST_MS, useExitPresence } from "@/lib/use-exit-presence";
  * 터치 영역은 44px을 확보하되(투명 여백) 눈에 보이는 원은 24px이다. 바깥을 누르거나 Esc를 누르면 닫히고 포커스는 버튼으로 돌아온다.
  * hover 툴팁은 쓰지 않는다(모바일에는 hover가 없다).
  */
-export function TermHelp({ term, label }: { term: TermKey; label: string }) {
+export function TermHelp({ term, label, align = "left" }: { term: TermKey; label: string; /** 설명 상자를 맞출 쪽. 카드 오른쪽 끝에 둘 때는 right(화면 밖으로 나가지 않게) */ align?: "left" | "right" }) {
   const t = useTranslations("TermHelp");
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
@@ -74,7 +74,7 @@ export function TermHelp({ term, label }: { term: TermKey; label: string }) {
           data-closing={exit.closing ? "true" : undefined}
           role="dialog"
           aria-label={t("helpLabel", { label })}
-          className="motion-reveal absolute left-0 top-full z-30 mt-2 flex w-64 max-w-[80vw] flex-col gap-2 whitespace-normal rounded-xl border border-chip-on-bg bg-table-head p-3 text-left font-sans font-normal shadow-lg"
+          className={`motion-reveal absolute ${align === "right" ? "right-0" : "left-0"} top-full z-30 mt-2 flex w-64 max-w-[80vw] flex-col gap-2 whitespace-normal rounded-xl border border-chip-on-bg bg-table-head p-3 text-left font-sans font-normal shadow-lg`}
         >
           <span className="text-[13px] font-bold text-fg">{t(help.title)}</span>
           <span className="flex flex-col gap-1.5 text-xs leading-relaxed text-fg-sub">
