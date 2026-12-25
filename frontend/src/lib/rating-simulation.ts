@@ -5,8 +5,8 @@ import type { DifficultyType, InstrumentPart } from "@/lib/types";
 import type { Translator } from "@/i18n/translator";
 
 /**
- * 곡 상세의 커트라인 · 목표 달성률 · 시뮬레이션 (D71, 서버 RatingSimulationResponse와 같은 모양).
- * **수식은 이 파일에 없다.** 커트라인, 필요 달성률, 순위, 총점 변화는 모두 서버(GET /skills/me/simulate)가 계산해서 주고,
+ * 곡 상세의 레이팅 보더 · 목표 달성률 · 시뮬레이션 (D71, 서버 RatingSimulationResponse와 같은 모양).
+ * **수식은 이 파일에 없다.** 레이팅 보더, 필요 달성률, 순위, 총점 변화는 모두 서버(GET /skills/me/simulate)가 계산해서 주고,
  * 화면은 받은 값을 보여 주기만 한다(수식을 프론트에 복사하면 설정이 바뀔 때 두 곳이 어긋나기 때문이다).
  */
 export type SimulationStatus = "IN_LIST" | "OUT_OF_LIST" | "NO_RECORD" | "NOT_RATED";
@@ -61,16 +61,16 @@ export interface RatingSimulationResponse {
 }
 
 /**
- * 조회 키. 앞부분이 "skill"이라 기록을 저장하면(AFFECTED_QUERY_KEYS의 ["skill"]) 같이 무효화되어 커트라인이 바로 갱신된다.
+ * 조회 키. 앞부분이 "skill"이라 기록을 저장하면(AFFECTED_QUERY_KEYS의 ["skill"]) 같이 무효화되어 레이팅 보더가 바로 갱신된다.
  * 사용자 id를 넣는 이유: 로그아웃 뒤 다른 계정에 이전 사용자의 계산 결과가 섞이지 않게 하려는 것이다.
- * hundredths = 목표 달성률을 100배 한 정수(9650 = 96.50). 없으면 커트라인만 묻는 요청이다.
+ * hundredths = 목표 달성률을 100배 한 정수(9650 = 96.50). 없으면 레이팅 보더만 묻는 요청이다.
  */
 export const simulationKeys = {
   chart: (userId: number, chartId: number, hundredths: number | null) =>
     ["skill", userId, "simulation", chartId, hundredths] as const,
 };
 
-/** 커트라인만(achievement 없음) 또는 시뮬레이션까지(achievement 있음) 받는다. 로그인이 필요하다. */
+/** 레이팅 보더만(achievement 없음) 또는 시뮬레이션까지(achievement 있음) 받는다. 로그인이 필요하다. */
 export function fetchRatingSimulation(
   chartId: number,
   achievement: number | null,
@@ -84,10 +84,11 @@ export function fetchRatingSimulation(
 
 /**
  * 빠른 칩. 입력칸 글자(소수점 없는 정수, 9500 = 95.00%)와 화면 글자.
- * 2026-12-25부터 입력칸 옆에 두 개만 둔다: 95 = SS 기준(판정은 lib/stage.ts), MAX = 100.00.
+ * 2026-12-25부터 입력칸 옆에 세 개만 둔다: 80 = S 기준, 95 = SS 기준(판정은 lib/stage.ts), MAX = 100.00.
  * 그 밖의 값은 입력칸에 직접 넣는다.
  */
 export const QUICK_RATES = [
+  { input: "8000", label: "80" },
   { input: "9500", label: "95" },
   { input: "10000", label: "MAX" },
 ] as const;
@@ -127,13 +128,12 @@ export function rateWithUnit(rate: number): string {
   return text === "MAX" ? text : `${text}%`;
 }
 
-/** `+1.50%` 꼴. 둘째 자리 기준으로 부호를 정한다(0이면 `0.00%`). */
-export function gapWithUnit(gap: number): string {
-  const cents = Math.round(gap * 100);
-  return `${cents > 0 ? "+" : ""}${(cents / 100).toFixed(2)}%`;
+/** 레이팅 보더와의 차이 크기 `1.50%`. 부호 대신 문장의 `여유`·`부족`이 방향을 말한다. */
+export function gapSizeWithUnit(gap: number): string {
+  return `${Math.abs(gap).toFixed(2)}%`;
 }
 
-/** 목표 달성률 입력칸의 처음 값(소수점 없는 정수 글자). 목록 밖·기록 없음이면 커트라인 달성률에서 시작하고, 이미 안이거나 못 들어가면 비운다. */
+/** 목표 달성률 입력칸의 처음 값(소수점 없는 정수 글자). 목록 밖·기록 없음이면 레이팅 보더 달성률에서 시작하고, 이미 안이거나 못 들어가면 비운다. */
 export function initialInput(data: RatingSimulationResponse): string {
   const required = data.cutline?.requiredRate ?? null;
   if ((data.status === "NO_RECORD" || data.status === "OUT_OF_LIST") && required !== null) {
