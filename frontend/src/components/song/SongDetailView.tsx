@@ -22,6 +22,7 @@ import { TierHistorySection } from "@/components/song/TierHistorySection";
 import { SongNavBar } from "@/components/song/SongNavBar";
 import { useDetailNav } from "@/components/song/use-detail-nav";
 import { SongHeader } from "@/components/song/SongHeader";
+import { SongCompactBar } from "@/components/song/SongCompactBar";
 import { TableEntryEditDialog, type TableEntryTarget } from "@/components/song/TableEntryEditDialog";
 import { InfoCards, LevelTable } from "@/components/song/SongInfo";
 import { GroupSongList, OtherCharts, TableInfoCard } from "@/components/song/TableContext";
@@ -35,6 +36,7 @@ import { fetchBestRecord, recordKeys } from "@/lib/records";
 import { entriesOfSong, fetchSongDetail, findChart, resolveChart, songKeys, type SongDetailOrigin } from "@/lib/songs";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { runAfterHistorySettled } from "@/lib/history-layers";
+import { useCollapsingHeader, useSongBarScrollPadding } from "@/lib/use-collapsing-header";
 import { isLoggedInViewer } from "@/lib/viewer";
 import { useTranslations } from "next-intl";
 import { LoginLink } from "@/components/LoginLink";
@@ -95,7 +97,7 @@ export function SongDetailView({
   const [manageOpen, setManageOpen] = useState(false);
   const [chartAddOpen, setChartAddOpen] = useState(false);
   const [jacketOpen, setJacketOpen] = useState(false);
-  const { urlOf: jacketUrlOf } = useJackets();
+  const { urlOf: jacketUrlOf, visible: jacketsVisible } = useJackets();
 
   const song = useQuery({
     queryKey: songKeys.detail(songId),
@@ -129,6 +131,10 @@ export function SongDetailView({
   const chart = song.data ? resolveChart(song.data.difficulties, chartId) : null;
   const found = chart && groups ? findChart(groups, chart.id) : null;
 
+  // 내리면 곡 정보가 위쪽 바로 모인다(2026-12-25). 곡·채보·재킷 표시처럼 머리 모양이 바뀌는 값이 달라지면 자리를 다시 잰다
+  const collapseRef = useCollapsingHeader([song.data?.id, chart?.id, found !== null, jacketsVisible].join(":"));
+  useSongBarScrollPadding();
+
   const loggedIn = isLoggedInViewer(userId);
   const best = useQuery({
     queryKey: recordKeys.bestOfChart(userId, chart?.id ?? 0),
@@ -159,26 +165,33 @@ export function SongDetailView({
   // isSuccess: 서열표를 못 받았을 때(오류)는 found가 null이라 "추가"로 보이는데, 저장하면 이미 있는 줄을 빈 값으로 덮어쓸 수 있어서 숨긴다.
   const canShowTableEdit = canEditTable && chart !== null && tableId !== null && groupsQuery.isSuccess;
 
+  // 뒤로가기 버튼은 하나뿐이다: 첫 줄에 있다가 스크롤하면 그대로 화면 위에 붙어(sticky) 모인 바의 버튼이 된다.
+  // 버튼 칸은 아래 여백을 음수로 줘서 자리를 차지하지 않고, 같은 줄의 글자(label)는 보통 스크롤대로 지나가며 흐려진다.
   const backBar = (
-    <div className="flex items-center justify-between gap-3">
-      <button
-        type="button"
-        onClick={() => router.back()}
-        aria-label={t("Song.back")}
-        title={t("Song.back")}
-        className={BACK_BUTTON_CLASS}
-      >
-        <BackArrow />
-      </button>
-      <span className="text-sm font-semibold text-fg">{t("Songs.detailTitle")}</span>
-      {origin === "table" && found ? (
-        <span className="rounded-lg border border-ctl px-2 py-0.5 text-xs text-fg-sub">
-          {t.rich("Song.tableHeading", { tier: formatTier(found.group.tier, t), num: (chunks) => <span className="font-num">{chunks}</span> })}
-        </span>
-      ) : (
-        <span aria-hidden="true" className="w-12" />
-      )}
-    </div>
+    <>
+      <div className="sticky top-[calc(var(--top-banner-h,0px)+env(safe-area-inset-top)+6px)] z-[22] -mb-[60px] h-11 self-start compact:top-[calc(var(--top-banner-h,0px)+env(safe-area-inset-top)+10px)] compact:-mb-[52px] compact:h-9">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label={t("Song.back")}
+          title={t("Song.back")}
+          className={`${BACK_BUTTON_CLASS} bg-page`}
+        >
+          <BackArrow />
+        </button>
+      </div>
+      <div data-collapse="label" className="flex h-11 items-center justify-between gap-3 compact:h-9">
+        <span aria-hidden="true" className="w-11 shrink-0" />
+        <span className="text-sm font-semibold text-fg">{t("Songs.detailTitle")}</span>
+        {origin === "table" && found ? (
+          <span className="rounded-lg border border-ctl px-2 py-0.5 text-xs text-fg-sub">
+            {t.rich("Song.tableHeading", { tier: formatTier(found.group.tier, t), num: (chunks) => <span className="font-num">{chunks}</span> })}
+          </span>
+        ) : (
+          <span aria-hidden="true" className="w-12" />
+        )}
+      </div>
+    </>
   );
 
   if (song.isPending) {
@@ -228,7 +241,8 @@ export function SongDetailView({
 
   return (
     // 좌우 스와이프: 세로 스크롤은 브라우저에 맡기고(pan-y) 확대(pinch-zoom)도 막지 않는다. 가로 스크롤 표·입력 칸·열린 창에서는 시작하지 않는다(useSwipeNav)
-    <div {...nav.swipe} className={`flex flex-col gap-4 ${nav.view ? "touch-pan-y touch-pinch-zoom" : ""}`}>
+    <div ref={collapseRef} {...nav.swipe} className={`flex flex-col gap-4 ${nav.view ? "touch-pan-y touch-pinch-zoom" : ""}`}>
+      <SongCompactBar floating songId={data.id} title={data.title} chart={chart} />
       {backBar}
       {/*
         모바일(한 열)은 곡 정보 → 내 기록(기록 등록 버튼) → 나머지 정보 → 같은 난이도의 곡 순서로 보인다.
