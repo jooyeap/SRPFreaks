@@ -57,13 +57,27 @@ export function viewStateFromParams(params: URLSearchParams): TableViewState {
   };
 }
 
+/** 추천 필터가 처음 값(상·중) 그대로인지 */
+function isDefaultRecommend(recommend: readonly string[]): boolean {
+  return recommend.length === DEFAULT_FILTERS.recommend.length && recommend.every((v, i) => v === DEFAULT_FILTERS.recommend[i]);
+}
+
+/**
+ * 필터 아이콘의 배지 숫자: 사용자가 처음 값과 다르게 건 조건의 수.
+ * 처음 값(추천 상·중)은 세지 않는다. 처음부터 뭔가 건 것처럼 보이기 때문이고, 숨은 채보는 안내 줄이 따로 알린다.
+ * 추천 `전체`는 조건을 푼 상태라 세지 않는다. 속성별 화면은 속성 필터를 쓰지 않으므로 그것도 세지 않는다(D93).
+ */
+export function changedFilterCount(filters: TableFilters, mode: TableViewMode): number {
+  const recommend = filters.recommend.length > 0 && !isDefaultRecommend(filters.recommend);
+  const pattern = mode === "folder" && filters.pattern.length > 0;
+  return (recommend ? 1 : 0) + (pattern ? 1 : 0);
+}
+
 /** 보기 상태 -> 주소 쿼리 문자열 (기본값뿐이면 빈 문자열). */
 export function viewStateToQuery(state: TableViewState): string {
   const params = new URLSearchParams();
   const { filters } = state;
-  const sameAsDefault =
-    filters.recommend.length === DEFAULT_FILTERS.recommend.length && filters.recommend.every((v, i) => v === DEFAULT_FILTERS.recommend[i]);
-  if (!sameAsDefault) params.set("rec", filters.recommend.length === 0 ? "all" : filters.recommend.join(","));
+  if (!isDefaultRecommend(filters.recommend)) params.set("rec", filters.recommend.length === 0 ? "all" : filters.recommend.join(","));
   if (filters.pattern.length > 0) params.set("pat", filters.pattern.join(","));
   if (state.sort !== DEFAULT_SORT) params.set("sort", state.sort);
   if (state.includeZero) params.set("zero", "1");

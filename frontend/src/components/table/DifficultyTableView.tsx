@@ -27,7 +27,7 @@ import {
   type TableFilters,
 } from "@/lib/difficulty-table";
 import { fetchMyPlayLevel, skillKeys } from "@/lib/rating";
-import { DEFAULT_VIEW_STATE, viewStateToQuery, type TableViewState } from "@/lib/table-view-state";
+import { changedFilterCount, DEFAULT_VIEW_STATE, viewStateToQuery, type TableViewState } from "@/lib/table-view-state";
 import { hiddenCharts } from "@/lib/table-hidden";
 import { averageTenth, defaultOrder, layoutTiles, type TileOrder } from "@/lib/table-tiles";
 import { ErrorRetry } from "@/components/ErrorRetry";
@@ -181,8 +181,7 @@ export function DifficultyTableView({
   const waiting = allGroups.isPending || (loggedIn && playLevel.isPending); // 평균이 늦게 도착하면 타일 배치(접힘)가 바뀌므로 둘 다 기다린다
   // 정렬을 직접 고른 적이 있을 때만 순서를 글자로 보인다(기본 순서는 타일 숫자로 알 수 있다)
   const orderText = view.order !== null ? t("Table.orderNow", { order: t(order === "hard" ? "Table.tilesOrderHard" : "Table.tilesOrderEasy") }) : null;
-  // 속성별 화면은 열이 속성이라 속성 필터를 쓰지 않는다(D93). 그래서 개수에도 넣지 않는다
-  const filterCount = (filters.recommend.length > 0 ? 1 : 0) + (view.mode === "folder" && filters.pattern.length > 0 ? 1 : 0);
+  const filterCount = changedFilterCount(filters, view.mode);
   // `폴더 열기`: 평균이 있으면 평균 타일의 난이도, 시작 안내면 5.0(안내 문구의 난이도). 지금 타일이 없으면 링크를 두지 않는다
   const openTier =
     average !== null
