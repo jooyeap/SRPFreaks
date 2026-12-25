@@ -13,7 +13,14 @@ import { useTranslations } from "next-intl";
  * D107: 예전에 lg 미만 헤더에 넣던 아이콘(포털)은 없앴다. 헤더의 곡 검색(GlobalSongSearch)이 모든 화면에서 그 자리를 맡는다.
  * 이 버튼은 "이 화면의 목록 필터 입력칸"으로 가는 것이라 전역 곡 검색과 다르다.
  */
-export function SearchFocusButton({ targetId }: { targetId: string }) {
+export function SearchFocusButton({
+  targetId,
+  onBeforeFocus,
+}: {
+  targetId: string;
+  /** 검색칸이 접혀 있는 화면에서 포커스를 옮기기 전에 먼저 펼친다(이 함수가 끝났을 때 칸이 화면에 있어야 한다) */
+  onBeforeFocus?: () => void;
+}) {
   const t = useTranslations();
   const icon = (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -24,7 +31,10 @@ export function SearchFocusButton({ targetId }: { targetId: string }) {
   return (
     <button
       type="button"
-      onClick={() => focusSearch(targetId)}
+      onClick={() => {
+        onBeforeFocus?.();
+        focusSearch(targetId);
+      }}
       aria-label={t("Songs.searchAria")}
       title={t("Songs.searchAria")}
       className="fixed bottom-[calc(var(--tabbar-h)+1rem)] left-4 z-30 hidden h-12 w-12 items-center justify-center rounded-full bg-chip-on-bg text-chip-on-fg shadow-lg lg:flex"

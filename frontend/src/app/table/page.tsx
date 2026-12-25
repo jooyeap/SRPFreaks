@@ -45,7 +45,11 @@ function TableContent() {
   return (
     <>
       <SongTabs current="table" />
-      {user ? null : <LoginBanner />}
+      {user ? null : (
+        <div className="mb-3">
+          <LoginBanner />
+        </div>
+      )}
       <DifficultyTableView userId={user?.id ?? ANONYMOUS_VIEWER_ID} canRegister={user !== null && user.role !== "USER"} state={state} onStateChange={onStateChange} />
     </>
   );

@@ -56,6 +56,7 @@ export function TierTileGrid({
   order,
   label,
   returnQuery = "",
+  onUnfoldedChange,
 }: {
   tiles: readonly TierTile[];
   average: number | null;
@@ -63,12 +64,15 @@ export function TierTileGrid({
   label: string;
   /** 지금 서열표의 보기 상태 쿼리(viewStateToQuery). 폴더로 갈 때 기억해 `←`와 폴더 시작 필터에 쓴다 */
   returnQuery?: string;
+  /** 접힘을 펴거나 접을 때 알린다. 격자 밖의 `폴더 열기`도 돌아올 때 같은 모양으로 되살리려고 쓴다 */
+  onUnfoldedChange?: (unfolded: boolean) => void;
 }) {
   const t = useTranslations("Table");
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   // 폴더에서 돌아온 경우의 기억. 처음 그릴 때 한 번만 읽고, 되살린 뒤 effect에서 지운다(필터를 바꿔 격자가 다시 만들어질 때 옛 기억을 쓰지 않게)
   const [restored] = useState(() => readTableReturn());
   const [unfolded, setUnfolded] = useState(restored?.unfolded ?? false);
+  useEffect(() => onUnfoldedChange?.(unfolded), [onUnfoldedChange, unfolded]);
   const layout = layoutTiles(tiles, average, order);
   const { ordered, folded, averageTier } = layout;
   const hidden = folded.length > 0 && !unfolded ? new Set(folded) : null;

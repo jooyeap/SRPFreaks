@@ -96,25 +96,6 @@ export function markIntroPlayed(): void {
   }
 }
 
-/** 첫 방문 안내 말풍선을 닫았는가(이 기기). localStorage는 per-viewer 편의로만 쓰고, 읽기·쓰기가 실패해도 화면은 정상이다. */
-export const TIP_SEEN_KEY = "srp.tableTilesTipSeen";
-
-export function wasTipSeen(): boolean {
-  try {
-    return localStorage.getItem(TIP_SEEN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function markTipSeen(): void {
-  try {
-    localStorage.setItem(TIP_SEEN_KEY, "1");
-  } catch {
-    // 저장할 수 없어도 이번 화면에서는 닫힌다
-  }
-}
-
 /** 테스트용: 메모리 값을 비운다 */
 export function resetTableTilesForTest(): void {
   introPlayed = false;
