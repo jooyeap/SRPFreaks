@@ -1,13 +1,12 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider, useAuth } from "@/components/AuthProvider";
-import { RecordDeleteProvider, UNDO_WINDOW_MS, useRecordDelete } from "@/components/RecordDeleteProvider";
-import { RecordList } from "@/components/record/RecordList";
+import { RecordDeleteProvider, UNDO_WINDOW_MS, useRecordDelete, useVisibleRecords } from "@/components/RecordDeleteProvider";
 import { ToastProvider } from "@/components/Toast";
 import { clearAccessToken } from "@/lib/auth-token";
-import type { RecordResponse } from "@/lib/records";
+import { fetchRecordsOfChart, recordKeys, type RecordResponse } from "@/lib/records";
 
 const AUTH = {
   accessToken: "t",
@@ -39,6 +38,24 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const page = (content: RecordResponse[]) => ({ content, page: 0, size: 20, totalElements: content.length, totalPages: 1 });
 
+/** 기록 창처럼 서버 목록에서 삭제 대기 중인 기록을 뺀 목록 */
+function Records() {
+  const { user } = useAuth();
+  const { data } = useQuery({
+    queryKey: recordKeys.ofChart(user?.id ?? 0, 42),
+    queryFn: ({ signal }) => fetchRecordsOfChart(42, signal),
+    enabled: user !== null,
+  });
+  const records = useVisibleRecords(data?.content);
+  return (
+    <ul>
+      {records.map((r) => (
+        <li key={r.id}>{r.achievementRate.toFixed(2)}</li>
+      ))}
+    </ul>
+  );
+}
+
 /** 삭제 버튼(기록마다)과 로그아웃 버튼, 그리고 "다른 화면"으로 옮기는 스위치가 있는 시험용 화면 */
 function Harness() {
   const [screenName, setScreen] = useState<"a" | "b">("a");
@@ -52,7 +69,7 @@ function Harness() {
         <>
           <button onClick={() => requestDelete(record)}>삭제 7</button>
           <button onClick={() => requestDelete(other)}>삭제 8</button>
-          <RecordList songDifficultyId={42} editingId={null} onEdit={() => {}} />
+          <Records />
         </>
       ) : (
         <p>다른 화면</p>

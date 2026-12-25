@@ -208,7 +208,7 @@ export const recordKeys = {
   recentEntered: (userId: number) => ["records", userId, "recent-entered"] as const,
 };
 
-/** 기록 창 맨 위 "최근 입력한 곡"에 보여 줄 곡 수 */
+/** 기록 창 아래쪽 "최근 입력한 곡"에 보여 줄 곡 수 */
 export const RECENT_CHART_COUNT = 5;
 
 /**
@@ -246,6 +246,11 @@ export async function fetchBestRecord(songDifficultyId: number, signal?: AbortSi
 
 /** 기록을 바꾼 뒤 화면에 영향을 받는 캐시(서열표, 이 채보의 기록 목록, 곡 목록의 내 기록, 세트리스트의 완료 표시, 내 리스트의 내 기록)를 무효화할 때 쓰는 키들. */
 export const AFFECTED_QUERY_KEYS = [["difficulty-tables"], ["records"], ["setlist"], ["lists"], ["skill"], ["song-list"], ["stats"], ["rivals"]] as const;
+
+/** 달성률이 가장 높은 기록(서열표에 보이는 기록). 같으면 목록 앞(더 최근). 없으면 null */
+export function bestRecordOf(records: readonly RecordResponse[]): RecordResponse | null {
+  return records.reduce<RecordResponse | null>((best, r) => (best === null || r.achievementRate > best.achievementRate ? r : best), null);
+}
 
 /** 기존 기록 -> 폼 초기값. 달성률은 입력칸에 쓰는 정수 문자열로 만든다(91.25 → "9125"). */
 export function recordToFormValues(record: RecordResponse): RecordFormValues {

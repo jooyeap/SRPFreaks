@@ -21,7 +21,7 @@ describe("SaveResultCard", () => {
   it("달성률·단계·곡 점수(직접 계산한 값)·레이팅 변화를 전후로 보여 준다", () => {
     const { card } = renderCard();
     // 직접 계산: T=5.6 -> R=11. A=91.2 -> V=8.8+3.2*11.2/15=11.18933 -> x20=223.787 -> 표시 223.79 / A=96.5 -> V=8.8+3.2=12 -> 240.00
-    expect(within(card).getByText("91.20")).toBeInTheDocument();
+    expect(within(card).getByText("91.20%")).toBeInTheDocument();
     expect(within(card).getByText("96.50")).toBeInTheDocument();
     expect(within(card).getByLabelText("달성 단계 S+")).toBeInTheDocument();
     expect(within(card).getByLabelText("달성 단계 SS")).toBeInTheDocument();
@@ -36,9 +36,32 @@ describe("SaveResultCard", () => {
 
   it("새 기록 등록(이전 값 없음)이면 전후 비교 없이 결과만 보인다", () => {
     const { card } = renderCard({ ...base, before: null });
-    expect(within(card).queryByText("91.20")).toBeNull();
+    expect(within(card).queryByText("91.20%")).toBeNull();
     expect(within(card).queryByText("단계 상승")).toBeNull();
     expect(within(card).getByLabelText("달성 단계 SS")).toBeInTheDocument();
+  });
+
+  it("새 기록이면 저장 전 최고 기록과 비교하고, 기록이 없던 채보면 `첫 기록`이다", () => {
+    const up = renderCard({ ...base, before: null, previousBest: { rate: 94.1, fullCombo: false } });
+    expect(within(up.card).getByText("94.10%")).toBeInTheDocument();
+    expect(within(up.card).getByText("단계 상승")).toBeInTheDocument();
+    expect(within(up.card).queryByText("첫 기록")).toBeNull();
+    cleanup();
+    const first = renderCard({ ...base, before: null, previousBest: null });
+    expect(within(first.card).getByText("첫 기록")).toBeInTheDocument();
+    cleanup();
+    // 이전 기록을 모르면 어느 쪽도 단정하지 않는다
+    expect(within(renderCard({ ...base, before: null }).card).queryByText("첫 기록")).toBeNull();
+  });
+
+  it("100.00은 MAX로 보이고, 레이팅이 내려가면 ▼와 - 부호를 쓴다", () => {
+    const { card } = renderCard({
+      ...base,
+      after: { rate: 100, fullCombo: true },
+      ratingChange: { totalBefore: 110, totalAfter: 100, change: -10, entered: false, inList: true },
+    });
+    expect(within(card).getByText("MAX")).toBeInTheDocument();
+    expect(within(card).getByText("-10.00").parentElement).toHaveTextContent("▼ -10.00");
   });
 
   it("단계가 같으면 단계 변화를 그리지 않는다", () => {
