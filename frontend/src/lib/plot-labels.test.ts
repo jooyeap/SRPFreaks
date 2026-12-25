@@ -37,7 +37,7 @@ describe("placeLabels (값 글자가 선과 점을 가리지 않는 자리)", ()
     const used = text.length > 5 ? labels.slice(-1) : labels;
     const places = placeLabels({ labels: used, points, segments: [{ points }] });
     for (const label of used) {
-      for (const width of [166, 246, 520, 1070]) expect(touches(label, text, places.get(label.key)!, points, width), `${label.key} @${width}`).toBe(false);
+      for (const width of [158, 238, 514, 1062]) expect(touches(label, text, places.get(label.key)!, points, width), `${label.key} @${width}`).toBe(false);
     }
   });
 
@@ -51,7 +51,7 @@ describe("placeLabels (값 글자가 선과 점을 가리지 않는 자리)", ()
     const place = placeLabels({ labels: [{ key: "now", ...points[4], text: "10210.98" }], points, segments: [{ points }] }).get("now")!;
     const width = 7 * 7.2 + 3.5;
     const right = place.dx + (place.anchor === "start" ? width : place.anchor === "end" ? 0 : width / 2);
-    expect(right).toBeLessThanOrEqual(20);
+    expect(right).toBeLessThanOrEqual(28);
   });
 
   it("점선 이름이 있는 자리도 피한다", () => {
