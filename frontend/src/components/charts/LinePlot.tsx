@@ -54,7 +54,7 @@ export function LinePlot({
   });
   const placeOf = (point: PlotPoint): LabelPlace => places.get(point.key) ?? { anchor: "middle", dx: 0, dy: 9 };
   return (
-    <div role="img" aria-label={label} className="pb-8 pl-9 pr-3 pt-6">
+    <div role="img" aria-label={label} className="pb-8 pl-9 pr-5 pt-6">
       <div aria-hidden="true" className="relative h-[108px] font-num text-[11px] leading-none text-fg-sub">
         {yTicks.map((tick) => (
           <div key={tick.text} data-plot-tick={tick.text} className="absolute -left-1 right-0 border-t border-row-line" style={{ bottom: bottom(tick.y) }}>
