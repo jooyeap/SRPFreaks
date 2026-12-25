@@ -7,6 +7,7 @@ import type { ChartFolderListResponse, ChartFolderResponse, ChartRowResponse, Pa
 import { readDetailNav, resetDetailNavForTest } from "@/lib/detail-nav";
 import { resetPageSizeForTest } from "@/lib/page-size";
 import { EMPTY_SONG_FILTERS, type SongListFilters } from "@/lib/song-list";
+import { ANONYMOUS_VIEWER_ID } from "@/lib/viewer";
 
 function folder(lo: number, over: Partial<ChartFolderResponse> = {}): ChartFolderResponse {
   return {
@@ -62,9 +63,9 @@ function json(body: unknown): Response {
 }
 
 /** 부모(주소 쿼리) 역할: 조건을 상태로 들고 있다가 SongListView에 넘긴다. */
-function Harness({ initial = EMPTY_SONG_FILTERS, canRegister = false }: { initial?: SongListFilters; canRegister?: boolean }) {
+function Harness({ initial = EMPTY_SONG_FILTERS, canRegister = false, userId = 1 }: { initial?: SongListFilters; canRegister?: boolean; userId?: number }) {
   const [filters, setFilters] = useState(initial);
-  return <SongListView userId={1} filters={filters} onFiltersChange={setFilters} canRegister={canRegister} />;
+  return <SongListView userId={userId} filters={filters} onFiltersChange={setFilters} canRegister={canRegister} />;
 }
 
 describe("SongListView", () => {
@@ -72,11 +73,11 @@ describe("SongListView", () => {
   const folderCalls = () => fetchMock.mock.calls.map(([input]) => String(input)).filter((u) => u.includes("/songs/chart-folders"));
   const chartCalls = () => fetchMock.mock.calls.map(([input]) => String(input)).filter((u) => u.includes("/songs/charts"));
 
-  function renderView(initial?: SongListFilters, canRegister = false) {
+  function renderView(initial?: SongListFilters, canRegister = false, userId = 1) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
       <QueryClientProvider client={client}>
-        <Harness initial={initial} canRegister={canRegister} />
+        <Harness initial={initial} canRegister={canRegister} userId={userId} />
       </QueryClientProvider>,
     );
   }
@@ -136,11 +137,10 @@ describe("SongListView", () => {
     renderView();
     const top = await screen.findByRole("button", { name: /9\.50 ~ 9\.99/ });
     expect(screen.getByText("5곡 · 7개")).toBeInTheDocument();
-    expect(top).toHaveTextContent("3개");
     expect(top).toHaveTextContent("FC 1");
     expect(top).toHaveTextContent("S 미만 1");
     expect(top).toHaveTextContent("기록 2/3");
-    expect(top).toHaveTextContent("90.50%");
+    expect(top).toHaveTextContent("90.5%");
     expect(top).toHaveAttribute("aria-expanded", "false");
     expect(chartCalls()).toHaveLength(0);
   });
@@ -163,14 +163,52 @@ describe("SongListView", () => {
     expect(screen.getByRole("button", { name: /9\.00 ~ 9\.49/ })).not.toHaveAttribute("data-stage");
   });
 
-  it("`0% 포함`으로 바꾸면 기록 없는 채보를 0으로 넣은 평균이 보인다", async () => {
+  it("`미플레이도 0%로 계산`을 켜면 기록 없는 채보를 0으로 넣은 평균이 되고, 펼치면 둘째 자리까지 보인다", async () => {
     renderView();
     const top = await screen.findByRole("button", { name: /9\.50 ~ 9\.99/ });
-    fireEvent.click(screen.getByRole("button", { name: "0% 포함" }));
+    const zero = screen.getByRole("checkbox", { name: "미플레이도 0%로 계산" });
+    expect(zero).not.toBeChecked();
+    fireEvent.click(zero);
+    expect(top).toHaveTextContent("60.3%");
+    fireEvent.click(top);
     expect(top).toHaveTextContent("60.33%");
-    // 기록이 없는 폴더의 `0% 미포함` 평균은 –
-    fireEvent.click(screen.getByRole("button", { name: "0% 미포함" }));
+    // 끄면 기록이 없는 폴더의 평균은 –
+    fireEvent.click(zero);
     expect(screen.getByRole("button", { name: /9\.00 ~ 9\.49/ })).toHaveTextContent("–");
+  });
+
+  it("요약 카드는 폴더들의 합으로 기록 수·비율·단계별 개수를 보여 준다", async () => {
+    renderView();
+    const card = await screen.findByRole("region", { name: "전체 달성 현황" });
+    expect(card).toHaveTextContent("2 / 7 기록");
+    expect(card).toHaveTextContent("29%");
+    const stages = within(card).getByRole("list", { name: "단계 분포" });
+    expect(within(stages).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["EXC 0", "FC 1", "SS 0", "S+ 0", "S 0", "S 미만 1"]);
+    expect(card).not.toHaveTextContent("조건 적용");
+  });
+
+  it("검색·필터 중에는 요약에 `조건 적용`을 적고, 맞는 채보가 없어도 0으로 남긴다", async () => {
+    renderView({ ...EMPTY_SONG_FILTERS, q: "nomatch" });
+    const card = await screen.findByRole("region", { name: "전체 달성 현황" });
+    expect(card).toHaveTextContent("0 / 0 기록");
+    expect(card).toHaveTextContent("조건 적용");
+  });
+
+  it("비로그인은 요약·평균 계산·평균·기록 칸 없이 폴더와 채보 수만 본다", async () => {
+    renderView(undefined, false, ANONYMOUS_VIEWER_ID);
+    const top = await screen.findByRole("button", { name: /9\.50 ~ 9\.99/ });
+    expect(top).toHaveTextContent("3개");
+    expect(top).not.toHaveTextContent("%");
+    expect(screen.queryByRole("region", { name: "전체 달성 현황" })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(top);
+    expect((await screen.findByText("첫번째곡")).closest("li")).not.toHaveTextContent("기록 없음");
+  });
+
+  it("로그인했으면 기록 없는 채보 줄에 `기록 없음`을 적는다", async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: /9\.50 ~ 9\.99/ }));
+    expect((await screen.findByText("첫번째곡")).closest("li")).toHaveTextContent("기록 없음");
   });
 
   it("폴더를 펼치면 그 폴더의 채보를 받아 곡 상세 링크와 함께 보여 준다", async () => {
@@ -194,11 +232,12 @@ describe("SongListView", () => {
     resetDetailNavForTest();
   });
 
-  it("맨 위에서 개수를 바꾸면 펼친 폴더가 그 개수로 다시 채보를 받는다 (기본은 20개씩)", async () => {
+  it("펼친 목록 아래에서 개수를 바꾸면 펼친 폴더가 그 개수로 다시 채보를 받는다 (기본은 20개씩)", async () => {
     renderView();
     fireEvent.click(await screen.findByRole("button", { name: /9\.50 ~ 9\.99/ }));
     await screen.findByRole("link", { name: "첫번째곡" });
     expect(chartCalls().at(-1)).toContain("size=20");
+    expect(screen.getByText("2 / 21")).toBeInTheDocument(); // 지금 보이는 수 / 전체
 
     fireEvent.change(screen.getByRole("combobox", { name: "한 번에 보이는 개수" }), { target: { value: "50" } });
 
@@ -221,7 +260,7 @@ describe("SongListView", () => {
     fireEvent.click(await screen.findByRole("button", { name: /9\.50 ~ 9\.99/ }));
     const upper = await screen.findByRole("button", { name: /9\.55 ~ 9\.59/ });
     const lower = screen.getByRole("button", { name: /9\.50 ~ 9\.54/ });
-    expect(upper).toHaveTextContent("2개");
+    expect(upper).toHaveTextContent("0/2");
     // 레벨 높은 하위 폴더가 위
     expect(upper.compareDocumentPosition(lower) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chartCalls()).toHaveLength(0);
@@ -367,7 +406,7 @@ describe("SongListView", () => {
     renderView();
     await screen.findByRole("button", { name: /9\.50 ~ 9\.99/ });
 
-    // 선택 상자가 둘이 되었으니(버전 + 한 번에 보이는 개수) 개수 선택을 뺀 나머지를 버전으로 본다
+    // 펼친 폴더가 있으면 개수 선택도 있으므로 그것을 뺀 나머지를 버전으로 본다
     const versionSelect = screen.getAllByRole("combobox").find((el) => el.getAttribute("aria-label") !== "한 번에 보이는 개수");
     fireEvent.change(versionSelect as HTMLElement, { target: { value: "V4" } });
     await waitFor(() => expect(folderCalls().at(-1)).toContain("version=V4"));
@@ -398,11 +437,11 @@ describe("SongListView", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
-  it("데스크톱: 한 카드 안에 1줄 검색·평균 계산·개수, 2줄 필터(파트·난이도·버전·초기화)가 놓인다", async () => {
+  it("데스크톱: 한 카드 안에 1줄 검색·평균 계산, 2줄 필터(파트·난이도·버전·초기화)가 놓인다", async () => {
     renderView();
     await screen.findByRole("button", { name: /9\.50 ~ 9\.99/ });
     const search = screen.getByRole("searchbox", { name: "곡 검색" });
-    const toggle = screen.getByRole("button", { name: "0% 미포함" });
+    const toggle = screen.getByRole("checkbox", { name: "미플레이도 0%로 계산" });
     const filters = document.getElementById("song-filters");
     expect(filters).not.toBeNull();
     // 필터 패널은 접기 영역(Collapse)의 안쪽 칸 안에 있다: 패널 → 안쪽 칸 → 접기 영역 → 카드
@@ -422,7 +461,7 @@ describe("SongListView", () => {
     await screen.findByRole("button", { name: /9\.50 ~ 9\.99/ });
     const heading = screen.getByRole("heading", { name: "곡 목록" });
     const titleRow = heading.parentElement!.parentElement!;
-    expect(titleRow).not.toContainElement(screen.getByRole("button", { name: "0% 미포함" }));
+    expect(titleRow).not.toContainElement(screen.getByRole("checkbox"));
   });
 
   it("데스크톱: 채보 목록 위에 열 머리글(곡명·채보·랭크·달성률)이 있고 화면 읽기 프로그램에는 숨긴다", async () => {

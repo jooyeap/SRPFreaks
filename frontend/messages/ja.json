@@ -236,6 +236,7 @@
     "picksAria": "おすすめ曲"
   },
   "Songs": {
+    "summaryFiltered": "条件を適用中",
     "loadFailed": "曲リストを読み込めませんでした。しばらくしてからもう一度お試しください。",
     "title": "曲リスト",
     "filter": "フィルター",
