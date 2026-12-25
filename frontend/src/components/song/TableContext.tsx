@@ -6,7 +6,6 @@ import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { SongJacket } from "@/components/SongJacket";
 import { useJackets } from "@/lib/jackets";
 import { ChartBadge } from "@/components/table/Badges";
-import { StageBadge } from "@/components/table/StageBadge";
 import { StageRatePill } from "@/components/table/StageRatePill";
 import { difficultyLabel, formatLevel, formatRate, partLabel } from "@/lib/format";
 import type { TableEntryResponse, TierGroupResponse } from "@/lib/api-types";
@@ -27,6 +26,12 @@ const CARD_FOOT =
 /** 처음에 보여 줄 줄 수. 나머지는 카드 아래 줄로 이어 본다 */
 const PREVIEW_ROWS = 3;
 
+/**
+ * 다른 채보는 이 개수까지 접지 않고 모두 보인다.
+ * 4개일 때 접으면 한 줄만 숨고, 그 자리를 펼치기 버튼이 차지해 줄어드는 것이 없다.
+ */
+const OTHER_CHARTS_UNFOLDED = 4;
+
 /** `이 곡의 다른 채보` 한 줄. 서열표에 없는 채보는 내 기록을 알 수 없어 `mine`이 undefined다(기록 없음과 다르다) */
 export interface OtherChart {
   id: number;
@@ -40,32 +45,40 @@ export interface OtherChart {
 type MyChartRecord = NonNullable<TableEntryResponse["mine"]>;
 
 /**
- * 이 곡의 다른 채보(2026-12-25: 접힘 줄에서 카드로). 3개까지 보이고 나머지는 `N개 모두 보기`로 편다.
+ * 이 곡의 다른 채보(2026-12-25: 접힘 줄에서 카드로).
+ * 4개까지는 모두 보이고, 5개부터 3개만 보인 뒤 나머지를 `N개 모두 보기`로 편다.
+ * 채보 칩과 기록 알약은 아래 `같은 난이도의 곡`과 같은 부품이다.
  * 누르면 그 채보로 바꿔 본다(기록을 쌓지 않게 replace).
  */
 export function OtherCharts({ charts }: { charts: readonly OtherChart[] }) {
   const t = useTranslations("Song");
+  const tChart = useTranslations("Chart");
   const [all, setAll] = useState(false);
   const listId = useId();
   if (charts.length === 0) {
     return null;
   }
-  const shown = all ? charts : charts.slice(0, PREVIEW_ROWS);
+  const foldable = charts.length > OTHER_CHARTS_UNFOLDED;
+  const shown = all || !foldable ? charts : charts.slice(0, PREVIEW_ROWS);
+  // 칩은 칸이 붙어 있어 그대로 읽히면 `GuitarMAS 9.20`처럼 이어진다. 띄어 읽도록 링크 이름을 따로 적는다.
+  const chartName = (c: OtherChart) => {
+    const chart = `${partLabel(c.part)} ${difficultyLabel(c.difficulty)} ${formatLevel(c.level)}`;
+    if (c.mine) {
+      return `${chart}, ${tChart("stage", { stage: c.mine.stage })}, ${formatRate(c.mine.rate)}`;
+    }
+    // 기록을 알 수 없으면(undefined) 채보 이름만 읽는다
+    return c.mine === null ? `${chart}, ${t("noRecord")}` : chart;
+  };
   return (
     <section aria-label={t("otherCharts")} className={SONG_CARD}>
       <CardHead title={t("otherCharts")} count={charts.length} />
       <ul id={listId}>
         {shown.map((c) => (
           <li key={c.id} className="-mx-4 border-t border-row-line first:border-t-0">
-            <Link replace href={c.href} className="flex min-h-[46px] items-center justify-between gap-3 px-4 text-sm text-fg hover:bg-table-head">
-              <span>
-                {partLabel(c.part)} <span className="font-num">{difficultyLabel(c.difficulty)} {formatLevel(c.level)}</span>
-              </span>
+            <Link replace href={c.href} aria-label={chartName(c)} className="flex min-h-[46px] items-center justify-between gap-3 px-4 hover:bg-table-head">
+              <ChartBadge part={c.part} difficulty={c.difficulty} level={c.level} />
               {c.mine ? (
-                <span className="flex items-center gap-[7px]">
-                  <span className="font-num">{formatRate(c.mine.rate)}</span>
-                  <StageBadge stage={c.mine.stage} size="fixed" />
-                </span>
+                <StageRatePill stage={c.mine.stage} rate={c.mine.rate} />
               ) : c.mine === null ? (
                 <span className="text-xs text-fg-dim">{t("noRecord")}</span>
               ) : null}
@@ -73,7 +86,7 @@ export function OtherCharts({ charts }: { charts: readonly OtherChart[] }) {
           </li>
         ))}
       </ul>
-      {charts.length > PREVIEW_ROWS ? (
+      {foldable ? (
         <button type="button" aria-expanded={all} aria-controls={listId} onClick={() => setAll((value) => !value)} className={`${CARD_FOOT} w-[calc(100%+2rem)]`}>
           {all ? t("showLess") : t("showAllCount", { count: charts.length })}
           <span aria-hidden="true">{all ? "▴" : "▾"}</span>

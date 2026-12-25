@@ -326,8 +326,10 @@ describe("SongDetailView", () => {
 
     const others = screen.getByRole("region", { name: "이 곡의 다른 채보" });
     expect(others).toHaveTextContent("2개");
-    expect(within(others).getAllByRole("link").map((a) => a.textContent)).toEqual(["Guitar EXT 7.20기록 없음", "Bass MAS 8.50기록 없음"]);
-    expect(within(others).queryByRole("button")).toBeNull(); // 3개 이하면 펼치기가 없다
+    expect(within(others).getAllByRole("link").map((a) => a.textContent)).toEqual(["GuitarEXT 7.20기록 없음", "BassMAS 8.50기록 없음"]);
+    // 칩은 칸이 붙어 있으므로 읽는 이름은 띄어 적는다
+    expect(within(others).getByRole("link", { name: "Guitar EXT 7.20, 기록 없음" })).toBeInTheDocument();
+    expect(within(others).queryByRole("button")).toBeNull(); // 4개 이하면 펼치기가 없다
   });
 
   it("모인 바가 있어도 제목(h1)과 뒤로가기 버튼은 하나씩이다 (2026-12-25)", async () => {
@@ -602,7 +604,7 @@ describe("SongDetailView", () => {
     await waitFor(() => expect(called("/tier-history")).toBe(true));
   });
 
-  it("다른 채보가 3개를 넘으면 `N개 모두 보기`로 펴고 접는다", async () => {
+  it("다른 채보가 5개부터 `N개 모두 보기`로 펴고 접는다", async () => {
     songResponse = () =>
       json({
         ...song,
@@ -610,19 +612,20 @@ describe("SongDetailView", () => {
           ...song.difficulties,
           { id: 13, songId: 1, instrumentPart: "BASS", difficultyType: "EXTREME", level: 6.1, noteCount: null },
           { id: 14, songId: 1, instrumentPart: "BASS", difficultyType: "ADVANCED", level: 4.1, noteCount: null },
+          { id: 15, songId: 1, instrumentPart: "BASS", difficultyType: "BASIC", level: 2.1, noteCount: null },
         ],
       });
     renderView("songs", 10);
     await openTab("다른 곡");
     const others = await screen.findByRole("region", { name: "이 곡의 다른 채보" });
     expect(within(others).getAllByRole("link")).toHaveLength(3);
-    const more = within(others).getByRole("button", { name: "4개 모두 보기" });
+    const more = within(others).getByRole("button", { name: "5개 모두 보기" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);
-    expect(within(others).getAllByRole("link")).toHaveLength(4);
+    expect(within(others).getAllByRole("link")).toHaveLength(5);
     // 서열표에 없는 채보는 내 기록을 알 수 없으므로 `기록 없음`이라고 적지 않는다
     await waitFor(() => expect(within(others).getByRole("link", { name: /EXT 7\.20/ })).toHaveTextContent("기록 없음"));
-    expect(within(others).getByRole("link", { name: /ADV 4\.10/ })).not.toHaveTextContent("기록 없음");
+    expect(within(others).getByRole("link", { name: "Bass ADV 4.10" })).not.toHaveTextContent("기록 없음");
     fireEvent.click(within(others).getByRole("button", { name: "접기" }));
     expect(within(others).getAllByRole("link")).toHaveLength(3);
   });
