@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/components/AuthProvider";
 import { SetlistTab } from "@/components/setlist/SetlistTab";
 import { HomePeerPicks } from "@/components/home/HomePeerPicks";
 import type { ChartRowResponse, RecommendationItem, SetlistItemResponse, SetlistRecommendationResponse } from "@/lib/api-types";
+import type { SetlistTabKey } from "@/lib/my-page";
 import { clearAccessToken } from "@/lib/auth-token";
 
 vi.mock("@/lib/google", () => ({ loadGoogleIdentity: vi.fn(() => Promise.resolve({ disableAutoSelect: vi.fn() })) }));
@@ -36,6 +38,12 @@ const AUTH = {
   accessToken: "t", tokenType: "Bearer", expiresIn: 900,
   user: { id: 1, email: "a@example.com", nickname: null, role: "USER", createdAt: "2026-10-01T00:00:00Z" },
 };
+
+/** 부모(주소 쿼리) 역할: 고른 탭을 들고 있다가 넘긴다 */
+function Tab({ initial = "mine" }: { initial?: SetlistTabKey }) {
+  const [tab, setTab] = useState(initial);
+  return <SetlistTab userId={1} tab={tab} onTabChange={setTab} />;
+}
 
 function chartRow(id: number, title: string): ChartRowResponse {
   return { songDifficultyId: id, songId: id, title, addedVersion: null, part: "GUITAR", difficulty: "MASTER", level: 9.5, mine: null };
@@ -91,58 +99,69 @@ describe("세트리스트", () => {
         item(1, { done: true, mine: { rate: 96.5, fullCombo: false, stage: "SS" } }),
         item(2),
       ];
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       const list = await screen.findByRole("list", { name: "세트리스트" });
-      expect(screen.getByText(/완료/, { selector: "p" })).toHaveTextContent("완료 1 / 전체 2");
+      expect(screen.getByText(/^완료/, { selector: "p" })).toHaveTextContent("완료 1 / 2");
       const rows = within(list).getAllByRole("listitem");
       expect(rows[0]).toHaveTextContent("곡01");
       expect(rows[0]).toHaveTextContent("완료");
       expect(rows[0]).toHaveTextContent("96.50");
-      // 미완료 줄에는 `미완료` 글자 대신 `입력` 버튼이, 완료 줄에는 `수정` 버튼이 있다 (A안, 2026-11-05)
+      // 미완료 줄에는 `입력` 버튼이 있고, 완료 줄의 `수정`은 ⋮ 안에 있다 (2026-12-25)
       expect(rows[0]).not.toHaveTextContent("미완료");
-      expect(within(rows[0]).getByRole("button", { name: "곡01 기록 수정" })).toHaveTextContent("수정");
+      expect(within(rows[0]).queryByRole("button", { name: "곡01 기록 수정" })).toBeNull();
       expect(within(rows[1]).getByRole("button", { name: "곡02 기록 입력" })).toHaveTextContent("입력");
     });
 
-    it("공통 줄(D64): `속성 | 서열 난이도` 작은 줄, 난이도 미정, 속성 없음, 완료 표시와 버튼 구성, 높이 고정", async () => {
+    it("줄 구성: 속성과 서열 난이도, 난이도 미정, 속성 없음, 미완료 줄의 내 최고 기록, 긴 곡명 말줄임", async () => {
       listed = [
-        item(1, { pattern: "복합", tier: 5.6 }),
+        item(1, { pattern: "복합", tier: 5.6, mine: { rate: 88.5, fullCombo: false, stage: "S+" } }),
         item(2, { pattern: "단일", tier: null, done: true, mine: { rate: 100, fullCombo: true, stage: "EXC" } }),
         item(3, { pattern: null, tier: null, title: "아주 아주 긴 곡 이름 아주 아주 긴 곡 이름 아주 아주 긴 곡 이름" }),
       ];
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
       const rows = within(await screen.findByRole("list", { name: "세트리스트" })).getAllByRole("listitem");
 
-      expect(rows[0]).toHaveTextContent("속성 복합|기준 5.6");
-      expect(rows[0]).not.toHaveTextContent("상수");
-      expect(rows[1]).toHaveTextContent("속성 단일|기준 미정");
-      expect(rows[2]).toHaveTextContent("속성 –|기준 미정");
-
-      // 미완료: [입력][빼기], 완료 글자 없음. 완료: [수정][빼기], `완료` 글자와 초록 테두리
-      expect(within(rows[0]).getAllByRole("button").map((b) => b.textContent)).toEqual(["입력", "빼기"]);
+      expect(rows[0]).toHaveTextContent("속성 복합 기준 5.6");
+      expect(rows[0]).toHaveTextContent("내 최고 기록 S+ 88.50"); // 담기 전에 있던 기록
       expect(within(rows[0]).queryByText("완료")).not.toBeInTheDocument();
-      expect(rows[0]).toHaveClass("border-line");
-      expect(within(rows[1]).getAllByRole("button").map((b) => b.textContent)).toEqual(["수정", "빼기"]);
+      expect(rows[1]).toHaveTextContent("속성 단일 기준 미정");
       expect(within(rows[1]).getByText("완료")).toBeInTheDocument();
-      expect(rows[1]).toHaveClass("border-done");
-
-      // 기록 없음 `– | –`, 있으면 랭크·달성률
-      expect(rows[0]).toHaveTextContent("––");
-      expect(rows[1]).toHaveTextContent("EXC");
       expect(rows[1]).toHaveTextContent("MAX");
-
-      // 높이는 곡명 길이·기록 유무와 상관없이 같고, 곡명은 한 줄 말줄임, 눌리는 영역을 넓힌 버튼
-      for (const row of rows) expect(row).toHaveClass("h-[68px]");
+      expect(rows[1]).not.toHaveTextContent("내 최고 기록"); // 완료 줄은 오른쪽 알약에 있다
+      expect(rows[2]).toHaveTextContent("속성 – 기준 미정");
       expect(within(rows[2]).getByRole("link").querySelector("span")).toHaveClass("truncate");
-      for (const b of within(rows[0]).getAllByRole("button")) {
-        expect(b).toHaveClass("h-[26px]", "after:-inset-1.5");
-      }
+    });
+
+    it("⋮: 미완료 줄은 `빼기`, 완료 줄은 `수정`·`빼기`가 있고 Esc로 닫으면 초점이 ⋮로 돌아간다", async () => {
+      listed = [item(1, { done: true, mine: { rate: 96.5, fullCombo: false, stage: "SS" } }), item(2)];
+      renderWith(<Tab />);
+      const done = await screen.findByRole("button", { name: "곡01 다른 동작" });
+      fireEvent.click(done);
+      expect(done).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("button", { name: "곡01 기록 수정" })).toHaveTextContent("수정");
+      expect(screen.getByRole("button", { name: "곡01 세트리스트에서 빼기" })).toHaveTextContent("빼기");
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(done).toHaveAttribute("aria-expanded", "false");
+      expect(done).toHaveFocus();
+
+      fireEvent.click(screen.getByRole("button", { name: "곡02 다른 동작" }));
+      expect(screen.queryByRole("button", { name: "곡02 기록 수정" })).toBeNull();
+      fireEvent.pointerDown(document.body); // 바깥을 누르면 닫힌다
+      expect(screen.queryByRole("button", { name: "곡02 세트리스트에서 빼기" })).toBeNull();
+    });
+
+    it("완료한 줄의 ⋮ `수정`은 기록 창을 연다", async () => {
+      listed = [item(1, { done: true, mine: { rate: 96.5, fullCombo: false, stage: "SS" } })];
+      renderWith(<Tab />);
+      fireEvent.click(await screen.findByRole("button", { name: "곡01 다른 동작" }));
+      fireEvent.click(screen.getByRole("button", { name: "곡01 기록 수정" }));
+      expect(await screen.findByLabelText("달성률")).toBeInTheDocument();
     });
 
     it("줄마다 서열표의 속성 글자를 보여 주고, 서열표에 없는 채보는 속성을 비운다", async () => {
       listed = [item(1, { pattern: "복합" }), item(2, { pattern: null, tier: null })];
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       const list = await screen.findByRole("list", { name: "세트리스트" });
       const rows = within(list).getAllByRole("listitem");
@@ -151,34 +170,43 @@ describe("세트리스트", () => {
       expect(rows[1]).not.toHaveTextContent("단일");
     });
 
-    it("데스크톱(lg 이상)은 두 열: 왼쪽 검색·추천, 오른쪽 내 세트리스트. 모바일은 한 줄로 쌓는다", async () => {
+    it("`담은 곡 n | 추천` 전환: 좁은 화면에서는 고른 칸만 보이고, lg 이상은 두 칸을 나란히 두고 전환을 숨긴다", async () => {
       listed = [item(1)];
-      renderWith(<SetlistTab userId={1} />);
-      const list = await screen.findByRole("list", { name: "세트리스트" });
-      const search = screen.getByRole("region", { name: "곡 검색해서 담기" });
+      renderWith(<Tab />);
+      const mine = await screen.findByRole("region", { name: "오늘 칠 곡" });
       const recommend = screen.getByRole("region", { name: "내 실력대 추천" });
-      const root = search.parentElement!.parentElement!;
-      expect(root).toHaveClass("flex-col", "lg:grid", "lg:grid-cols-2");
-      // 검색과 추천은 같은 왼쪽 묶음, 세트리스트는 다른(오른쪽) 묶음이다
-      expect(recommend.parentElement).toBe(search.parentElement);
-      expect(root).toContainElement(list);
-      expect(search.parentElement).not.toContainElement(list);
-      // 모바일 순서(검색 → 추천 → 세트리스트)는 DOM 순서 그대로다
-      expect(search.compareDocumentPosition(recommend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(recommend.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const tabs = screen.getByRole("group", { name: "세트리스트 보기 전환" });
+      expect(tabs).toHaveClass("lg:hidden");
+      expect(mine.parentElement).toBe(recommend.parentElement);
+      expect(mine.parentElement).toHaveClass("lg:grid-cols-2");
+      expect(within(tabs).getByRole("button", { name: "담은 곡 1" })).toHaveAttribute("aria-pressed", "true");
+      expect(mine).not.toHaveClass("max-lg:hidden");
+      expect(recommend).toHaveClass("max-lg:hidden");
+
+      fireEvent.click(within(tabs).getByRole("button", { name: "추천" }));
+      expect(mine).toHaveClass("max-lg:hidden");
+      expect(recommend).not.toHaveClass("max-lg:hidden");
     });
 
-    it("비어 있으면 담는 방법을 안내하고 비우기 버튼은 막혀 있다", async () => {
-      renderWith(<SetlistTab userId={1} />);
-      expect(await screen.findByText(/담은 곡이 없습니다/)).toBeInTheDocument();
-      expect(screen.getByText(/위 검색창에서/)).toBeInTheDocument();
-      expect(screen.getByText("담은 곡이 없습니다. 위 검색창에서 오늘 플레이할 곡을 찾아 담아 주세요.")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "완료한 곡 비우기" })).toBeDisabled();
+    it("비어 있으면 안내와 `추천 보기`·`+ 곡 담기`가 있고 비우기 버튼은 없다", async () => {
+      renderWith(<Tab />);
+      const mine = await screen.findByRole("region", { name: "오늘 칠 곡" });
+      expect(within(mine).getByText("담은 곡이 없습니다.")).toBeInTheDocument();
+      expect(within(mine).getByText("오늘 칠 곡을 담아 두면 기록을 저장할 때 완료로 표시됩니다.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "완료한 곡 비우기" })).toBeNull();
+      fireEvent.click(within(mine).getByRole("button", { name: "추천 보기" }));
+      expect(screen.getByRole("region", { name: "내 실력대 추천" })).not.toHaveClass("max-lg:hidden");
+    });
+
+    it("완료한 곡이 없으면 비우기 버튼은 막혀 있다", async () => {
+      listed = [item(1)];
+      renderWith(<Tab />);
+      expect(await screen.findByRole("button", { name: "완료한 곡 비우기" })).toBeDisabled();
     });
 
     it("완료한 곡이 있으면 비우기를 눌러 DELETE /setlist/done을 보낸다", async () => {
       listed = [item(1, { done: true }), item(2)];
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
       const button = await screen.findByRole("button", { name: "완료한 곡 비우기" });
       expect(button).toBeEnabled();
 
@@ -187,10 +215,11 @@ describe("세트리스트", () => {
       await waitFor(() => expect(calls("DELETE").some(([input]) => String(input).endsWith("/setlist/done"))).toBe(true));
     });
 
-    it("줄의 빼기 버튼은 그 줄만 DELETE한다", async () => {
+    it("⋮ 안의 빼기는 그 줄만 DELETE한다", async () => {
       listed = [item(1), item(2)];
-      renderWith(<SetlistTab userId={1} />);
-      fireEvent.click(await screen.findByRole("button", { name: "곡02 세트리스트에서 빼기" }));
+      renderWith(<Tab />);
+      fireEvent.click(await screen.findByRole("button", { name: "곡02 다른 동작" }));
+      fireEvent.click(screen.getByRole("button", { name: "곡02 세트리스트에서 빼기" }));
 
       await waitFor(() => expect(calls("DELETE")).toHaveLength(1));
       expect(String(calls("DELETE")[0][0])).toMatch(/\/setlist\/2$/);
@@ -198,7 +227,7 @@ describe("세트리스트", () => {
 
     it("곡이 많으면 10개씩 나눠 보인다", async () => {
       listed = Array.from({ length: 23 }, (_, i) => item(i + 1));
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       const list = await screen.findByRole("list", { name: "세트리스트" });
       expect(within(list).getAllByRole("listitem")).toHaveLength(10);
@@ -209,7 +238,7 @@ describe("세트리스트", () => {
 
     it("기록 입력을 누르면 그 채보의 기록 등록 창이 열린다", async () => {
       listed = [item(1)];
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
       fireEvent.click(await screen.findByRole("button", { name: "곡01 기록 입력" }));
 
       expect(await screen.findByRole("heading", { name: "기록 등록" })).toBeInTheDocument();
@@ -225,7 +254,7 @@ describe("세트리스트", () => {
         if (String(input).includes("/skill")) return Promise.resolve(json({ code: "ERROR", message: "x" }, 500));
         return base(input, init);
       });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
       fireEvent.click(await screen.findByRole("button", { name: "곡01 기록 입력" }));
       fireEvent.change(await screen.findByLabelText("달성률"), { target: { value: "9650" } });
       fireEvent.click(screen.getByRole("button", { name: "새 기록 등록" }));
@@ -235,56 +264,97 @@ describe("세트리스트", () => {
       expect(await screen.findByLabelText("달성률")).toHaveValue("");
     });
   });
-  describe("곡 검색해서 담기", () => {
+  describe("곡 담기 창", () => {
     const search = (text: string) => fireEvent.change(screen.getByRole("searchbox", { name: "곡 검색" }), { target: { value: text } });
     const searchCalls = () => fetchMock.mock.calls.filter(([input]) => String(input).includes("/songs/charts"));
-
-    it("검색어가 없으면 검색을 요청하지 않는다", async () => {
-      renderWith(<SetlistTab userId={1} />);
-      await screen.findByText(/담은 곡이 없습니다/);
-      expect(searchCalls()).toHaveLength(0);
-    });
-
-    it("검색하면 채보 목록이 나오고 담기를 누르면 POST로 그 채보를 담는다", async () => {
-      found = [chartRow(55, "테스트곡")];
-      renderWith(<SetlistTab userId={1} />);
-      await screen.findByText(/담은 곡이 없습니다/);
-
-      search("테스트");
-      const button = await screen.findByRole("button", { name: "테스트곡 세트리스트에 담기" });
-      expect(String(searchCalls()[0][0])).toContain("q=%ED%85%8C%EC%8A%A4%ED%8A%B8"); // 검색어 "테스트"
+    const openSheet = async () => {
+      const button = (await screen.findAllByRole("button", { name: "+ 곡 담기" }))[0];
       fireEvent.click(button);
+      return button;
+    };
 
-      await waitFor(() => expect(calls("POST")).toHaveLength(1));
-      expect(JSON.parse(String(calls("POST")[0][1]?.body))).toEqual({ songDifficultyId: 55 });
+    it("열면 검색창에 초점이 가고 `n / 30곡`이 보이며, 검색어가 없으면 요청하지 않는다. 닫으면 연 버튼으로 초점이 돌아온다", async () => {
+      listed = [item(1), item(2)];
+      renderWith(<Tab />);
+      const opener = await openSheet();
+      expect(screen.getByRole("heading", { name: "곡 담기" })).toBeInTheDocument();
+      expect(screen.getByText("2 / 30").parentElement).toHaveTextContent("2 / 30곡");
+      expect(screen.getByRole("searchbox", { name: "곡 검색" })).toHaveFocus();
+      expect(searchCalls()).toHaveLength(0);
+
+      fireEvent.click(screen.getByRole("button", { name: "닫기" }));
+      expect(screen.queryByRole("searchbox")).toBeNull();
+      expect(opener).toHaveFocus();
     });
 
-    it("이미 담은 채보는 담김 글자로 보이고 누를 수 없다", async () => {
+    it("Esc 한 번에 닫힌다(검색어가 있어도)", async () => {
+      renderWith(<Tab />);
+      await openSheet();
+      search("테스트");
+      fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+      expect(screen.queryByRole("searchbox")).toBeNull();
+    });
+
+    it("같은 곡의 채보를 한 묶음으로 보여 주고, 누르면 그 채보를 담고 창은 열려 있다", async () => {
+      found = [
+        { ...chartRow(55, "테스트곡"), songId: 9 },
+        { ...chartRow(56, "테스트곡"), songId: 9, part: "BASS", difficulty: "EXTREME", level: 8.35 },
+        chartRow(57, "다른곡"),
+      ];
+      renderWith(<Tab />);
+      await openSheet();
+      search("테스트");
+      const results = await screen.findByRole("list", { name: "검색 결과" });
+      expect(within(results).getAllByRole("listitem")).toHaveLength(2);
+      expect(String(searchCalls()[0][0])).toContain("q=%ED%85%8C%EC%8A%A4%ED%8A%B8"); // 검색어 "테스트"
+
+      fireEvent.click(within(results).getByRole("button", { name: "테스트곡 Bass EXT 8.35 세트리스트에 담기" }));
+      await waitFor(() => expect(calls("POST")).toHaveLength(1));
+      expect(JSON.parse(String(calls("POST")[0][1]?.body))).toEqual({ songDifficultyId: 56 });
+      expect(await screen.findByText("세트리스트에 담았습니다.")).toHaveAttribute("role", "status");
+      expect(screen.getByRole("searchbox")).toBeInTheDocument();
+    });
+
+    it("이미 담은 채보는 다시 눌러도 담지 않는다", async () => {
       listed = [item(5, { songDifficultyId: 55, title: "테스트곡" })];
       found = [chartRow(55, "테스트곡")];
-      renderWith(<SetlistTab userId={1} />);
-      await screen.findByRole("list", { name: "세트리스트" });
-
+      renderWith(<Tab />);
+      await openSheet();
       search("테스트");
-      const button = await screen.findByRole("button", { name: "테스트곡 세트리스트에 담김" });
-      expect(button).toBeDisabled();
-      expect(button).toHaveTextContent("담김");
+      const button = await screen.findByRole("button", { name: "테스트곡 Guitar MAS 9.50 세트리스트에 담김" });
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(button);
+      expect(calls("POST")).toHaveLength(0);
     });
 
     it("30곡이 차 있으면 담기를 모두 막고 안내한다", async () => {
       listed = Array.from({ length: 30 }, (_, i) => item(i + 1));
       found = [chartRow(999, "새곡")];
-      renderWith(<SetlistTab userId={1} />);
-      await screen.findByRole("list", { name: "세트리스트" });
-
+      renderWith(<Tab />);
+      await openSheet();
       search("새");
-      expect(await screen.findByRole("button", { name: "새곡 세트리스트에 담기" })).toBeDisabled();
+      expect(await screen.findByRole("button", { name: /새곡 .*담기/ })).toBeDisabled();
       expect(screen.getByText(/30곡이 모두 담겨 있습니다/)).toBeInTheDocument();
     });
 
+    it("서버가 거절하면 그 문구를 창 안에 보여 준다", async () => {
+      found = [chartRow(55, "테스트곡")];
+      const base = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation((input, init) =>
+        String(input).endsWith("/setlist") && init?.method === "POST"
+          ? Promise.resolve(json({ code: "CONFLICT", message: "이미 담은 채보입니다." }, 409))
+          : base(input, init),
+      );
+      renderWith(<Tab />);
+      await openSheet();
+      search("테스트");
+      fireEvent.click(await screen.findByRole("button", { name: /테스트곡 .*담기/ }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("이미 담은 채보입니다.");
+    });
+
     it("검색 결과가 없으면 안내한다", async () => {
-      renderWith(<SetlistTab userId={1} />);
-      await screen.findByText(/담은 곡이 없습니다/);
+      renderWith(<Tab />);
+      await openSheet();
       search("없는곡");
       expect(await screen.findByText("검색 결과가 없습니다.")).toBeInTheDocument();
     });
@@ -297,30 +367,32 @@ describe("세트리스트", () => {
       ...NO_BASE, status: "READY", baseTier: 6.2, ssTotalPages: 1, sTotalPages: 1, ...over,
     });
 
-    it("평균 난이도와 SS 기준·S 기준 두 묶음을 보여 주고, 기록이 없으면 글자로 알린다", async () => {
+    it("평균 난이도와 `SS 목표 | S 목표` 전환을 보여 준다. 숫자는 실제로 추천하는 기준 난이도 범위다", async () => {
       recommended = based({
         ssChallenge: [rec(1), rec(2, { mine: { rate: 90.5, fullCombo: false, stage: "S" } })],
         sFill: [rec(3, { tier: 6.6 })],
       });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       const section = await screen.findByRole("region", { name: "내 실력대 추천" });
-      expect(await within(section).findByText(/내 평균 난이도 .*기준입니다/)).toHaveTextContent("6.2");
-      // 문장 끝에 `?` 설명 버튼(서열표 첫 화면·홈 진행도 카드와 같은 컴포넌트·같은 문구)
+      expect(await within(section).findByText(/^평균/)).toHaveTextContent("평균 6.2");
+      // `?` 설명 버튼(서열표 첫 화면·홈 진행도 카드와 같은 컴포넌트·같은 문구)
       expect(within(section).getByRole("button", { name: "내 평균 난이도 설명 보기" })).toBeInTheDocument();
-      expect(within(section).getByRole("heading", { name: /SS 기준/ })).toHaveTextContent("평균 \u22120.6 ~ \u22120.1");
-      expect(within(section).getByRole("heading", { name: /^S 기준/ })).toHaveTextContent("평균 \u22120.1 ~ +0.4");
-      const ss = within(within(section).getByRole("list", { name: "SS 기준 추천" })).getAllByRole("listitem");
+      const goals = within(section).getByRole("group", { name: "추천 목표" });
+      const ssButton = within(goals).getByRole("button", { name: "SS 목표 5.6~6.1" });
+      const sButton = within(goals).getByRole("button", { name: "S 목표 6.1~6.6" });
+      expect(ssButton).toHaveAttribute("aria-pressed", "true");
+      const ss = within(within(section).getByRole("list", { name: "SS 목표 추천" })).getAllByRole("listitem");
       expect(ss[0]).toHaveTextContent("추천곡1");
-      expect(ss[0]).toHaveTextContent("––"); // 기록이 없으면 `[– | –]` 알약(`기록 없음` 글자는 쓰지 않는다)
-      expect(ss[0]).not.toHaveTextContent("기록 없음");
-      expect(ss[1]).toHaveTextContent("90.50");
-      expect(ss[1]).toHaveTextContent("S");
-      const s = within(within(section).getByRole("list", { name: "S 기준 추천" })).getAllByRole("listitem");
-      expect(s[0]).toHaveTextContent("추천곡3");
+      expect(ss[0]).not.toHaveTextContent("내 최고 기록");
+      expect(ss[1]).toHaveTextContent("내 최고 기록 S 90.50");
+
+      fireEvent.click(sButton);
+      expect(within(section).queryByRole("list", { name: "SS 목표 추천" })).toBeNull();
+      expect(within(within(section).getByRole("list", { name: "S 목표 추천" })).getAllByRole("listitem")[0]).toHaveTextContent("추천곡3");
     });
 
-    it("같은 티어대 근거(D89): 근거 줄은 소제목·사유 칩·인원 한 줄과 함께 앞에, 근거 없는 줄은 `내 평균 난이도 근처` 아래에 온다", async () => {
+    it("같은 티어대 근거(D89): 근거 줄은 소제목·인원 한 줄과 함께 앞에, 근거 없는 줄은 `내 평균 난이도 근처` 아래에 온다", async () => {
       recommended = based({
         ssChallenge: [
           rec(1, { reason: "PEER_TIER", peerUsers: 12 }),
@@ -329,12 +401,11 @@ describe("세트리스트", () => {
         ],
         sFill: [],
       });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
-      const ss = await screen.findByRole("list", { name: /SS 기준/ });
+      const ss = await screen.findByRole("list", { name: /SS 목표/ });
       const rows = within(ss).getAllByRole("listitem"); // 소제목(presentation)은 세지 않는다
       expect(rows).toHaveLength(3);
-      expect(rows[0]).toHaveTextContent("같은 티어대 다수 반영");
       expect(rows[0]).toHaveTextContent("비슷한 실력대 12명이 레이팅에 반영");
       expect(rows[1]).toHaveTextContent("비슷한 실력대 7명이 레이팅에 반영");
       expect(rows[2]).toHaveTextContent("내 평균 난이도 근처");
@@ -343,72 +414,68 @@ describe("세트리스트", () => {
       expect(within(ss).getByText(/근거 인원 부족/)).toBeInTheDocument();
     });
 
-    it("근거 있는 줄이 없으면 소제목 없이 예전 모양에 사유 칩만 붙는다", async () => {
+    it("근거 있는 줄이 없으면 소제목 없이 이유만 붙는다", async () => {
       recommended = based({ ssChallenge: [rec(1, { reason: "NEAR_AVERAGE" })], sFill: [] });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
-      const ss = await screen.findByRole("list", { name: /SS 기준/ });
+      const ss = await screen.findByRole("list", { name: /SS 목표/ });
       expect(within(ss).getAllByRole("listitem")[0]).toHaveTextContent("내 평균 난이도 근처");
       expect(within(ss).queryByText(/근거 인원 부족/)).not.toBeInTheDocument();
       expect(within(ss).queryByText(/같은 실력대가 많이 반영한 곡/)).not.toBeInTheDocument();
     });
 
-    it("사유가 없는 줄(옛 응답·신규)에는 칩을 달지 않는다", async () => {
+    it("사유가 없는 줄(옛 응답·신규)에는 이유를 적지 않는다", async () => {
       recommended = based({ ssChallenge: [rec(1)], sFill: [] });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
-      const ss = await screen.findByRole("list", { name: /SS 기준/ });
+      const ss = await screen.findByRole("list", { name: /SS 목표/ });
       expect(within(ss).getAllByRole("listitem")[0]).not.toHaveTextContent("내 평균 난이도 근처");
     });
 
     it("추천 줄에도 속성 글자를 보여 준다", async () => {
-      recommended = based({ ssChallenge: [rec(1, { pattern: "이중" })], sFill: [rec(2, { pattern: null })] });
-      renderWith(<SetlistTab userId={1} />);
+      recommended = based({ ssChallenge: [rec(1, { pattern: "이중" })], sFill: [] });
+      renderWith(<Tab />);
 
-      const ss = await screen.findByRole("list", { name: /SS 기준/ });
+      const ss = await screen.findByRole("list", { name: /SS 목표/ });
       expect(within(ss).getAllByRole("listitem")[0]).toHaveTextContent("이중");
     });
 
-    it("추천 줄도 공통 줄(D64): 68px, `속성 | 서열 난이도`, 기록 없음은 `[– | –]`, `담기`/`담김`(담김은 초록 테두리·글자)", async () => {
+    it("추천 줄: 속성과 서열 난이도, `담기`/`담김`(담김은 눌리지 않는다)", async () => {
       listed = [item(1, { songDifficultyId: 1 })]; // 추천 1번 채보는 세트리스트에 담겨 있다
       recommended = based({ ssChallenge: [rec(1, { pattern: "복합", tier: 5.4 }), rec(2)], sFill: [] });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
-      const ss = await screen.findByRole("list", { name: /SS 기준/ });
+      const ss = await screen.findByRole("list", { name: /SS 목표/ });
       const rows = within(ss).getAllByRole("listitem");
-      for (const row of rows) expect(row).toHaveClass("h-[68px]");
-      expect(rows[0]).toHaveTextContent("속성 복합|기준 5.4");
-      expect(rows[0]).not.toHaveTextContent("기록 없음");
-      expect(rows[0]).toHaveTextContent("––");
+      expect(rows[0]).toHaveTextContent("속성 복합 기준 5.4");
       const added = within(rows[0]).getByRole("button");
       expect(added).toHaveTextContent("담김");
       expect(added).toBeDisabled();
-      expect(added).toHaveClass("border-done", "text-done-text");
       const add = within(rows[1]).getByRole("button");
       expect(add).toHaveTextContent("담기");
-      expect(add).toHaveClass("border-ctl");
-      expect(add).toHaveClass("h-[26px]", "after:-inset-1.5");
+      expect(add).toHaveClass("min-h-11");
     });
 
     it("추천 곡명을 누르면 그 채보의 곡 상세로 간다", async () => {
       recommended = based({ ssChallenge: [rec(1, { songId: 9, songDifficultyId: 91, title: "링크곡" })], sFill: [] });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
-      const ss = await screen.findByRole("list", { name: /SS 기준/ });
+      const ss = await screen.findByRole("list", { name: /SS 목표/ });
       expect(within(ss).getByRole("link", { name: /링크곡/ })).toHaveAttribute("href", "/songs/9?from=table&chart=91");
     });
 
     it("추천할 채보가 없는 묶음은 안내한다", async () => {
       recommended = based({ ssChallenge: [rec(1)] });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       const section = await screen.findByRole("region", { name: "내 실력대 추천" });
-      expect(await within(section).findByRole("list", { name: "SS 기준 추천" })).toBeInTheDocument();
+      expect(await within(section).findByRole("list", { name: "SS 목표 추천" })).toBeInTheDocument();
+      fireEvent.click(within(section).getByRole("button", { name: /^S 목표/ }));
       expect(within(section).getByText("추천할 채보가 없습니다.")).toBeInTheDocument();
     });
 
     it("서열표가 없으면 추천할 수 없다는 안내만 보인다", async () => {
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       const section = await screen.findByRole("region", { name: "내 실력대 추천" });
       expect(await within(section).findByText(/아직 추천할 수 없습니다/)).toBeInTheDocument();
@@ -417,7 +484,7 @@ describe("세트리스트", () => {
 
     it("단일/그 외 데이터가 모자라면 개수와 함께 더 채워 달라고 안내하고 목록은 없다", async () => {
       recommended = { ...NO_BASE, status: "INSUFFICIENT", ratedSingle: 3, ratedOther: 8 };
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       const section = await screen.findByRole("region", { name: "내 실력대 추천" });
       const text = await within(section).findByText(/데이터가 적어 추천하기 어렵습니다/);
@@ -427,27 +494,26 @@ describe("세트리스트", () => {
       expect(within(section).queryByRole("list")).toBeNull();
     });
 
-    it("기록이 없는 신규는 입문 난이도 이하의 S 기준만 보여 주고 SS 기준은 없다", async () => {
+    it("기록이 없는 신규는 입문 난이도 이하의 S 목표만 보여 주고 SS 목표은 없다", async () => {
       recommended = based({ status: "STARTER", baseTier: 5.2, sFill: [rec(4, { tier: 5.1 })] });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       const section = await screen.findByRole("region", { name: "내 실력대 추천" });
       expect(await within(section).findByText(/아직 레이팅에 든 기록이 없어/)).toHaveTextContent("5.2");
-      expect(within(section).getByRole("heading", { name: /^S 기준/ })).toHaveTextContent("기준 난이도 5.2 이하");
-      expect(within(section).queryByRole("heading", { name: /SS 기준/ })).toBeNull();
-      expect(within(within(section).getByRole("list", { name: "S 기준 추천" })).getAllByRole("listitem")[0]).toHaveTextContent("추천곡4");
+      expect(within(section).queryByRole("group", { name: "추천 목표" })).toBeNull(); // S 목표뿐이라 전환이 없다
+      expect(within(within(section).getByRole("list", { name: "S 목표 추천" })).getAllByRole("listitem")[0]).toHaveTextContent("추천곡4");
     });
 
     it("범위 조정을 열어 값을 바꿔 저장하면 PUT으로 보내고 추천을 다시 불러온다", async () => {
       recommended = based({ ssChallenge: [rec(1)] });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       fireEvent.click(await screen.findByRole("button", { name: /범위 조정/ }));
       const form = screen.getByRole("form", { name: "추천 범위 조정" });
-      expect(within(form).getByLabelText("SS 기준 하위 값")).toHaveValue("-0.6");
-      expect(within(form).getByLabelText("S 기준 상위 값")).toHaveValue("0.4");
-      fireEvent.change(within(form).getByLabelText("SS 기준 하위 값"), { target: { value: "-1" } });
-      fireEvent.change(within(form).getByLabelText("S 기준 상위 값"), { target: { value: "0.75" } });
+      expect(within(form).getByLabelText("SS 목표 하위 값")).toHaveValue("-0.6");
+      expect(within(form).getByLabelText("S 목표 상위 값")).toHaveValue("0.4");
+      fireEvent.change(within(form).getByLabelText("SS 목표 하위 값"), { target: { value: "-1" } });
+      fireEvent.change(within(form).getByLabelText("S 목표 상위 값"), { target: { value: "0.75" } });
       fireEvent.click(within(form).getByRole("button", { name: "저장" }));
 
       await waitFor(() => expect(rangeCalls("PUT")).toHaveLength(1));
@@ -458,13 +524,13 @@ describe("세트리스트", () => {
 
     it("하위 값이 상위 값보다 크거나 형식·범위가 틀리면 저장하지 않고 안내한다", async () => {
       recommended = based();
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       fireEvent.click(await screen.findByRole("button", { name: /범위 조정/ }));
       const form = screen.getByRole("form", { name: "추천 범위 조정" });
-      fireEvent.change(within(form).getByLabelText("SS 기준 하위 값"), { target: { value: "0" } });
-      fireEvent.change(within(form).getByLabelText("S 기준 하위 값"), { target: { value: "abc" } });
-      fireEvent.change(within(form).getByLabelText("S 기준 상위 값"), { target: { value: "3.5" } });
+      fireEvent.change(within(form).getByLabelText("SS 목표 하위 값"), { target: { value: "0" } });
+      fireEvent.change(within(form).getByLabelText("S 목표 하위 값"), { target: { value: "abc" } });
+      fireEvent.change(within(form).getByLabelText("S 목표 상위 값"), { target: { value: "3.5" } });
       fireEvent.click(within(form).getByRole("button", { name: "저장" }));
 
       expect(await within(form).findByText("하위 값은 상위 값보다 클 수 없습니다.")).toBeInTheDocument();
@@ -475,12 +541,12 @@ describe("세트리스트", () => {
 
     it("직접 정한 범위면 안내가 보이고 기본값으로 누르면 DELETE로 되돌린다. 기본 범위일 땐 막혀 있다", async () => {
       recommended = based({ customRange: true, ssMin: -1 });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       expect(await screen.findByText("직접 정한 범위를 쓰고 있습니다.")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /범위 조정/ }));
       const form = screen.getByRole("form", { name: "추천 범위 조정" });
-      expect(within(form).getByLabelText("SS 기준 하위 값")).toHaveValue("-1");
+      expect(within(form).getByLabelText("SS 목표 하위 값")).toHaveValue("-1");
       fireEvent.click(within(form).getByRole("button", { name: "기본값으로" }));
 
       await waitFor(() => expect(rangeCalls("DELETE")).toHaveLength(1));
@@ -488,20 +554,20 @@ describe("세트리스트", () => {
 
     it("기본 범위일 때는 기본값으로 버튼이 막혀 있고, 신규(STARTER)·데이터 부족 화면에는 범위 조정이 없다", async () => {
       recommended = based();
-      const first = renderWith(<SetlistTab userId={1} />);
+      const first = renderWith(<Tab />);
       fireEvent.click(await screen.findByRole("button", { name: /범위 조정/ }));
       expect(screen.getByRole("button", { name: "기본값으로" })).toBeDisabled();
       first.unmount();
 
       recommended = based({ status: "STARTER", baseTier: 5.2 });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
       await screen.findByText(/아직 레이팅에 든 기록이 없어/);
       expect(screen.queryByRole("button", { name: /범위 조정/ })).toBeNull();
     });
 
     it("담기를 누르면 그 채보를 POST로 담고 추천을 다시 불러온다", async () => {
       recommended = based({ ssChallenge: [rec(7)] });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       fireEvent.click(await screen.findByRole("button", { name: "추천곡7 세트리스트에 담기" }));
 
@@ -513,27 +579,29 @@ describe("세트리스트", () => {
     it("이미 담긴 채보는 담김으로 막고, 30곡이 차 있으면 담기를 모두 막는다", async () => {
       listed = Array.from({ length: 30 }, (_, i) => item(i + 1, { songDifficultyId: i === 0 ? 7 : 500 + i }));
       recommended = based({ ssChallenge: [rec(7), rec(8)] });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       const added = await screen.findByRole("button", { name: "추천곡7 세트리스트에 담김" });
       expect(added).toBeDisabled();
       expect(screen.getByRole("button", { name: "추천곡8 세트리스트에 담기" })).toBeDisabled(); // 30곡이 찼다
     });
 
-    it("SS 기준과 S 기준은 각자 쪽을 넘긴다: 한쪽의 다음을 눌러도 다른 쪽 번호는 그대로다", async () => {
+    it("SS 목표과 S 목표은 각자 쪽을 넘긴다: 한쪽의 다음을 눌러도 다른 쪽 번호는 그대로다", async () => {
       recommended = based({ ssChallenge: [rec(1)], sFill: [rec(2)], ssTotalPages: 2, sTotalPages: 3 });
-      renderWith(<SetlistTab userId={1} />);
+      renderWith(<Tab />);
 
       const section = await screen.findByRole("region", { name: "내 실력대 추천" });
-      const ss = (await within(section).findByRole("heading", { name: /SS 기준/ })).parentElement as HTMLElement;
-      const s = within(section).getByRole("heading", { name: /^S 기준/ }).parentElement as HTMLElement;
-      expect(within(ss).getByText("1 / 2")).toBeInTheDocument();
-      expect(within(s).getByText("1 / 3")).toBeInTheDocument();
+      const ssButton = await within(section).findByRole("button", { name: /^SS 목표/ });
+      const sButton = within(section).getByRole("button", { name: /^S 목표/ });
+      expect(within(section).getByText("1 / 2")).toBeInTheDocument();
 
-      fireEvent.click(within(s).getByRole("button", { name: "다음" }));
+      fireEvent.click(sButton);
+      expect(within(section).getByText("1 / 3")).toBeInTheDocument();
+      fireEvent.click(within(section).getByRole("button", { name: "다음" }));
       await waitFor(() => expect(recommendCalls().some(([input]) => String(input).includes("ssPage=0") && String(input).includes("sPage=1"))).toBe(true));
 
-      fireEvent.click(within(ss).getByRole("button", { name: "다음" }));
+      fireEvent.click(ssButton);
+      fireEvent.click(within(section).getByRole("button", { name: "다음" }));
       await waitFor(() => expect(recommendCalls().some(([input]) => String(input).includes("ssPage=1") && String(input).includes("sPage=1"))).toBe(true));
     });
   });
@@ -556,7 +624,7 @@ describe("세트리스트", () => {
       expect(rows[2]).toHaveTextContent("내 평균 난이도 근처");
       expect(screen.getByText("비슷한 실력대가 많이 반영한 곡 · 추천 3곡")).toBeInTheDocument();
       expect(screen.getByText("세트리스트 1/30")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "추천 더 보기" })).toHaveAttribute("href", "/me?tab=list");
+      expect(screen.getByRole("link", { name: "추천 더 보기" })).toHaveAttribute("href", "/me?tab=list&sub=recommend");
     });
 
     it("READY가 아니면 아무것도 그리지 않는다", async () => {

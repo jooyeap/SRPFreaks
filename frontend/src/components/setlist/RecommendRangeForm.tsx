@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api";
 import { makeRecommendRangeSchema, resetRecommendRange, saveRecommendRange, setlistKeys, toRangeBody, type RecommendRangeValues } from "@/lib/setlist";
 import { useTranslations } from "next-intl";
 
-const FIELD = "w-full rounded-[10px] border border-line bg-card px-3 py-2 font-num text-fg";
+const FIELD = "min-h-11 w-full rounded-[10px] border border-line bg-card px-3 py-2 font-num text-fg";
 
 /** 폼에 보이는 숫자 글자. 3.5 -> "3.5", -0.6 -> "-0.6" (입력하기 쉽게 일반 마이너스를 쓴다). */
 const asText = (value: number) => String(Math.round(value * 100) / 100);
@@ -71,11 +71,11 @@ export function RecommendRangeForm({ current, onDone }: { current: Current; onDo
           type="button"
           disabled={busy || !current.customRange}
           onClick={() => reset.mutate()}
-          className="flex min-h-9 items-center rounded-lg border border-ctl px-3 text-sm text-fg enabled:hover:bg-table-head disabled:text-disabled"
+          className="flex min-h-11 items-center rounded-lg border border-ctl px-3 text-sm text-fg enabled:hover:bg-table-head disabled:text-disabled"
         >
           {t("Setlist.toDefault")}
         </button>
-        <button type="submit" disabled={busy} className="flex min-h-9 items-center rounded-lg bg-chip-on-bg px-3 text-sm font-bold text-chip-on-fg disabled:opacity-60">
+        <button type="submit" disabled={busy} className="flex min-h-11 items-center rounded-lg bg-chip-on-bg px-3 text-sm font-bold text-chip-on-fg disabled:opacity-60">
           {t("Setlist.save")}
         </button>
       </div>

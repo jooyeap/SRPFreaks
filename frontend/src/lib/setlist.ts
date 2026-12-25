@@ -34,6 +34,20 @@ export function searchCharts(q: string, page: number, signal?: AbortSignal): Pro
   return apiFetch<PageResponse<ChartRowResponse>>("/songs/charts", { query: { q, page, size: SETLIST_SEARCH_PAGE_SIZE }, signal });
 }
 
+/**
+ * 검색 결과(채보 줄)를 곡마다 한 묶음으로 모은다. 곡 순서는 서버가 준 순서(처음 나온 자리) 그대로다.
+ * 한 쪽(10채보) 안에서만 모으므로 쪽이 바뀌는 곳의 곡은 두 쪽에 나뉠 수 있다.
+ */
+export function groupBySong(rows: readonly ChartRowResponse[]): { songId: number; title: string; charts: ChartRowResponse[] }[] {
+  const songs = new Map<number, { songId: number; title: string; charts: ChartRowResponse[] }>();
+  for (const row of rows) {
+    const song = songs.get(row.songId);
+    if (song) song.charts.push(row);
+    else songs.set(row.songId, { songId: row.songId, title: row.title, charts: [row] });
+  }
+  return [...songs.values()];
+}
+
 /** 추천 한 쪽에서 묶음(SS 도전 / S 채우기)마다 받는 줄 수. 서버 기본값과 같다. */
 export const RECOMMEND_PAGE_SIZE = 5;
 
@@ -59,16 +73,20 @@ export function doneCount(items: readonly SetlistItemResponse[]): number {
   return items.filter((item) => item.done).length;
 }
 
-/** 평균 대비 차이를 부호가 보이게 쓴다(음수는 평균보다 쉬운 곡): -0.6 -> `−0.6`, 0.4 -> `+0.4`, 0 -> `±0`. 소수 첫째 자리까지, 필요하면 둘째 자리. */
-export function formatTierOffset(value: number): string {
-  if (value === 0) return "±0";
-  const text = String(Math.round(Math.abs(value) * 100) / 100);
-  return `${value < 0 ? "\u2212" : "+"}${text}`;
-}
-
-/** 추천 묶음 제목 옆의 범위 글자. `평균 −0.6 ~ −0.1` */
-export function formatOffsetRange(min: number, max: number, t: Translator): string {
-  return t("Setlist.offsetRange", { min: formatTierOffset(min), max: formatTierOffset(max) });
+/**
+ * 추천 묶음에 실제로 나올 수 있는 기준 난이도 범위. `5.4~5.7`
+ * 서버는 `평균 + 하한 ~ 평균 + 상한`(경계 포함)으로 고르고, 평균은 소수 둘째 자리인데 기준 난이도는 0.1 단위다.
+ * 그래서 하한은 올림, 상한은 내림한다(평균 5.67, −0.6~−0.1이면 5.07~5.57 → 5.1~5.5).
+ * 0.1 단위가 하나도 안 들어가는 좁은 범위면 계산한 값을 둘째 자리까지 그대로 적는다.
+ */
+export function formatGoalRange(base: number, min: number, max: number): string {
+  // 소수 오차를 피하려고 100배한 정수로 계산한다
+  const lo = Math.round((base + min) * 100);
+  const hi = Math.round((base + max) * 100);
+  const loTenth = Math.ceil(lo / 10);
+  const hiTenth = Math.floor(hi / 10);
+  if (loTenth > hiTenth) return `${(lo / 100).toFixed(2)}~${(hi / 100).toFixed(2)}`;
+  return loTenth === hiTenth ? (loTenth / 10).toFixed(1) : `${(loTenth / 10).toFixed(1)}~${(hiTenth / 10).toFixed(1)}`;
 }
 
 // ---- 추천 범위 직접 설정 (D37) ---------------------------------------------------------------------

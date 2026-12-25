@@ -9,7 +9,9 @@ import {
   myPageStateToQuery,
   overallStages,
   parseRatingTab,
+  SETLIST_RECOMMEND_HREF,
   tabFromParam,
+  type MyPageState,
 } from "@/lib/my-page";
 
 function folder(over: Partial<ChartFolderResponse>): ChartFolderResponse {
@@ -82,6 +84,17 @@ describe("myPageState 주소 변환", () => {
 
 describe("`내 레이팅` 안의 탭(sub)", () => {
   const read = (query: string) => myPageStateFromParams(new URLSearchParams(query));
+
+  it("세트리스트의 추천 탭은 ?tab=list&sub=recommend 이고, 기본(담은 곡)은 쓰지 않는다", () => {
+    const list: MyPageState = { tab: "list", axis: "tier", view: null };
+    expect(myPageStateToQuery({ ...list, setlistTab: "mine" })).toBe("tab=list");
+    expect(myPageStateToQuery({ ...list, setlistTab: "recommend" })).toBe("tab=list&sub=recommend");
+    expect(SETLIST_RECOMMEND_HREF).toBe("/me?tab=list&sub=recommend");
+    expect(read("tab=list&sub=recommend")).toEqual({ ...list, setlistTab: "recommend" });
+    expect(read("tab=list&sub=history").setlistTab).toBeUndefined();
+    expect(read("tab=list&view=mine&sub=recommend").setlistTab).toBeUndefined(); // 내 리스트에는 이 탭이 없다
+    expect(myPageStateToQuery({ ...list, view: "mine", setlistTab: "recommend" })).toBe("tab=list&view=mine");
+  });
 
   it("기본 탭은 주소에 쓰지 않고, 나머지는 ?tab=rating&sub= 로 쓴다", () => {
     const base = { tab: "rating", axis: "tier", view: null } as const;
