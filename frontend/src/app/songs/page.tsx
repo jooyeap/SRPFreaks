@@ -44,7 +44,12 @@ function SongsContent() {
   return (
     <>
       <SongTabs current="songs" />
-      {user ? null : <LoginBanner />}
+      {/* 간격은 서열표 화면과 같다. 탭을 오갈 때 제목이 움직이지 않는다 */}
+      {user ? null : (
+        <div className="mb-3">
+          <LoginBanner />
+        </div>
+      )}
       <SongListView
         userId={user?.id ?? ANONYMOUS_VIEWER_ID}
         filters={filters}
