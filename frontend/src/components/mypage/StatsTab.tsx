@@ -14,7 +14,9 @@ import { ApiError } from "@/lib/api";
 import type { RateFolderListResponse, RateFolderResponse } from "@/lib/api-types";
 import { fetchDifficultyTables, pickRatingTable, tableKeys } from "@/lib/difficulty-table";
 import { overallStages } from "@/lib/my-page";
+import { fetchMyPlayLevel, skillKeys } from "@/lib/rating";
 import { fetchChartFolders, songListKeys } from "@/lib/song-list";
+import { averageTenth, layoutTiles } from "@/lib/table-tiles";
 import { fetchLevelRateFolders, fetchTierRateFolders, statsKeys, type StatsAxis } from "@/lib/rate-folders";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { useTranslations } from "next-intl";
@@ -101,7 +103,7 @@ function LevelFolders({ userId, includeZero }: { userId: number; includeZero: bo
     queryKey: statsKeys.levelFolders(userId),
     queryFn: ({ signal }) => fetchLevelRateFolders(signal),
   });
-  return <FolderList axis="level" query={q} includeZero={includeZero} emptyText={t("MyPage.noSongsYet")} />;
+  return <FolderList axis="level" userId={userId} query={q} includeZero={includeZero} emptyText={t("MyPage.noSongsYet")} />;
 }
 
 function TierFolders({ userId, includeZero }: { userId: number; includeZero: boolean }) {
@@ -127,16 +129,18 @@ function TierFolders({ userId, includeZero }: { userId: number; includeZero: boo
       </ErrorRetry>
     );
   }
-  return <FolderList axis="tier" query={q} includeZero={includeZero} emptyText={t("MyPage.noRatedCharts")} />;
+  return <FolderList axis="tier" userId={userId} query={q} includeZero={includeZero} emptyText={t("MyPage.noRatedCharts")} />;
 }
 
 function FolderList({
   axis,
+  userId,
   query,
   includeZero,
   emptyText,
 }: {
   axis: StatsAxis;
+  userId: number;
   includeZero: boolean;
   query: { data?: RateFolderListResponse; isError: boolean; error: unknown; refetch: () => unknown; isFetching: boolean };
   emptyText: string;
@@ -149,7 +153,7 @@ function FolderList({
       <p className="text-sm text-fg-sub">{emptyText}</p>
     ) : (
       <div className={`flex flex-col gap-3 ${fade}`}>
-        <PagedFolders key={axis} axis={axis} folders={query.data.folders} includeZero={includeZero} />
+        <PagedFolders key={axis} axis={axis} userId={userId} folders={query.data.folders} includeZero={includeZero} />
       </div>
     );
   }
@@ -164,11 +168,34 @@ function FolderList({
 }
 
 /** 폴더가 많아서(특히 서열표 난이도) 10개씩 나눠 보여 준다. */
-function PagedFolders({ axis, folders, includeZero }: { axis: StatsAxis; folders: readonly RateFolderResponse[]; includeZero: boolean }) {
+function PagedFolders({ axis, userId, folders, includeZero }: { axis: StatsAxis; userId: number; folders: readonly RateFolderResponse[]; includeZero: boolean }) {
   // 데스크톱은 좌우 분할(좌: 폴더 목록, 우: 상세), 모바일은 그 자리에서 펼치는 줄 목록
   const desktop = useMediaQuery(DESKTOP_QUERY);
-  if (desktop) return <RateFolderMaster axis={axis} folders={folders} includeZero={includeZero} />;
+  if (desktop) return <DesktopFolders axis={axis} userId={userId} folders={folders} includeZero={includeZero} />;
   return <MobileFolders axis={axis} folders={folders} includeZero={includeZero} />;
+}
+
+/**
+ * 데스크톱: 처음 고를 폴더를 정한 뒤에 좌우 분할을 그린다.
+ * 난이도 기준은 내 평균 난이도에서 가장 가까운 폴더(서열표 첫 화면의 평균 타일과 같은 규칙), 평균이 없거나 레벨 기준이면 첫 폴더다.
+ * 평균은 서열표·홈과 같은 서버 값(play-level)과 캐시를 쓴다. 모바일은 처음부터 펼치지 않으므로 묻지 않는다.
+ * 평균을 기다리는 동안 먼저 그리면 고른 폴더가 바뀌어 보이므로 기다린다. 한 번이라도 실패하면 더 기다리지 않고 첫 폴더로 연다.
+ */
+function DesktopFolders({ axis, userId, folders, includeZero }: { axis: StatsAxis; userId: number; folders: readonly RateFolderResponse[]; includeZero: boolean }) {
+  const t = useTranslations();
+  const playLevel = useQuery({
+    queryKey: skillKeys.playLevel(userId),
+    queryFn: ({ signal }) => fetchMyPlayLevel(signal),
+    enabled: axis === "tier",
+  });
+  // 한 번 그린 뒤에는 평균을 다시 받아도 스켈레톤으로 돌아가지 않는다
+  const [ready, setReady] = useState(false);
+  const settled = axis !== "tier" || !playLevel.isPending || playLevel.failureCount > 0;
+  if (settled && !ready) setReady(true);
+  if (!settled && !ready) return <Skeleton label={t("MyPage.statsLoading")} className="h-72" />;
+  const average = axis === "tier" && playLevel.data?.status === "READY" && playLevel.data.tier !== null ? averageTenth(playLevel.data.tier) : null;
+  const initialKey = layoutTiles(folders.map((f) => ({ tier: f.key })), average, "hard").averageTier;
+  return <RateFolderMaster axis={axis} folders={folders} includeZero={includeZero} initialKey={initialKey} />;
 }
 
 function MobileFolders({ axis, folders, includeZero }: { axis: StatsAxis; folders: readonly RateFolderResponse[]; includeZero: boolean }) {

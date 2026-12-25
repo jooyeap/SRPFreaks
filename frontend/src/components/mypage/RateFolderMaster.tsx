@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BucketList, FolderRowContent } from "@/components/mypage/RateFolderCard";
 import { StageCells } from "@/components/mypage/StageCells";
-import { Pager, usePaged } from "@/components/Pager";
+import { FOLDERS_PER_PAGE, Pager, usePaged } from "@/components/Pager";
 import { StageBar } from "@/components/table/StageBar";
 import { groupStage } from "@/components/table/TierGroupSection";
 import type { RateFolderResponse } from "@/lib/api-types";
@@ -12,15 +12,31 @@ import { useTranslations } from "next-intl";
 
 /**
  * 데스크톱 통계: 왼쪽에 폴더 목록(10개씩 페이지), 오른쪽에 고른 폴더의 달성률 구간 상세.
- * 폴더를 누르면 그 폴더가 선택(윤곽선)되고 오른쪽 상세가 바뀐다. 아직 고르지 않았으면 안내 문구만 보인다.
+ * 폴더를 누르면 그 폴더가 선택(윤곽선)되고 오른쪽 상세가 바뀐다.
+ * 오른쪽이 비어 보이지 않게 처음부터 initialKey 폴더(없으면 첫 폴더)를 고른 상태로 연다(2026-12-25).
+ * 처음 값은 화면 안의 상태일 뿐이라 주소·초점·스크롤을 바꾸지 않는다. 그 폴더가 있는 페이지부터 보인다.
  * 선택은 폴더의 key로 기억해서, 페이지를 넘기거나 기록을 저장해 목록이 새로 와도 같은 폴더가 선택돼 있다.
  * 모바일은 이 화면을 쓰지 않고 접이식 줄(RateFolderCard)를 쓴다.
  */
-export function RateFolderMaster({ axis, folders, includeZero }: { axis: StatsAxis; folders: readonly RateFolderResponse[]; includeZero: boolean }) {
+export function RateFolderMaster({
+  axis,
+  folders,
+  includeZero,
+  initialKey = null,
+}: {
+  axis: StatsAxis;
+  /** 한 개 이상(빈 목록은 부모가 안내한다) */
+  folders: readonly RateFolderResponse[];
+  includeZero: boolean;
+  /** 처음 고를 폴더. 처음 그릴 때 한 번만 쓰므로, 나중에 평균이 바뀌어도 보고 있던 폴더가 바뀌지 않는다 */
+  initialKey?: number | null;
+}) {
   const t = useTranslations();
-  const [selectedKey, setSelectedKey] = useState<number | null>(null);
-  const { page, totalPages, pageItems, setPage } = usePaged(folders);
-  const selected = folders.find((f) => f.key === selectedKey) ?? null;
+  const [initialIndex] = useState(() => Math.max(folders.findIndex((f) => f.key === initialKey), 0));
+  const [selectedKey, setSelectedKey] = useState(folders[initialIndex].key);
+  const { page, totalPages, pageItems, setPage } = usePaged(folders, FOLDERS_PER_PAGE, Math.floor(initialIndex / FOLDERS_PER_PAGE));
+  // 고른 폴더가 새 목록에 없으면(채보가 모두 옮겨진 경우) 첫 폴더를 보인다
+  const selected = folders.find((f) => f.key === selectedKey) ?? folders[0];
 
   return (
     <div className="grid grid-cols-[24rem_minmax(0,1fr)] items-start gap-4">
@@ -28,7 +44,7 @@ export function RateFolderMaster({ axis, folders, includeZero }: { axis: StatsAx
         <ul aria-label={t("MyPage.folderListAria")} className="overflow-hidden rounded-2xl border border-line bg-card">
           {pageItems.map((folder, folderIndex) => {
             const reached = groupStage(folderStageCounts(folder));
-            const isSelected = folder.key === selectedKey;
+            const isSelected = folder.key === selected.key;
             return (
               <li key={folder.key} className="border-b border-row-line last:border-b-0">
                 <button
@@ -49,7 +65,7 @@ export function RateFolderMaster({ axis, folders, includeZero }: { axis: StatsAx
         <Pager page={page} totalPages={totalPages} onChange={setPage} />
       </div>
 
-      {selected ? <FolderDetail axis={axis} folder={selected} includeZero={includeZero} /> : <p className="rounded-xl border border-dashed border-line p-6 text-sm text-fg-sub">{t("MyPage.pickFolderHint")}</p>}
+      <FolderDetail axis={axis} folder={selected} includeZero={includeZero} />
     </div>
   );
 }

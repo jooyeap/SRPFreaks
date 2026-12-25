@@ -219,26 +219,30 @@ export function DifficultyTableView({
         <p className="text-sm text-fg-sub">{t("Common.loading")}</p>
       ) : (
         <>
-          <TableOverviewCard
-            overview={overview}
-            average={average}
-            openTier={openTier}
-            returnState={() => ({ query, unfolded: view.mode === "folder" && unfoldedRef.current })}
-          />
+          {/* 넓은 화면(1024px 이상)에서는 요약 카드 오른쪽에 버튼 줄을 둔다. 좁으면 지금처럼 위아래다.
+              검색칸과 필터는 이 줄 아래에 화면 폭 전체로 펼쳐진다 */}
+          <div className={`${STACK} lg:flex-row lg:items-center lg:gap-4`}>
+            <TableOverviewCard
+              overview={overview}
+              average={average}
+              openTier={openTier}
+              returnState={() => ({ query, unfolded: view.mode === "folder" && unfoldedRef.current })}
+            />
 
-          {/* 보기 방식·정렬은 주소에 남아 폴더 상세에서 돌아와도 유지된다 */}
-          <TableToolbar
-            mode={view.mode}
-            onModeChange={(mode) => updateView({ mode })}
-            searchOpen={searchOpen}
-            onSearch={toggleSearch}
-            order={order}
-            onOrderChange={(next) => updateView({ order: next })}
-            filterCount={filterCount}
-            filtersOpen={filtersOpen}
-            onFilters={() => setFiltersOpen((open) => !open)}
-            filterButtonRef={filterButtonRef}
-          />
+            {/* 보기 방식·정렬은 주소에 남아 폴더 상세에서 돌아와도 유지된다 */}
+            <TableToolbar
+              mode={view.mode}
+              onModeChange={(mode) => updateView({ mode })}
+              searchOpen={searchOpen}
+              onSearch={toggleSearch}
+              order={order}
+              onOrderChange={(next) => updateView({ order: next })}
+              filterCount={filterCount}
+              filtersOpen={filtersOpen}
+              onFilters={() => setFiltersOpen((open) => !open)}
+              filterButtonRef={filterButtonRef}
+            />
+          </div>
           {searchOpen ? (
             <div id="table-search">
               <TableSearch

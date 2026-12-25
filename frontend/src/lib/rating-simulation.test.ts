@@ -3,7 +3,7 @@ import { createTranslator } from "use-intl/core";
 import koMessages from "../../messages/ko.json";
 import {
   achievementFromInput,
-  gapWithUnit,
+  gapSizeWithUnit,
   initialInput,
   makeSimulationSchema,
   QUICK_RATES,
@@ -60,9 +60,9 @@ describe("입력 글자 -> 서버에 보낼 달성률 (경계값 0.00, 100.00, �
     expect(achievementFromInput("")).toBeNull();
   });
 
-  it("빠른 버튼은 95·MAX 순서이고 모두 입력 규칙 안의 값이다", () => {
-    expect(QUICK_RATES.map((c) => c.label)).toEqual(["95", "MAX"]);
-    expect(QUICK_RATES.map((c) => achievementFromInput(c.input))).toEqual([95, 100]);
+  it("빠른 버튼은 80·95·MAX 순서이고 모두 입력 규칙 안의 값이다", () => {
+    expect(QUICK_RATES.map((c) => c.label)).toEqual(["80", "95", "MAX"]);
+    expect(QUICK_RATES.map((c) => achievementFromInput(c.input))).toEqual([80, 95, 100]);
   });
 });
 
@@ -73,15 +73,15 @@ describe("표시", () => {
     expect(rateWithUnit(0)).toBe("0.00%");
   });
 
-  it("더 올릴 양은 부호를 붙이고, 0이면 부호가 없다", () => {
-    expect(gapWithUnit(10.01)).toBe("+10.01%");
-    expect(gapWithUnit(0)).toBe("0.00%");
-    expect(gapWithUnit(-9.99)).toBe("-9.99%");
+  it("레이팅 보더와의 차이는 부호 없이 크기만 적는다", () => {
+    expect(gapSizeWithUnit(10.01)).toBe("10.01%");
+    expect(gapSizeWithUnit(0)).toBe("0.00%");
+    expect(gapSizeWithUnit(-9.99)).toBe("9.99%");
   });
 });
 
 describe("입력칸 처음 값", () => {
-  it("기록 없음·목록 밖은 커트라인 달성률에서 시작하고, 이미 안이거나 도달 불가면 비운다", () => {
+  it("기록 없음·목록 밖은 레이팅 보더 달성률에서 시작하고, 이미 안이거나 도달 불가면 비운다", () => {
     expect(initialInput(data())).toBe("8001");
     expect(initialInput(data({ status: "OUT_OF_LIST" }))).toBe("8001");
     expect(initialInput(data({ status: "IN_LIST" }))).toBe("");
