@@ -126,12 +126,21 @@ describe("SongRankingCard", () => {
     expect(within(rows[1]).getByText("S")).toHaveClass("w-8");
   });
 
-  it("전체 순위 화면이 쓰는 기본 줄(RankRow)은 예전 모양 그대로다: 글자 빛 있음, 칩 폭 자동", () => {
+  it("전체 순위 화면이 쓰는 기본 줄(RankRow)은 낮은 줄이다: 44px, 선 구분, 순위는 숫자(읽기는 `1위`), 글자 빛 있음", () => {
     render(<ul><RankRow item={item({ rank: 1, userId: 45, isMe: true, tier: { key: "GOLD", displayName: "Gold" } })} /></ul>);
     expect(screen.getByText("nick45")).toHaveClass("tier-score");
     expect(screen.getByText("nick45")).not.toHaveClass("tier-score-flat");
-    expect(screen.getByRole("listitem")).toHaveClass("rounded-lg", "border", "bg-table-head", "py-2");
-    expect(screen.getByText("S")).not.toHaveClass("w-8");
+    expect(screen.getByRole("listitem")).toHaveClass("h-11", "border-t", "bg-table-head");
+    expect(screen.getByText("1")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("1위")).toHaveClass("sr-only");
+    expect(screen.getByText("S")).toHaveClass("w-8");
+  });
+
+  it("요약 카드의 줄은 전체 순위 화면의 모양을 따라가지 않는다: `1위` 글자가 보이고 링크는 닉네임만이다", () => {
+    render(<ul><RankRow item={item({ rank: 1, userId: 45, isMe: true })} variant="card" /></ul>);
+    expect(screen.getByText("1위")).not.toHaveClass("sr-only");
+    expect(screen.queryByTestId("my-row-bar")).toBeNull();
+    expect(screen.getByRole("link", { name: "nick45" })).not.toHaveClass("after:inset-0");
   });
 
   it("상위 3개만 요청한다(size=3, 첫 페이지)", async () => {

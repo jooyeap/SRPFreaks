@@ -114,16 +114,22 @@ const CARD_ROW = "flex min-h-11 items-center gap-2 border-row-line text-sm";
 const CARD_ROW_MINE = "-mx-4 bg-table-head px-4";
 
 /**
- * 순위 한 줄. 전체 순위 화면(SongRankingView)도 같은 줄을 쓴다.
- * `variant="card"`는 곡 상세 요약 카드의 모양이다(선으로 구분, 글자 빛 없음, 칩 폭 고정).
- * 기본값은 전체 순위 화면의 모양이라 그 화면은 바뀌지 않는다.
+ * 순위 한 줄. 곡 상세 요약 카드와 전체 순위 화면(SongRankingView)이 함께 쓴다.
+ * `variant="card"`는 요약 카드의 모양이다(선으로 구분, 글자 빛 없음, `1위`).
+ * 기본값은 전체 순위 화면의 낮은 줄이다(2026-12-25): 높이 44px, 줄 전체가 유저 화면 링크, 순위는 숫자만, 내 줄은 왼쪽 막대로 강조한다.
+ *
+ * 줄 전체를 누르게 하는 방법: 링크는 닉네임 하나로 두고 투명한 `::after`를 줄 전체로 편다.
+ * 그래서 화면 읽기에서 링크 이름이 닉네임 그대로이고, 순위·달성률은 줄의 글자로 따로 읽힌다.
  */
 export function RankRow({ item, variant = "list" }: { item: SongRankingItem; variant?: "list" | "card" }) {
   const t = useTranslations("SongRanking");
   const card = variant === "card";
   const rowClass = card
     ? `${CARD_ROW} border-t first:border-t-0 ${item.isMe ? CARD_ROW_MINE : ""}`
-    : `flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] ${item.isMe ? "border border-line bg-table-head" : ""}`;
+    : `relative flex h-11 items-center gap-2.5 border-t border-row-line px-3.5 text-sm first:border-t-0 hover:bg-table-head ${item.isMe ? "bg-table-head" : ""}`;
+  const linkClass = card
+    ? "min-h-11 underline-offset-2 hover:underline"
+    : "h-11 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2";
   const tierClass = card ? "tier-score tier-score-flat truncate" : "tier-score truncate";
   return (
     <li
@@ -131,21 +137,31 @@ export function RankRow({ item, variant = "list" }: { item: SongRankingItem; var
       data-me={item.isMe ? "true" : undefined}
       className={rowClass}
     >
-      <span className={`${card ? "min-w-9" : "w-9"} shrink-0 font-num font-bold text-fg`}>{t("rank", { rank: item.rank })}</span>
+      {card ? (
+        <span className="min-w-9 shrink-0 font-num font-bold text-fg">{t("rank", { rank: item.rank })}</span>
+      ) : (
+        <>
+          {item.isMe ? <span aria-hidden="true" data-testid="my-row-bar" className="absolute inset-y-0 left-0 w-[3px] bg-fg" /> : null}
+          {/* 화면에는 숫자만, 화면 읽기에는 `1위`로 읽힌다. 세 자리 순위에서도 닉네임 시작 자리가 같다 */}
+          <span className={`w-7 shrink-0 font-num text-[15px] font-bold ${item.rank <= 3 || item.isMe ? "text-fg" : "text-fg-sub"}`}>
+            <span aria-hidden="true">{item.rank}</span>
+            <span className="sr-only">{t("rank", { rank: item.rank })}</span>
+          </span>
+        </>
+      )}
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
-        <Link
-          href={`/players/${item.userId}`}
-          className="inline-flex min-h-11 min-w-0 items-center font-bold text-fg underline-offset-2 hover:underline"
-        >
+        <Link href={`/players/${item.userId}`} className={`inline-flex min-w-0 items-center font-bold text-fg ${linkClass}`}>
           {/* 말줄임(truncate)은 안쪽 글자 칸에만 둔다: 링크에 overflow:hidden이 있으면 높은 티어의 빛(drop-shadow)이 링크 상자에서 잘려 네모난 얼룩이 된다.
               티어가 있으면 닉네임 글자에 티어 색(globals.css의 data-tier + tier-score, 유저 목록의 총점 글자와 같은 방식). 없으면 기본 글자색.
               색은 장식이다: 순위·달성률·단계가 글자로 있고 티어 이름은 이 줄에 따로 보이지 않으므로 색만으로 전달되는 정보는 없다 */}
           <span data-tier={item.tier?.key} className={item.tier ? tierClass : "truncate"}>{item.nickname}</span>
         </Link>
         {/* 내 줄은 색만이 아니라 글자로도 알린다 */}
-        {item.isMe ? <span className="shrink-0 rounded-full border border-line px-1.5 text-[11px] font-bold text-fg-sub">{t("me")}</span> : null}
+        {item.isMe ? (
+          <span className={`shrink-0 rounded-full border text-[11px] font-bold ${card ? "border-line px-1.5 text-fg-sub" : "border-ctl px-[7px] leading-[18px] text-fg"}`}>{t("me")}</span>
+        ) : null}
       </span>
-      <RateAndStage rate={item.achievementRate} stage={item.stage} fixed={card} />
+      <RateAndStage rate={item.achievementRate} stage={item.stage} fixed />
     </li>
   );
 }

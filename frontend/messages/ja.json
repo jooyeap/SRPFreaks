@@ -2017,8 +2017,7 @@
   "SongRanking": {
     "title": "曲別ランキング",
     "empty": "ランキングに載った記録はまだありません",
-    "summary": "自分の順位 {rank}位 / 記録した公開ユーザー {players}人",
-    "playersOnly": "記録した公開ユーザー {players}人",
+    "mySummary": "自分の順位 <b>{rank}位</b> / {players}人",
     "cardSummary": "自分の順位 {rank}位 / {players}人",
     "cardPlayers": "公開ユーザー {players}人",
     "rank": "{rank}位",
