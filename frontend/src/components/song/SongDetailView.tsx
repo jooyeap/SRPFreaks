@@ -288,7 +288,7 @@ export function SongDetailView({
     rating: {
       key: "rating",
       label: t("Song.tabRating"),
-      // 커트라인 · 목표 달성률 시뮬레이션(D71): 레이팅 대상이 아니면 카드를 숨기고 안내 한 줄만 보인다
+      // 레이팅 보더 · 목표 달성률 시뮬레이션(D71): 레이팅 대상이 아니면 카드를 숨기고 안내 한 줄만 보인다
       render: () => (chart ? <RatingCutlineCard chartId={chart.id} userId={userId} /> : null),
     },
     songs: {

@@ -12,7 +12,7 @@ import { formatScore, rateFromInput } from "@/lib/format";
 import {
   achievementFromInput,
   fetchRatingSimulation,
-  gapWithUnit,
+  gapSizeWithUnit,
   initialInput,
   makeSimulationSchema,
   QUICK_RATES,
@@ -29,9 +29,9 @@ import { formatScoreDiff } from "@/lib/rivals";
 const DEBOUNCE_MS = 400;
 
 /**
- * 곡 상세 `레이팅` 탭의 `커트라인 · 목표 달성률` 카드 (D71, 2026-12-25 탭으로 옮기고 줄임). 로그인한 사용자만 그린다(호출하는 쪽에서 거른다).
+ * 곡 상세 `레이팅` 탭의 `레이팅 보더 · 목표 달성률` 카드 (D71, 2026-12-25 탭으로 옮기고 줄임). 로그인한 사용자만 그린다(호출하는 쪽에서 거른다).
  *
- * 숫자(커트라인, 필요 달성률, 순위, 총점 변화)는 모두 서버(GET /skills/me/simulate)가 계산한 값이고, 여기서는 수식을 쓰지 않는다.
+ * 숫자(레이팅 보더, 필요 달성률, 순위, 총점 변화)는 모두 서버(GET /skills/me/simulate)가 계산한 값이고, 여기서는 수식을 쓰지 않는다.
  * 네 가지 상태: 이미 목록 안 / 목록 밖 / 기록 없음 / 레이팅 대상 아님(카드를 숨기고 안내 한 줄만 보인다).
  *
  * - 이 탭에는 이 카드뿐이라 불러오는 중에는 안내 한 줄을 둔다(빈 탭으로 보이지 않게).
@@ -92,7 +92,7 @@ function useGroupLabel() {
   return (group: SimulationGroup | null) => (group === "SINGLE" ? t("groupSingle") : t("groupOther"));
 }
 
-/** 결론 한 문장과 근거 한 줄(`단일 3위 · 내 점수 391.98 · 커트라인 점수 372.10`). 내 달성률은 위의 내 기록 카드에 있어 되풀이하지 않는다. */
+/** 결론 한 문장과 근거 한 줄(`단일 3위 · 내 점수 391.98 · 보더 점수 372.10`). 내 달성률은 위의 내 기록 카드에 있어 되풀이하지 않는다. */
 function CutlineSummary({ data }: { data: RatingSimulationResponse }) {
   const t = useTranslations("Cutline");
   const tAll = useTranslations();
@@ -115,9 +115,9 @@ function CutlineSummary({ data }: { data: RatingSimulationResponse }) {
         {cutline === null || required === null
           ? t("unreachable")
           : data.status === "IN_LIST"
-            ? t("margin", { rate: rateWithUnit(required), margin: `${Math.abs(gap ?? 0).toFixed(2)}%` })
+            ? t("margin", { rate: rateWithUnit(required), margin: gapSizeWithUnit(gap ?? 0) })
             : data.status === "OUT_OF_LIST" && gap !== null
-              ? t("requiredOut", { rate: rateWithUnit(required), gap: gapWithUnit(gap) })
+              ? t("requiredOut", { rate: rateWithUnit(required), gap: gapSizeWithUnit(gap) })
               : !cutline.groupFull
                 ? t("freeSlot")
                 : t("requiredNo", { rate: rateWithUnit(required) })}
@@ -185,12 +185,13 @@ function SimulationForm({
 
   return (
     <div className="flex flex-col gap-2">
-      {/* 입력칸 하나와 빠른 버튼 두 개가 한 줄이다. 이름은 칸 안의 글자(placeholder)로 보이고, 화면 읽기용 label은 따로 둔다 */}
-      <div className="flex items-center gap-2">
+      {/* 입력칸 하나와 빠른 버튼 세 개가 한 줄이다. 칸 안의 글자는 잘리지 않게 `달성률`로 짧게 두고, 화면 읽기용 이름(label)은 `목표 달성률` 그대로다.
+          360px 미만에서는 친 숫자와 `= 96.50%`가 겹치므로 버튼을 다음 줄로 내린다 */}
+      <div className="flex items-center gap-2 max-[359px]:flex-wrap">
         <label htmlFor={`target-rate-${chartId}`} className="sr-only">
           {t("targetLabel")}
         </label>
-        <div className="relative min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1 max-[359px]:basis-full">
           <input
             id={`target-rate-${chartId}`}
             type="text"
@@ -198,8 +199,8 @@ function SimulationForm({
             autoComplete="off"
             aria-invalid={errors.achievementRate ? true : undefined}
             aria-describedby={`target-rate-hint-${chartId}${errors.achievementRate ? ` target-rate-error-${chartId}` : ""}`}
-            placeholder={t("targetLabel")}
-            className="h-11 w-full rounded-xl border border-ctl bg-card pl-3 pr-20 font-num text-base text-fg placeholder:font-sans placeholder:text-[13px] placeholder:text-fg-dim"
+            placeholder={t("targetPlaceholder")}
+            className="h-11 w-full rounded-xl border border-ctl bg-card pl-3 pr-[66px] font-num text-base text-fg placeholder:font-sans placeholder:text-[13px] placeholder:text-fg-dim"
             {...rateField}
             // 숫자 이외의 글자(소수점 포함)는 칸에 들어가지 못하게 지우고 5자리(10000)까지만 받는다(기록 입력 칸과 같은 방식)
             onChange={(event) => {

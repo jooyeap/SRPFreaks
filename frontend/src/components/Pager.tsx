@@ -9,9 +9,10 @@ export const FOLDERS_PER_PAGE = 10;
 /**
  * 목록을 클라이언트에서 잘라 보여 주기 위한 상태. 서버가 한 번에 주는 폴더 목록은 최대 수십 개라 다시 요청하지 않고 자른다.
  * 항목 수가 줄어 현재 페이지가 범위를 넘으면 마지막 페이지로 당겨 온다(필터를 바꿔 목록이 짧아진 경우).
+ * initialPage: 처음 열 페이지(0부터). 처음 그릴 때 한 번만 쓴다.
  */
-export function usePaged<T>(items: readonly T[], pageSize: number = FOLDERS_PER_PAGE) {
-  const [requested, setPage] = useState(0);
+export function usePaged<T>(items: readonly T[], pageSize: number = FOLDERS_PER_PAGE, initialPage = 0) {
+  const [requested, setPage] = useState(initialPage);
   const totalPages = Math.max(Math.ceil(items.length / pageSize), 1);
   const page = Math.min(requested, totalPages - 1);
   return {
