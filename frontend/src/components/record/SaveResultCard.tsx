@@ -1,5 +1,9 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { RateBox } from "@/components/record/RateBox";
+import { ratePercent } from "@/components/record/RecordList";
+import { StageProgress } from "@/components/song/MyRecordCard";
 import { StageBadge } from "@/components/table/StageBadge";
 import { chartTierAttrs, previewScore } from "@/lib/chart-tier";
 import { formatRate, formatScore } from "@/lib/format";
@@ -16,6 +20,11 @@ import { useTranslations } from "next-intl";
 export interface SaveOutcome {
   /** 수정 전 달성률/풀콤보. 새 기록 등록이면 null (이전 기록을 이 폼은 모른다) */
   before: { rate: number; fullCombo: boolean } | null;
+  /**
+   * 저장하기 전의 이 채보 최고 기록. 새 기록 등록에서 `이전 94.10%`와 `단계 상승`을 보이는 데 쓴다.
+   * null이면 기록이 없던 채보(`첫 기록`)이고, 생략하면 모르는 것이라 아무것도 단정하지 않는다.
+   */
+  previousBest?: { rate: number; fullCombo: boolean } | null;
   after: { rate: number; fullCombo: boolean };
   /** 채보의 레이팅 상수 난이도. 없으면(미정) 곡 점수 줄을 그리지 않는다 */
   tier: number | null;
@@ -29,12 +38,23 @@ export interface SaveOutcome {
   ratingSheet?: RatingSheetData | null;
 }
 
-const ROW = "flex min-h-11 items-center justify-between gap-3 border-b border-row-line last:border-b-0";
+const ROW = "flex min-h-12 items-center justify-between gap-3 border-b border-row-line last:border-b-0";
 
 /**
  * onNext: 세트리스트에서 입력 중일 때만 넘긴다. 있으면 `다음 곡 ›` 버튼이 보이고, 누르면 다음 곡 입력 창으로 바뀐다. 없으면 [닫기]만 보인다.
  */
-export function SaveResultCard({ outcome, onClose, onNext }: { outcome: SaveOutcome; onClose: () => void; onNext?: () => void }) {
+export function SaveResultCard({
+  outcome,
+  titleId,
+  onClose,
+  onNext,
+}: {
+  outcome: SaveOutcome;
+  /** 제목의 id. 기록 창이 이 제목을 창 이름으로 쓴다 */
+  titleId?: string;
+  onClose: () => void;
+  onNext?: () => void;
+}) {
   const t = useTranslations();
   const { before, after, tier, ratingChange, entry } = outcome;
   // 서버가 레이팅 대상이 아닌 이유를 주면 그것이 이긴다. 없으면(구버전 응답) 기준 난이도 유무로 1단계처럼 판정한다.
@@ -42,7 +62,9 @@ export function SaveResultCard({ outcome, onClose, onNext }: { outcome: SaveOutc
   const excluded = reason === "EXCLUDED" || reason === "NOT_RATED"; // 속성 제외 등: 점수·목록 줄 대신 안내 한 줄
   const undecided = reason === "TIER_UNDECIDED" || (reason === null && tier === null); // 기준 난이도 미정: 같은 방식
   const notRated = undecided || excluded;
-  const beforeStage = before ? achievementStage(before.rate, before.fullCombo) : null;
+  const previous = before ?? outcome.previousBest ?? null;
+  const first = before === null && outcome.previousBest === null;
+  const beforeStage = previous ? achievementStage(previous.rate, previous.fullCombo) : null;
   const afterStage = achievementStage(after.rate, after.fullCombo);
   const stageUp = beforeStage && afterStage && isHigherStage(afterStage, beforeStage);
 
@@ -67,48 +89,43 @@ export function SaveResultCard({ outcome, onClose, onNext }: { outcome: SaveOutc
   const pointsToList = ratingChange && !ratingChange.inList ? (ratingChange.pointsToList ?? null) : null;
   const pointsText = pointsToList !== null && pointsToList > 0 ? t("Record.pointsToList", { points: formatScore(pointsToList) }) : null;
 
+  // 저장 버튼이 사라져 초점이 갈 곳을 잃으므로 제목으로 옮긴다(결과 시트가 뜨면 시트가 다시 가져간다)
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => titleRef.current?.focus({ preventScroll: true }), []);
+
   return (
-    <section aria-label={t("Record.resultAria")} role="group" className="flex flex-col gap-3 pt-2">
-      <h2 className="flex items-center gap-2 text-base font-bold text-done-text">
+    <section aria-label={t("Record.resultAria")} role="group" className="flex flex-col gap-[11px]">
+      <h2 ref={titleRef} id={titleId} tabIndex={-1} className="flex items-center gap-1.5 text-[15px] font-bold text-done-text outline-none">
         <span aria-hidden="true">✓</span>
         {t("Record.resultSaved")}
       </h2>
+      <RateBox
+        stage={afterStage}
+        value={formatRate(after.rate)}
+        right={
+          previous ? (
+            <>
+              <span className="flex items-center gap-1">
+                {t("Record.previous")} <b className="font-num text-fg">{ratePercent(previous.rate)}</b>
+                {beforeStage && beforeStage !== afterStage ? <StageBadge stage={beforeStage} /> : null}
+              </span>
+              {stageUp ? <b className="mt-0.5 text-done-text">{t("Record.stageUp")}</b> : null}
+            </>
+          ) : first ? (
+            t("Record.firstResult")
+          ) : null
+        }
+        progress={<StageProgress rate={after.rate} />}
+      />
       <dl className="flex flex-col">
-        <div className={ROW}>
-          <dt className="text-[13px] text-fg-sub">{t("Songs.colRate")}</dt>
-          <dd className="font-num text-[15px] font-bold text-fg">
-            {before ? (
-              <>
-                <span className="font-medium text-fg-dim">{formatRate(before.rate)}</span> <span aria-hidden="true">→</span>{" "}
-                <span className="sr-only">{t("Record.from")}</span>
-              </>
-            ) : null}
-            {formatRate(after.rate)}
-          </dd>
-        </div>
-        <div className={ROW}>
-          <dt className="text-[13px] text-fg-sub">{t("Record.stageLabel")}</dt>
-          <dd className="flex items-center gap-2 font-num text-sm font-bold">
-            {beforeStage && beforeStage !== afterStage ? (
-              <>
-                <StageBadge stage={beforeStage} />
-                <span aria-hidden="true" className="text-fg-dim">
-                  →
-                </span>
-              </>
-            ) : null}
-            {afterStage ? <StageBadge stage={afterStage} /> : null}
-            {stageUp ? <span className="rounded border border-chip-on-bg px-1.5 py-0.5 text-[11px] text-fg">{t("Record.stageUp")}</span> : null}
-          </dd>
-        </div>
         {afterScore !== null ? (
           <div className={ROW}>
-            <dt className="text-[13px] text-fg-sub">{t("Record.songScore")}</dt>
-            <dd className="flex items-baseline gap-1.5 font-num text-[15px] font-bold">
+            <dt className="text-sm text-fg-sub">{t("Record.songScore")}</dt>
+            <dd className="flex items-baseline gap-1.5 font-num text-[17px] font-bold">
               {beforeScore !== null ? (
                 <>
                   <span className="text-[13px] font-medium text-fg-dim">{formatScore(beforeScore)}</span>
-                  <span aria-hidden="true" className="text-fg-dim">
+                  <span aria-hidden="true" className="text-[13px] text-fg-dim">
                     →
                   </span>
                 </>
@@ -127,11 +144,16 @@ export function SaveResultCard({ outcome, onClose, onNext }: { outcome: SaveOutc
         ) : null}
         {total ? (
           <div className={ROW}>
-            <dt className="text-[13px] text-fg-sub">{t("Record.ratingTotal")}</dt>
+            <dt className="text-sm text-fg-sub">{t("Record.ratingTotal")}</dt>
             <dd className="flex flex-col items-end gap-0.5 font-num">
-              <span className="motion-delta text-base font-bold text-fg">
-                {total.change === 0 ? t("Record.noChange") : `${total.change > 0 ? "+" : "-"}${formatScore(Math.abs(total.change))}`}
-              </span>
+              {total.change === 0 ? (
+                <span className="text-base font-bold text-fg">{t("Record.noChange")}</span>
+              ) : (
+                <b className={`motion-delta text-lg leading-tight ${total.change > 0 ? "text-done-text" : "text-danger"}`}>
+                  <span aria-hidden="true">{total.change > 0 ? "▲ " : "▼ "}</span>
+                  <span>{`${total.change > 0 ? "+" : "-"}${formatScore(Math.abs(total.change))}`}</span>
+                </b>
+              )}
               <span className="text-xs text-fg-dim">
                 {formatScore(total.totalBefore)} <span aria-hidden="true">→</span>{" "}
                 <span className="tier-score font-bold" {...chartTierAttrs(total.totalAfter)}>
@@ -143,7 +165,7 @@ export function SaveResultCard({ outcome, onClose, onNext }: { outcome: SaveOutc
         ) : null}
         {ratingChange && !notRated ? (
           <div className={ROW}>
-            <dt className="text-[13px] text-fg-sub">{t("Record.ratingList")}</dt>
+            <dt className="text-sm text-fg-sub">{t("Record.ratingList")}</dt>
             <dd className="flex items-center gap-2 text-[13px] font-bold text-fg">
               {ratingChange.entered ? (
                 <span className="rounded bg-chip-on-bg px-1.5 py-0.5 font-num text-[11px] text-chip-on-fg">NEW</span>
@@ -169,11 +191,11 @@ export function SaveResultCard({ outcome, onClose, onNext }: { outcome: SaveOutc
         </>
       )}
       <div className="flex gap-2">
-        <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-xl border border-ctl text-sm text-fg">
+        <button type="button" onClick={onClose} className="h-12 flex-1 rounded-xl border border-ctl text-[15px] font-semibold text-fg">
           {t("Common.close")}
         </button>
         {onNext ? (
-          <button type="button" onClick={onNext} className="min-h-11 flex-1 rounded-xl bg-chip-on-bg text-sm font-bold text-chip-on-fg">
+          <button type="button" onClick={onNext} className="h-12 flex-1 rounded-xl bg-chip-on-bg text-[15px] font-extrabold text-chip-on-fg">
             {t("Record.nextSong")}
           </button>
         ) : null}

@@ -231,7 +231,7 @@ describe("세트리스트", () => {
       fireEvent.click(screen.getByRole("button", { name: "새 기록 등록" }));
 
       fireEvent.click(await screen.findByRole("button", { name: "다음 곡 ›" }));
-      expect(await screen.findByText("곡02")).toBeInTheDocument();
+      expect(await screen.findByText("곡02", { selector: "dialog p" })).toBeInTheDocument();
       expect(await screen.findByLabelText("달성률")).toHaveValue("");
     });
   });

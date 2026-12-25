@@ -577,8 +577,6 @@ describe("SongDetailView", () => {
     renderView("songs", 10, true);
     fireEvent.click(await screen.findByRole("button", { name: "기록 등록" }));
     expect(await screen.findByRole("heading", { name: "기록 등록", level: 2 })).toBeInTheDocument();
-    // 이 채보에는 기록이 있어서 폼 전에 `기존 기록 수정 / 새 기록 등록`을 고른다
-    fireEvent.click(await screen.findByRole("button", { name: /^새 기록 등록/ }));
     expect(await screen.findByLabelText("달성률")).toBeInTheDocument();
   });
 

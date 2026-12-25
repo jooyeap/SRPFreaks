@@ -123,17 +123,19 @@ const barPercent = (hundredths: number) => `${((hundredths - BAR_FROM) * 100) / 
  * 70~100 사이에서 내 달성률이 어디쯤인지 보여 주는 막대. 실제 비율 그대로다.
  * 70 미만이면 채울 곳이 없어 그리지 않고, 100.00이면 끊지 않은 가득 찬 막대만 둔다.
  * 남은 달성률이 글자로 있으므로 막대와 단계 글자는 장식이다(aria-hidden).
+ *
+ * `keepEmpty`: 기록 창 입력칸은 치는 동안 높이가 흔들리지 않게 빈칸·70 미만에도 빈 막대를 둔다.
  */
-function StageProgress({ rate }: { rate: number }) {
-  const hundredths = toHundredths(rate);
-  if (hundredths === null || hundredths < BAR_FROM) {
+export function StageProgress({ rate, keepEmpty = false }: { rate: number | null; keepEmpty?: boolean }) {
+  const hundredths = rate === null ? 0 : (toHundredths(rate) ?? 0);
+  if (hundredths < BAR_FROM && !keepEmpty) {
     return null;
   }
   const max = hundredths >= BAR_TO;
   return (
     <div aria-hidden="true" data-testid="stage-progress" className={max ? "mb-0.5" : undefined}>
       <div className="stage-track relative mt-2.5 h-[5px] overflow-hidden rounded-full">
-        <span data-testid="stage-progress-fill" className="stage-fill block h-full" style={{ width: barPercent(Math.min(hundredths, BAR_TO)) }} />
+        <span data-testid="stage-progress-fill" className="stage-fill block h-full" style={{ width: barPercent(Math.min(Math.max(hundredths, BAR_FROM), BAR_TO)) }} />
         {max
           ? null
           : BAR_TICKS.map((tick) => (

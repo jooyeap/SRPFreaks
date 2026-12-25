@@ -2,19 +2,18 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { SongJacket } from "@/components/SongJacket";
-import { useJackets } from "@/lib/jackets";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useRecordDelete } from "@/components/RecordDeleteProvider";
 import { useToast } from "@/components/Toast";
-import { StageBadge } from "@/components/table/StageBadge";
-import { ChartBadge } from "@/components/table/Badges";
+import { RateField } from "@/components/record/RateBox";
+import { RecordList } from "@/components/record/RecordList";
 import { ApiError } from "@/lib/api";
 import { makeRecordSchema, type RecordFormValues } from "@/lib/record-schema";
 import {
   AFFECTED_QUERY_KEYS,
+  bestRecordOf,
   createRecord,
   isMaxRate,
   ratingChangeText,
@@ -28,7 +27,7 @@ import { chartTierAttrs, previewScore } from "@/lib/chart-tier";
 import { buildRatingSheet } from "@/lib/rating-sheet";
 import type { SaveOutcome } from "@/components/record/SaveResultCard";
 import { RatingPreviewLine } from "@/components/record/RatingPreviewLine";
-import { formatRate, formatScore, formatTier, rateFromInput } from "@/lib/format";
+import { EMPTY_MARK, formatRate, formatScore, rateFromInput } from "@/lib/format";
 import { achievementStage } from "@/lib/stage";
 import type { SkillResponse } from "@/lib/api-types";
 import { entryGroupOf } from "@/lib/rating-preview";
@@ -85,6 +84,19 @@ function isFieldName(name: string): name is FieldName {
 }
 
 /**
+ * 버튼을 눌러도 초점이 입력칸에 그대로 있게 한다.
+ * 초점이 버튼으로 옮겨 가면 휴대폰 키보드가 닫히고, 그 바람에 버튼이 움직여 누르기가 빗나간다.
+ * 키보드(Tab)로 옮겨 가는 것은 막지 않는다.
+ */
+function keepFocus(event: MouseEvent<HTMLElement>) {
+  event.preventDefault();
+}
+
+/** 한 줄짜리 항목(이름 왼쪽, 값 오른쪽). 줄 순서는 키보드가 떠도 바뀌지 않는다 */
+const ROW = "border-b border-row-line";
+const ROW_LINE = "flex min-h-[46px] items-center justify-between gap-3 text-sm text-fg";
+
+/**
  * 기록 등록/수정 폼. record가 있으면 수정(같은 화면, 저장은 PUT, "이 기록 삭제"가 붙는다), 없으면 등록이다 (DESIGN-UI 10장).
  * 수정에서는 채보를 바꿀 수 없다. 잘못 골랐으면 삭제 후 다시 입력한다 (서버 규칙). React Hook Form이 입력 상태를, Zod가 검사를 맡는다.
  * 달성 단계 미리보기는 입력값에서 계산해서 보여 줄 뿐이고, 단계는 저장하지 않는다 (D9, D24).
@@ -93,23 +105,26 @@ export function RecordForm({
   chart,
   record,
   userId,
+  myRecords,
+  onEditRecord,
   onSaved,
   onDeleted,
-  onCancel,
   onDirtyChange,
 }: {
   chart: RecordChart;
   record?: RecordResponse;
   /** 로그인한 사용자 id. 있으면 입력 중 "예상 레이팅"을 보인다(내 레이팅 목록을 받아 계산) */
   userId?: number;
+  /** 이 채보의 내 기록. 아직 모르면(비로그인·불러오기 실패) 생략한다: `첫 기록`이라고 단정하지 않는다 */
+  myRecords?: readonly RecordResponse[];
+  /** 내 기록 줄에서 고칠 기록을 골랐을 때 */
+  onEditRecord?: (record: RecordResponse) => void;
   onSaved: (saved: RecordResponse, outcome: SaveOutcome) => void;
   onDeleted?: () => void;
-  onCancel: () => void;
   /** 입력값이 처음과 달라졌는지 알린다. 창이 확인 없이 닫혀 입력이 사라지는 일을 막는 데 쓴다 */
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useTranslations();
-  const jackets = useJackets();
   const queryClient = useQueryClient();
   const toast = useToast();
   // 스키마와 기본값은 한 번만 만든다 ("오늘"은 폼을 연 시점 기준)
@@ -123,6 +138,19 @@ export function RecordForm({
   );
   const { requestDelete } = useRecordDelete();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // 메모는 접어 두고, 적힌 메모가 있으면 처음부터 펼친다
+  const [memoOpen, setMemoOpen] = useState(defaultValues.memo !== "");
+  const [memoAsked, setMemoAsked] = useState(false);
+  // 저장 요청이 떠 있는 동안 true. isPending은 다음 렌더에야 바뀌어서, 빠르게 두 번 누르면 두 번 저장될 수 있다
+  const savingRef = useRef(false);
+  // 저장이 끝나기 전에 창을 닫거나 다른 기록으로 옮겼으면 결과 화면을 띄우지 않는다
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const {
     register,
@@ -130,6 +158,7 @@ export function RecordForm({
     control,
     setError,
     setFocus,
+    setValue,
     formState: { errors, isDirty },
   } = useForm<RecordFormValues>({ resolver: zodResolver(schema), defaultValues, mode: "onTouched" });
 
@@ -154,12 +183,21 @@ export function RecordForm({
   const preview =
     chart.tier === undefined || chart.tier === null || rateNumber === null ? null : previewScore(chart.tier, rateNumber);
 
-  const rateField = register("achievementRate");
+  const playedDate = useWatch({ control, name: "playedDate" });
+  // 범위를 넘은 값은 칸을 벗어나기 전에 바로 알린다. 나머지 검사는 저장을 누르거나 칸을 벗어날 때 한다
+  const rateError = errors.achievementRate?.message ?? (rate !== "" && rateNumber === null ? t("Validation.rateRange") : null);
+
+  // 저장하기 전의 최고 기록. 저장하면 목록이 새 기록까지 포함해 바뀌므로 보내기 직전에 적어 둔다
+  const bestBeforeRef = useRef<SaveOutcome["previousBest"]>(undefined);
 
   const mutation = useMutation({
     mutationFn: (values: RecordFormValues) => {
       const body = toRecordRequest(chart.songDifficultyId, values, record);
       return record ? updateRecord(record.id, body) : createRecord(body);
+    },
+    onMutate: () => {
+      const best = myRecords ? bestRecordOf(myRecords) : undefined;
+      bestBeforeRef.current = best ? { rate: best.achievementRate, fullCombo: best.fullCombo } : best;
     },
     onSuccess: async (saved) => {
       // 진입 안내(단일 15 / 그 외 25)용 설정 개수. 무효화하면 목록이 다시 받아지므로 그 전에 캐시에서 읽는다(없으면 안내는 기존 문구)
@@ -179,8 +217,12 @@ export function RecordForm({
       const ratingText = ratingChangeText(saved.ratingChange, t, saved.achievementRate);
       toast(ratingText ? `${savedText} ${ratingText}` : savedText);
       // 결과 카드용 값: 달성률/FC 전후(수정일 때만 이전 값을 안다)와 레이팅 변화. 단계·점수는 카드가 계산한다
+      if (!mountedRef.current) {
+        return;
+      }
       onSaved(saved, {
         before: record ? { rate: record.achievementRate, fullCombo: record.fullCombo } : null,
+        previousBest: bestBeforeRef.current,
         after: { rate: saved.achievementRate, fullCombo: saved.fullCombo },
         tier: chart.tier ?? null,
         ratingChange: saved.ratingChange ?? null,
@@ -193,6 +235,9 @@ export function RecordForm({
         }),
       });
     },
+    onSettled: () => {
+      savingRef.current = false;
+    },
     onError: (error) => {
       // 서버가 필드별 오류를 주면 해당 입력칸 아래에 보여 준다
       if (error instanceof ApiError && error.fieldErrors) {
@@ -204,6 +249,14 @@ export function RecordForm({
       }
     },
   });
+
+  const save = (values: RecordFormValues) => {
+    if (savingRef.current) {
+      return;
+    }
+    savingRef.current = true;
+    mutation.mutate(values);
+  };
 
   // 삭제는 확인 창으로 한 번 묻고(같은 줄의 버튼을 잘못 누르는 일을 줄인다), 확정하면 바로 예약한다: 목록에서 사라지고 5초 안에 `되돌리기`를 누를 수 있다(RecordDeleteProvider).
   // 서버 요청은 5초 뒤에 나가므로 여기서는 오류를 기다리지 않고 창을 닫는다(실패하면 Provider가 오류 토스트로 알린다).
@@ -225,166 +278,196 @@ export function RecordForm({
         ? t("Song.saveFailed")
         : null;
 
-  return (
-    <form onSubmit={handleSubmit((values) => mutation.mutate(values))} noValidate className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        {/* 재킷(D54): 창 머리 44px. 곡 id를 모르는 경우(일부 진입 경로)는 그리지 않는다 */}
-        {jackets.visible && chart.songId !== undefined ? (
-          <SongJacket url={jackets.urlOf(chart.songId)} title={chart.title} className="size-11 rounded-[9px]" />
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-bold text-fg">{chart.title}</p>
-          <p className="mt-1 flex items-center gap-2 text-xs text-fg-sub">
-            <ChartBadge part={chart.part} difficulty={chart.difficulty} level={chart.level} />
-          </p>
-        </div>
-      </div>
+  const note = record || !myRecords ? null : myRecords.length > 0 ? t("Record.newKeepsOld") : t("Record.firstRecord");
+  const playedDateField = register("playedDate");
 
-      <div className="flex items-stretch gap-2.5">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <label htmlFor="achievementRate" className="text-xs font-bold text-fg-dim">
-            {t("Songs.colRate")}
-          </label>
-          {/* 안쪽 input은 outline-none이라, 포커스는 감싼 상자가 대신 보여 준다(focus-within). 키보드·마우스 모두 입력 중임을 알 수 있다 */}
-          <div className="flex h-[54px] items-center justify-between rounded-xl border-2 border-chip-on-bg bg-card px-3.5 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-check-line">
-            <input
-              id="achievementRate"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="0 ~ 10000"
-              aria-invalid={errors.achievementRate ? true : undefined}
-              aria-describedby={errors.achievementRate ? "achievementRate-error" : undefined}
-              className="w-full min-w-0 bg-transparent font-num text-[26px] font-bold text-fg outline-none placeholder:text-base placeholder:font-normal placeholder:text-fg-faint"
-              {...rateField}
-              // 숫자 이외의 글자(소수점 포함)는 칸에 들어가지 못하게 지우고, 5자리(10000)까지만 받는다.
-              // RHF의 register(options.onChange)는 값을 읽은 뒤에 불리므로, 읽기 전에 고치려고 onChange를 직접 감싼다
-              onChange={(event) => {
-                event.target.value = event.target.value.replace(/\D/g, "").slice(0, 5);
-                return rateField.onChange(event);
-              }}
-            />
-          </div>
-          <p className="break-keep text-[11px] text-fg-faint">{t("Record.rateHint")}</p>
-          <p aria-live="polite" className="min-h-4 font-num text-xs text-fg-sub">
-            {rateNumber === null ? "" : t("Record.rateInterpreted", { value: formatRate(rateNumber) })}
-          </p>
-        </div>
-        <div className="flex w-28 shrink-0 flex-col gap-1.5">
-          <span className="text-xs font-bold text-fg-dim">{t("Record.stageDisplay")}</span>
-          <div aria-live="polite" className="flex h-[54px] items-center justify-center rounded-2xl border border-line bg-card">
-            {stage ? <StageBadge stage={stage} /> : <span className="text-fg-faint">–</span>}
-          </div>
-          <p className="text-[11px] text-fg-faint">{t("Record.autoCalc")}</p>
-        </div>
-      </div>
-      {errors.achievementRate ? (
-        <p id="achievementRate-error" role="alert" className="-mt-2 text-sm text-fg">
-          {errors.achievementRate.message}
+  return (
+    // 검사에 걸리면 React Hook Form이 첫 번째로 틀린 칸에 초점을 옮긴다(저장 버튼은 잠그지 않는다)
+    <form onSubmit={(event) => void handleSubmit(save)(event)} noValidate className="flex flex-col gap-[11px]">
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="achievementRate" className="sr-only">
+          {t("Songs.colRate")}
+        </label>
+        <RateField
+          field={register("achievementRate")}
+          text={rate}
+          rate={rateNumber}
+          stage={stage}
+          invalid={rateError !== null}
+          describedBy={rateError !== null ? "achievementRate-error" : "achievementRate-hint"}
+        />
+        <p id="achievementRate-hint" className="sr-only">
+          {t("Record.rateHint")}
         </p>
-      ) : null}
-      <p className="break-keep -mt-2 text-[11px] text-fg-faint">{t("Record.stageSPlusNote")}</p>
+        {rateError !== null ? <FieldError id="achievementRate-error" message={rateError} /> : null}
+      </div>
 
       {chart.tier !== undefined && chart.tier !== null ? (
-        <div aria-live="polite" className="flex flex-col gap-1 rounded-2xl border border-line bg-card px-3.5 py-2.5">
-          <div className="flex items-baseline justify-between">
-          <span className="text-xs font-bold text-fg-dim">
-            {t.rich("Record.expectedScore", { n: (c) => <span className="font-normal">{c}</span>, tier: formatTier(chart.tier, t) })}
-          </span>
+        <div aria-live="polite" className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-[13px] text-fg-sub">{t("Record.expected")}</span>
           {preview !== null ? (
-            <span {...chartTierAttrs(preview)} className="tier-score font-num text-2xl font-extrabold">
+            <span {...chartTierAttrs(preview)} className="tier-score font-num text-2xl font-extrabold leading-none">
               {formatScore(preview)}
             </span>
           ) : (
-            <span className="text-fg-faint">–</span>
+            <span className="text-fg-faint">{EMPTY_MARK}</span>
           )}
-          </div>
           {userId !== undefined ? <RatingPreviewLine userId={userId} chart={chart} score={preview} record={record} /> : null}
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-1">
-        <label className="flex h-[46px] items-center justify-between rounded-2xl border border-line bg-card px-3.5 text-sm font-bold text-fg">
-          {t("Record.fullComboLabel")}
-          <input
-            type="checkbox"
-            checked={fullCombo}
+      <div>
+        {myRecords && onEditRecord ? (
+          <RecordList records={myRecords} editingId={record?.id ?? null} rate={rateNumber} onEdit={onEditRecord} />
+        ) : null}
+
+        <div className={ROW}>
+          {/* 줄 전체를 누를 수 있는 스위치. 체크박스로 만들면 누를 때 초점이 옮겨 가 키보드가 닫힌다 */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={fullCombo}
+            aria-label={t("Record.fullComboLabel")}
+            aria-describedby={maxRate ? "fullCombo-note" : undefined}
             disabled={maxRate}
-            className="h-5 w-5"
-            {...register("fullCombo")}
-          />
-        </label>
-        {maxRate ? <p className="text-xs text-fg-dim">{t("Record.fullComboNote")}</p> : null}
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor="playedDate" className="text-sm text-fg-sub">
-          {t("Record.playedDate")}
-        </label>
-        <input
-          id="playedDate"
-          type="date"
-          max={todaySeoul()}
-          aria-invalid={errors.playedDate ? true : undefined}
-          className="w-44 rounded-[10px] border border-line bg-card px-3 py-2 font-num text-fg"
-          {...register("playedDate")}
-        />
-        {errors.playedDate ? (
-          <p role="alert" className="text-sm text-fg">
-            {errors.playedDate.message}
-          </p>
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor="memo" className="text-sm text-fg-sub">
-          {t("Record.memoOptional")}
-        </label>
-        <textarea
-          id="memo"
-          rows={2}
-          className="rounded-[10px] border border-line bg-card px-3 py-2 text-fg"
-          {...register("memo")}
-        />
-        {errors.memo ? (
-          <p role="alert" className="text-sm text-fg">
-            {errors.memo.message}
-          </p>
-        ) : null}
-      </div>
-
-      <p className="text-xs text-fg-dim">{t("Record.saveNote")}</p>
-
-      {serverMessage ? (
-        // 빨강 ! 는 장식이고 글자가 오류를 전한다 (토스트의 오류 표시와 같은 규칙, DESIGN-UI 35장)
-        <div role="alert" className="flex items-center gap-2 text-sm text-fg">
-          <span aria-hidden="true" className="font-extrabold text-danger">
-            !
-          </span>
-          <p className="min-w-0 flex-1">{serverMessage}</p>
-          {retryable ? (
-            <button
-              type="button"
-              onClick={() => {
-                const values = mutation.variables;
-                if (values) {
-                  mutation.mutate(values);
-                }
-              }}
-              className="min-h-9 shrink-0 rounded-lg border border-ctl px-3 text-sm font-semibold text-fg"
+            onMouseDown={keepFocus}
+            onClick={() => setValue("fullCombo", !fullComboChecked, { shouldDirty: true })}
+            className={`${ROW_LINE} w-full text-left`}
+          >
+            {t("Record.fullComboLabel")}
+            <span
+              aria-hidden="true"
+              className={`relative h-6 w-[42px] shrink-0 rounded-full border motion-switch-track ${
+                fullCombo ? "border-chip-on-bg bg-chip-on-bg" : "border-ctl"
+              } ${maxRate ? "opacity-60" : ""}`}
             >
-              {t("Common.retry")}
-            </button>
+              <span
+                className={`absolute left-[3px] top-[3px] size-4 rounded-full motion-switch-thumb ${
+                  fullCombo ? "translate-x-[18px] bg-chip-on-fg" : "bg-fg-dim"
+                }`}
+              />
+            </span>
+          </button>
+          {maxRate ? (
+            <p id="fullCombo-note" className="-mt-1.5 mb-2.5 text-xs text-fg-dim">
+              {t("Record.fullComboNote")}
+            </p>
           ) : null}
         </div>
-      ) : null}
+
+        <div className={ROW}>
+          <div className={ROW_LINE}>
+            <label htmlFor="playedDate" className="flex min-h-[46px] flex-1 items-center">
+              {t("Record.playedDate")}
+            </label>
+            {/*
+              평소에는 `오늘 2026-12-25 ›` 글자를 보이고, 브라우저의 날짜 칸은 투명하게 겹쳐 둔다.
+              초점이 가면 진짜 날짜 칸이 나타나서 키보드로 연·월·일을 고치는 모습이 보인다.
+            */}
+            <span className="relative flex min-h-[46px] min-w-40 items-center justify-end">
+              <input
+                id="playedDate"
+                type="date"
+                max={todaySeoul()}
+                aria-invalid={errors.playedDate ? true : undefined}
+                aria-describedby={errors.playedDate ? "playedDate-error" : undefined}
+                {...playedDateField}
+                onClick={(event) => {
+                  try {
+                    event.currentTarget.showPicker?.();
+                  } catch {
+                    // 달력을 열 수 없는 환경이면 칸에 직접 입력한다
+                  }
+                }}
+                className="peer absolute inset-y-1 right-0 w-40 cursor-pointer rounded-lg bg-card text-right font-num text-base text-fg opacity-0 focus:opacity-100"
+              />
+              <span aria-hidden="true" className="pointer-events-none text-[13px] text-fg-sub peer-focus:invisible">
+                {playedDate === todaySeoul() ? `${t("Record.today")} ` : null}
+                <span className="font-num">{playedDate || EMPTY_MARK}</span> ›
+              </span>
+            </span>
+          </div>
+          {errors.playedDate ? <FieldError id="playedDate-error" message={errors.playedDate.message} className="mb-2.5" /> : null}
+        </div>
+
+        {memoOpen ? (
+          <div className="flex flex-col">
+            <label htmlFor="memo" className={ROW_LINE}>
+              {t("Record.memo")}
+            </label>
+            <textarea
+              id="memo"
+              rows={2}
+              // 방금 `추가`를 눌러 펼쳤을 때만 바로 적을 수 있게 초점을 준다
+              autoFocus={memoAsked}
+              aria-label={t("Record.memoOptional")}
+              aria-invalid={errors.memo ? true : undefined}
+              aria-describedby={errors.memo ? "memo-error" : undefined}
+              className="-mt-1 min-h-16 rounded-xl border border-ctl bg-card px-3 py-2.5 text-base text-fg md:text-sm"
+              {...register("memo")}
+            />
+            {errors.memo ? <FieldError id="memo-error" message={errors.memo.message} className="mt-1.5" /> : null}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setMemoAsked(true);
+              setMemoOpen(true);
+            }}
+            className={`${ROW_LINE} w-full text-left`}
+          >
+            {t("Record.memo")}
+            <span className="text-[13px] text-fg-dim">
+              {t("Record.memoAdd")} <span aria-hidden="true">›</span>
+            </span>
+          </button>
+        )}
+      </div>
+
+      {note ? <p className="break-keep text-xs text-fg-dim">{note}</p> : null}
+
+      {/* 저장 버튼(과 저장 실패 안내)은 창 아래에 붙어 있다. 키보드가 뜨면 창 바닥이 키보드 바로 위라 버튼도 그 위에 온다.
+          1px 그림자는 화면 배율이 1.5배 같은 소수일 때 가장자리에 비치는 가는 선을 덮는다 */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 bg-card px-4 py-1.5 shadow-[0_0_0_1px_var(--card)] md:-mx-5 md:px-5">
+        {serverMessage ? (
+          // 빨강 ! 는 장식이고 글자가 오류를 전한다 (토스트의 오류 표시와 같은 규칙, DESIGN-UI 35장)
+          <div role="alert" className="flex items-center gap-2 text-sm text-fg">
+            <span aria-hidden="true" className="font-extrabold text-danger">
+              !
+            </span>
+            <p className="min-w-0 flex-1">{serverMessage}</p>
+            {retryable ? (
+              <button
+                type="button"
+                onMouseDown={keepFocus}
+                onClick={() => {
+                  const values = mutation.variables;
+                  if (values) {
+                    save(values);
+                  }
+                }}
+                className="min-h-11 shrink-0 rounded-lg border border-ctl px-3 text-sm font-semibold text-fg"
+              >
+                {t("Common.retry")}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        <button
+          type="submit"
+          disabled={mutation.isPending}
+          onMouseDown={keepFocus}
+          className="h-12 w-full rounded-xl bg-chip-on-bg text-[15px] font-extrabold text-chip-on-fg disabled:opacity-60"
+        >
+          {mutation.isPending ? t("Song.saving") : record ? t("Record.saveEdit") : t("Record.registerNew")}
+        </button>
+      </div>
 
       {record ? (
-        <div className="border-t border-row-line pt-3">
-          <button type="button" onClick={() => setConfirmingDelete(true)} className="min-h-9 text-sm text-danger underline">
-            {t("Record.deleteThis")}
-          </button>
-        </div>
+        <button type="button" onClick={() => setConfirmingDelete(true)} className="-my-1.5 min-h-11 text-sm text-danger">
+          {t("Record.deleteThis")}
+        </button>
       ) : null}
       <ConfirmDialog
         open={confirmingDelete}
@@ -394,23 +477,18 @@ export function RecordForm({
         onConfirm={deleteThis}
         onCancel={() => setConfirmingDelete(false)}
       />
-
-      <div className="flex gap-2.5">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="h-12 w-24 rounded-xl border border-ctl text-sm font-bold text-fg-sub hover:text-fg"
-        >
-          {t("Common.cancel")}
-        </button>
-        <button
-          type="submit"
-          disabled={mutation.isPending}
-          className="h-12 flex-1 rounded-xl bg-chip-on-bg text-sm font-extrabold text-chip-on-fg disabled:opacity-60"
-        >
-          {mutation.isPending ? t("Song.saving") : record ? t("Record.saveEdit") : t("Record.registerNew")}
-        </button>
-      </div>
     </form>
+  );
+}
+
+/** 칸 아래 오류 한 줄. 빨강 `!`는 장식이고 글자가 오류를 전한다 */
+function FieldError({ id, message, className = "" }: { id: string; message?: string; className?: string }) {
+  return (
+    <p id={id} role="alert" className={`break-keep text-[13px] text-fg ${className}`}>
+      <span aria-hidden="true" className="mr-1 font-extrabold text-danger">
+        !
+      </span>
+      <span>{message}</span>
+    </p>
   );
 }

@@ -80,13 +80,35 @@ describe("최근 입력한 곡 바로가기", () => {
     });
   });
 
-  it("입력 중인 값이 있으면 옮기지 않고 안내한다", async () => {
+  it("입력 중인 값이 있으면 버릴지 먼저 묻고, 취소하면 그대로, 버리면 그 곡으로 옮긴다", async () => {
     renderDialog();
     const section = await screen.findByRole("region", { name: "최근 입력한 곡" });
     fireEvent.change(await screen.findByLabelText("달성률"), { target: { value: "95" } });
     fireEvent.click(within(section).getByRole("button", { name: /알파/ }));
-    expect(await screen.findByText(/입력 중인 값이 있습니다/)).toBeInTheDocument();
+    const confirm = () => screen.getByRole("dialog", { name: "입력한 내용을 버릴까요?" });
+    fireEvent.click(within(confirm()).getByRole("button", { name: "취소" }));
     expect(screen.getByLabelText("달성률")).toHaveValue("95");
+
+    fireEvent.click(within(section).getByRole("button", { name: /알파/ }));
+    fireEvent.click(within(confirm()).getByRole("button", { name: "입력 버리기" }));
+    expect(await screen.findByText("알파", { selector: "p.truncate.font-bold" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("달성률")).toHaveValue(""));
+  });
+
+  it("저장 결과 화면에도 있고, 누르면 결과를 치우고 그 곡의 입력 화면이 된다", async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) => (init?.method === "POST" ? Promise.resolve(json(rec(9, 42, "지금곡"), 201)) : base(input, init)));
+    renderDialog();
+    await screen.findByText("이 채보의 첫 기록을 등록합니다."); // 내 기록을 다 불러온 뒤의 폼
+    fireEvent.change(screen.getByLabelText("달성률"), { target: { value: "9000" } });
+    fireEvent.click(screen.getByRole("button", { name: "새 기록 등록" }));
+    const result = await screen.findByRole("group", { name: "저장 결과" });
+    expect(within(result).getByText("첫 기록")).toBeInTheDocument();
+    expect(within(result).getByRole("heading", { name: "저장했습니다" })).toHaveFocus();
+    fireEvent.click(within(screen.getByRole("region", { name: "최근 입력한 곡" })).getByRole("button", { name: /알파/ }));
+    expect(screen.queryByRole("group", { name: "저장 결과" })).toBeNull();
+    expect(await screen.findByText("알파", { selector: "p.truncate.font-bold" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("달성률")).toHaveValue("");
   });
 
   it("최근 입력한 기록이 없으면 아무것도 그리지 않는다", async () => {

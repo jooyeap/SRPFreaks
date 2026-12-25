@@ -12,13 +12,11 @@ function json(body: unknown, status = 200): Response {
 describe("RecordForm", () => {
   const fetchMock = vi.fn<typeof fetch>();
   const onSaved = vi.fn();
-  const onCancel = vi.fn();
   let client: QueryClient;
 
   beforeEach(() => {
     fetchMock.mockReset();
     onSaved.mockReset();
-    onCancel.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   });
@@ -27,7 +25,7 @@ describe("RecordForm", () => {
   function renderForm(target: RecordChart = chart) {
     return render(
       <QueryClientProvider client={client}>
-        <RecordForm chart={target} onSaved={onSaved} onCancel={onCancel} />
+        <RecordForm chart={target} onSaved={onSaved} />
       </QueryClientProvider>,
     );
   }
@@ -46,7 +44,7 @@ describe("RecordForm", () => {
 
   it("레이팅 상수 난이도가 있으면 달성률을 입력하는 동안 점수를 바로 계산해 티어 색으로 보여 준다", () => {
     renderForm({ ...chart, tier: 6.0 }); // R=15
-    expect(screen.getByText(/예상 점수/)).toHaveTextContent("레이팅 상수 난이도 6.0");
+    expect(screen.getByText("예상 점수")).toBeInTheDocument();
     expect(screen.queryByText("304.00")).toBeNull(); // 아직 입력 전: 점수 대신 –
 
     fireEvent.change(rateInput(), { target: { value: "9500" } });
@@ -64,7 +62,7 @@ describe("RecordForm", () => {
   it("달성률이 범위 밖이면 점수를 계산하지 않고, 레이팅 상수 난이도가 없으면 점수 칸을 그리지 않는다", () => {
     const first = renderForm({ ...chart, tier: 6.0 });
     fireEvent.change(rateInput(), { target: { value: "10001" } });
-    expect(screen.queryByText(/^\d+\.\d\d$/)).toBeNull();
+    expect(document.querySelector(".tier-score")).toBeNull(); // 큰 숫자(100.01)는 무엇을 쳤는지 보여 줄 뿐이다
     first.unmount();
 
     renderForm({ ...chart, tier: null });
@@ -138,6 +136,7 @@ describe("RecordForm", () => {
     const invalidate = vi.spyOn(client, "invalidateQueries");
     renderForm();
     fireEvent.change(rateInput(), { target: { value: "9650" } });
+    fireEvent.click(screen.getByRole("button", { name: /^메모/ })); // 접힌 메모를 펼친다
     fireEvent.change(screen.getByLabelText("메모 (선택)"), { target: { value: " 메모 " } });
     fireEvent.click(screen.getByRole("button", { name: "새 기록 등록" }));
 
@@ -225,7 +224,7 @@ describe("RecordForm", () => {
     );
     const view = render(
       <QueryClientProvider client={client}>
-        <RecordForm chart={{ ...chart, tier: 6.0, pattern: "단일" }} userId={1} onSaved={onSaved} onCancel={onCancel} />
+        <RecordForm chart={{ ...chart, tier: 6.0, pattern: "단일" }} userId={1} onSaved={onSaved} />
       </QueryClientProvider>,
     );
     fireEvent.change(rateInput(), { target: { value: "9500" } });
@@ -238,7 +237,7 @@ describe("RecordForm", () => {
     onSaved.mockReset();
     render(
       <QueryClientProvider client={client}>
-        <RecordForm chart={{ ...chart, tier: 6.0, pattern: "복합" }} userId={1} onSaved={onSaved} onCancel={onCancel} />
+        <RecordForm chart={{ ...chart, tier: 6.0, pattern: "복합" }} userId={1} onSaved={onSaved} />
       </QueryClientProvider>,
     );
     fireEvent.change(rateInput(), { target: { value: "9500" } });
@@ -272,7 +271,7 @@ describe("RecordForm", () => {
     });
     render(
       <QueryClientProvider client={client}>
-        <RecordForm chart={{ ...chart, tier: 6.0, pattern: "단일" }} userId={1} onSaved={onSaved} onCancel={onCancel} />
+        <RecordForm chart={{ ...chart, tier: 6.0, pattern: "단일" }} userId={1} onSaved={onSaved} />
       </QueryClientProvider>,
     );
     fireEvent.change(rateInput(), { target: { value: "9500" } });
@@ -302,12 +301,6 @@ describe("RecordForm", () => {
     expect(onSaved.mock.calls[0][1].entry).toBeNull();
   });
 
-  it("취소를 누르면 onCancel을 부른다", () => {
-    renderForm();
-    fireEvent.click(screen.getByRole("button", { name: "취소" }));
-    expect(onCancel).toHaveBeenCalled();
-  });
-
   it("userId가 있으면 입력 중에 예상 레이팅(+점수, 새로 들어가면 NEW)을 보여 준다", async () => {
     const entryOf = (id: number, score: number) => ({ rank: 1, songDifficultyId: id, songId: id, title: "x", score, pattern: "단일", tier: 6 });
     fetchMock.mockImplementation(() =>
@@ -320,12 +313,193 @@ describe("RecordForm", () => {
     );
     render(
       <QueryClientProvider client={client}>
-        <RecordForm chart={{ ...chart, tier: 6.0, pattern: "단일" }} userId={1} onSaved={onSaved} onCancel={onCancel} />
+        <RecordForm chart={{ ...chart, tier: 6.0, pattern: "단일" }} userId={1} onSaved={onSaved} />
       </QueryClientProvider>,
     );
     fireEvent.change(rateInput(), { target: { value: "9500" } }); // 304.00점 > 맨 아래 200
     expect(await screen.findByText("예상 레이팅 +104.00 · NEW")).toBeInTheDocument();
     fireEvent.change(rateInput(), { target: { value: "5000" } }); // 150점 < 200: 목록에 못 든다
     expect(await screen.findByText(/레이팅 변화 없음 · 아직 레이팅 목록에는 들지 못합니다/)).toBeInTheDocument();
+  });
+
+  describe("입력칸 표시", () => {
+    const shown = () => screen.getByTestId("rate-shown").textContent;
+    const type = (value: string) => fireEvent.change(rateInput(), { target: { value } });
+
+    // 해석 규칙(rateFromInput)은 그대로이고, 크게 보이는 값이 저장되는 값과 같은지 본다
+    it.each([
+      ["0", "0.00", "C"],
+      ["1", "0.01", "C"],
+      ["96", "0.96", "C"],
+      ["100", "100.00", "EXC"],
+      ["965", "96.50", "SS"],
+      ["9650", "96.50", "SS"],
+      ["9999", "99.99", "SS"],
+      ["10000", "100.00", "EXC"],
+    ])("%s을 치면 %s와 단계 %s를 보여 주고 그 값을 보낸다", async (typed, big, stage) => {
+      fetchMock.mockResolvedValueOnce(json({ id: 1, stage }, 201));
+      renderForm();
+      type(typed);
+      expect(rateInput()).toHaveValue(typed); // 칸의 글자는 친 그대로다
+      expect(shown()).toBe(big);
+      expect(screen.getByText(typed, { selector: "b" })).toBeInTheDocument(); // `입력 9650`
+      expect(screen.getByLabelText(`달성 단계 ${stage}`)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "새 기록 등록" }));
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).achievementRate).toBe(Number(big));
+    });
+
+    it("빈칸은 `0 ~ 10000`과 치는 방법을 보여 준다", () => {
+      renderForm();
+      expect(shown()).toBe("0 ~ 10000");
+      expect(screen.getByText("숫자만 입력")).toBeInTheDocument();
+      expect(screen.queryByLabelText(/^달성 단계/)).toBeNull();
+    });
+
+    it("10001은 칸을 벗어나지 않아도 바로 범위 오류를 알리고 단계를 보이지 않는다", () => {
+      renderForm();
+      type("10001");
+      expect(shown()).toBe("100.01");
+      expect(screen.getByRole("alert")).toHaveTextContent("달성률은 0 이상 10000 이하여야 합니다.");
+      expect(rateInput()).toHaveAttribute("aria-invalid", "true");
+      expect(screen.queryByLabelText(/^달성 단계/)).toBeNull();
+      type("1000"); // 한 자리 지우면 오류가 사라진다
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(shown()).toBe("10.00");
+    });
+
+    it.each(["96.5", "96.50%", " 96.50 "])("`%s`를 붙여 넣으면 96.50이다", (pasted) => {
+      renderForm();
+      type(pasted);
+      expect(shown()).toBe("96.50");
+    });
+
+    it("지우는 동안에도 저장될 값을 그대로 보여 준다 (9650 → 965 → 96 → 9 → 빈칸)", () => {
+      renderForm();
+      const seen = ["9650", "965", "96", "9", ""].map((value) => {
+        type(value);
+        return shown();
+      });
+      expect(seen).toEqual(["96.50", "96.50", "0.96", "0.09", "0 ~ 10000"]);
+    });
+
+    it("글자를 지워도 커서가 맨 뒤로 튀지 않고, 큰 숫자의 같은 자리에 커서를 그린다", () => {
+      renderForm();
+      const input = rateInput() as HTMLInputElement;
+      input.focus();
+      // `9650`의 `9` 뒤에 점을 친 상태
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "9.650");
+      input.setSelectionRange(2, 2);
+      fireEvent.input(input);
+      expect(input).toHaveValue("9650");
+      expect(input.selectionStart).toBe(1);
+      expect(screen.getByTestId("rate-caret").previousSibling?.textContent).toBe("9");
+      fireEvent.blur(input);
+      expect(screen.queryByTestId("rate-caret")).toBeNull();
+    });
+
+    it("다음 단계까지 남은 값을 보여 준다. 100.00이면 없다", () => {
+      renderForm();
+      type("9650");
+      expect(screen.getByText(/EXC까지/)).toHaveTextContent("EXC까지 3.50%");
+      type("9410");
+      expect(screen.getByText(/SS까지/)).toHaveTextContent("SS까지 0.90%");
+      type("10000");
+      expect(screen.queryByText(/까지/)).toBeNull();
+    });
+
+    it("S+ 설명은 S+ 구간에서만 `?` 안에 있다", () => {
+      renderForm();
+      type("9650");
+      expect(screen.queryByRole("button", { name: "S+ 설명 보기" })).toBeNull();
+      type("9410");
+      expect(screen.queryByText(/이 사이트가 따로 정한 단계/)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "S+ 설명 보기" }));
+      expect(screen.getByText(/이 사이트가 따로 정한 단계/)).toBeInTheDocument();
+      // 설명이 열려 있을 때의 Esc는 바깥 기록 창으로 가지 않는다
+      expect(fireEvent.keyDown(screen.getByRole("button", { name: "S+ 설명 보기" }), { key: "Escape" })).toBe(false);
+    });
+  });
+
+  it("Full Combo와 저장 버튼을 눌러도 초점이 달성률 칸에 남는다(키보드가 닫히지 않는다)", async () => {
+    renderForm();
+    await waitFor(() => expect(rateInput()).toHaveFocus());
+    // mousedown의 기본 동작이 초점 이동이다. 막았으면 false를 돌려준다
+    expect(fireEvent.mouseDown(screen.getByRole("switch", { name: "Full Combo" }))).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByRole("button", { name: "새 기록 등록" }))).toBe(false);
+  });
+
+  it("Full Combo를 켜고 끈 값이 요청에 담긴다", async () => {
+    fetchMock.mockResolvedValueOnce(json({ id: 1, stage: "FC" }, 201));
+    const onDirtyChange = vi.fn();
+    render(
+      <QueryClientProvider client={client}>
+        <RecordForm chart={chart} onSaved={onSaved} onDirtyChange={onDirtyChange} />
+      </QueryClientProvider>,
+    );
+    const fc = screen.getByRole("switch", { name: "Full Combo" });
+    fireEvent.click(fc);
+    expect(fc).toBeChecked();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    fireEvent.click(fc);
+    expect(fc).not.toBeChecked();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    fireEvent.click(fc);
+    fireEvent.change(rateInput(), { target: { value: "9740" } });
+    fireEvent.click(screen.getByRole("button", { name: "새 기록 등록" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ achievementRate: 97.4, fullCombo: true });
+  });
+
+  it("저장 버튼은 잠겨 있지 않고, 빠진 칸이 있으면 알려 주고 그 칸으로 간다", async () => {
+    renderForm();
+    const submit = screen.getByRole("button", { name: "새 기록 등록" });
+    expect(submit).toBeEnabled();
+    screen.getByRole("switch", { name: "Full Combo" }).focus();
+    fireEvent.click(submit);
+    expect(await screen.findByText("달성률은 필수입니다.")).toBeInTheDocument();
+    expect(rateInput()).toHaveFocus();
+
+    fireEvent.change(rateInput(), { target: { value: "9650" } });
+    fireEvent.change(screen.getByLabelText("플레이 날짜"), { target: { value: "" } });
+    fireEvent.click(submit);
+    expect(await screen.findByText("플레이 날짜를 입력해 주세요.")).toBeInTheDocument();
+    expect(screen.getByLabelText("플레이 날짜")).toHaveFocus();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("저장을 빠르게 두 번 눌러도 한 번만 보낸다", async () => {
+    fetchMock.mockResolvedValue(json({ id: 1, stage: "SS" }, 201));
+    renderForm();
+    fireEvent.change(rateInput(), { target: { value: "9650" } });
+    const submit = screen.getByRole("button", { name: "새 기록 등록" });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(fetchMock.mock.calls.filter((c) => c[1]?.method === "POST")).toHaveLength(1);
+  });
+
+  it("저장이 끝나기 전에 폼이 사라지면 결과를 띄우지 않는다", async () => {
+    let answer: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const view = renderForm();
+    fireEvent.change(rateInput(), { target: { value: "9650" } });
+    fireEvent.click(screen.getByRole("button", { name: "새 기록 등록" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    view.unmount();
+    answer(json({ id: 1, stage: "SS" }, 201));
+    await waitFor(() => expect(invalidate).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("날짜는 오늘이면 `오늘`을 붙이고, 본인만 등록한다는 문구는 없다", () => {
+    renderForm();
+    expect(screen.getByText(/^오늘/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("플레이 날짜"), { target: { value: "2026-01-02" } });
+    expect(screen.getByText("2026-01-02")).toBeInTheDocument();
+    expect(screen.queryByText(/^오늘/)).toBeNull();
+    expect(screen.queryByText(/본인만/)).toBeNull();
   });
 });

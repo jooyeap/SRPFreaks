@@ -81,24 +81,27 @@ describe("기록 수정 / 삭제", () => {
       </QueryClientProvider>,
     );
   }
-  // 기록이 있어도 먼저 빈 등록 폼이 열리고, 제목 줄 `기존 기록 수정`을 누르면 가장 높은 기록의 수정 화면이 된다
-  async function openEdit() {
-    fireEvent.click(await screen.findByRole("button", { name: "기존 기록 수정" }));
+  const myRow = () => screen.findByRole("button", { name: /^내 기록/ });
+  // 기록이 있어도 먼저 빈 등록 폼이 열리고, `내 기록` 줄을 펼쳐 그 기록의 `수정`을 누르면 수정 화면이 된다
+  async function openEdit(rate = "91.25") {
+    fireEvent.click(await myRow());
+    fireEvent.click(screen.getByRole("button", { name: `${rate} 기록 수정` }));
     await screen.findByRole("heading", { name: "기록 수정" });
     await screen.findByLabelText("달성률");
   }
   const callsOf = (method: string) => fetchMock.mock.calls.filter((c) => c[1]?.method === method);
 
-  it("기록이 있어도 선택 화면 없이 빈 등록 폼으로 바로 열리고, `기존 기록 수정` 버튼이 있다", async () => {
+  it("기록이 있어도 선택 화면 없이 빈 등록 폼으로 바로 열리고, 접힌 `내 기록` 줄이 있다", async () => {
     renderDialog();
     // 기록을 불러온 뒤의 안내가 나올 때까지 기다린다(불러오기 전에는 "첫 기록" 안내가 먼저 보일 수 있다)
     expect(await screen.findByText("새 기록을 등록합니다. 기존 기록은 그대로 남습니다.")).toBeInTheDocument();
     expect(await screen.findByLabelText("달성률")).toHaveValue(""); // 빈 등록 폼
     expect(screen.getByRole("heading", { name: "기록 등록" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "기존 기록 수정" })).toBeInTheDocument();
+    expect(await myRow()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("region", { name: "이 채보의 내 기록" })).toBeNull();
   });
 
-  it("기록이 없는 채보도 바로 등록 폼이 열리고 `기존 기록 수정` 버튼은 없다", async () => {
+  it("기록이 없는 채보도 바로 등록 폼이 열리고 `내 기록` 줄은 없다", async () => {
     fetchMock.mockImplementation((input) => {
       const url = String(input);
       if (url.endsWith("/auth/refresh")) return Promise.resolve(json(AUTH));
@@ -106,21 +109,40 @@ describe("기록 수정 / 삭제", () => {
     });
     renderDialog();
     await waitFor(() => expect(screen.getByLabelText("달성률")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "기존 기록 수정" })).toBeNull();
+    expect(await screen.findByText("이 채보의 첫 기록을 등록합니다.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^내 기록/ })).toBeNull();
   });
 
-  it("기록이 있으면 `기존 기록 수정`을 고르면 가장 높은 기록의 수정 화면이 되고 폼이 기록 값으로 채워진다", async () => {
+  it("내 기록을 불러오지 못하면 첫 기록이라고 단정하지 않는다", async () => {
+    fetchMock.mockImplementation((input) => Promise.resolve(String(input).endsWith("/auth/refresh") ? json(AUTH) : json({ code: "ERROR", message: "x" }, 500)));
     renderDialog();
-    expect(await screen.findByRole("heading", { name: "이 채보의 내 기록" })).toBeInTheDocument();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await screen.findByLabelText("달성률");
+    expect(screen.queryByText("이 채보의 첫 기록을 등록합니다.")).toBeNull();
+  });
+
+  it("`내 기록` 줄은 최고 기록과 입력한 값의 차이를 ▲/▼와 부호로 보여 준다", async () => {
+    renderDialog();
+    const row = await myRow();
+    expect(row).toHaveTextContent("91.25%");
+    expect(row).not.toHaveTextContent(/[▲▼]/);
+    fireEvent.change(screen.getByLabelText("달성률"), { target: { value: "9365" } });
+    expect(row).toHaveTextContent("▲ +2.40");
+    fireEvent.change(screen.getByLabelText("달성률"), { target: { value: "9000" } });
+    expect(row).toHaveTextContent("▼ -1.25");
+  });
+
+  it("`내 기록`에서 `수정`을 고르면 그 기록의 수정 화면이 되고 폼이 기록 값으로 채워진다", async () => {
+    renderDialog();
     await openEdit();
     expect(screen.getByLabelText("달성률")).toHaveValue("9125");
     expect(screen.getByLabelText("플레이 날짜")).toHaveValue("2026-10-05");
     expect(screen.getByLabelText("메모 (선택)")).toHaveValue("예전 메모");
-    expect(screen.getAllByLabelText("달성 단계 S+")).toHaveLength(2); // 기록 목록 줄 + 폼의 달성 표시 미리보기
+    expect(screen.getAllByLabelText("달성 단계 S+")).toHaveLength(2); // `내 기록` 줄 + 입력칸
     expect(screen.getByRole("button", { name: "이 기록 삭제" })).toBeInTheDocument();
   });
 
-  it("가장 높은 기록이 여러 개 중에서 골라진다 (낮은 기록은 목록의 수정으로 고친다)", async () => {
+  it("접힌 줄에는 가장 높은 기록이 보이고, 펼치면 다른 기록도 고칠 수 있다", async () => {
     const low: RecordResponse = { ...saved, id: 8, achievementRate: 80 };
     fetchMock.mockImplementation((input) => {
       const url = String(input);
@@ -132,7 +154,13 @@ describe("기록 수정 / 삭제", () => {
     });
     renderDialog();
     await openEdit();
-    expect(screen.getByLabelText("달성률")).toHaveValue("9125"); // 목록 앞(더 최근)이 80이어도 최고 기록이 열린다
+    expect(screen.getByLabelText("달성률")).toHaveValue("9125");
+    const row = await myRow();
+    expect(row).toHaveTextContent("91.25%"); // 목록 앞(더 최근)이 80이어도 최고 기록이다
+    expect(row).toHaveTextContent("외 1개");
+    fireEvent.click(row);
+    expect(screen.getByText("수정 중")).toBeInTheDocument(); // 지금 고치는 기록에는 버튼이 없다
+    expect(screen.queryByRole("button", { name: "91.25 기록 수정" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "80.00 기록 수정" }));
     await waitFor(() => expect(screen.getByLabelText("달성률")).toHaveValue("8000"));
   });
@@ -148,13 +176,13 @@ describe("기록 수정 / 삭제", () => {
     expect(JSON.parse(String(callsOf("PUT")[0][1]?.body))).toMatchObject({ achievementRate: 50.5 });
   });
 
-  it("`새 기록 추가`를 누르면 빈 등록 폼으로 바뀌고, `기존 기록 수정`으로 돌아간다", async () => {
+  it("`새 기록 추가`를 누르면 빈 등록 폼으로 바뀌고, `내 기록`에서 다시 고를 수 있다", async () => {
     renderDialog();
     await openEdit();
     fireEvent.click(screen.getByRole("button", { name: "새 기록 추가" }));
     expect(await screen.findByRole("heading", { name: "기록 등록" })).toBeInTheDocument();
     expect(screen.getByLabelText("달성률")).toHaveValue("");
-    fireEvent.click(screen.getByRole("button", { name: "기존 기록 수정" }));
+    await openEdit();
     expect(await screen.findByRole("heading", { name: "기록 수정" })).toBeInTheDocument();
     expect(screen.getByLabelText("달성률")).toHaveValue("9125");
   });
@@ -166,7 +194,7 @@ describe("기록 수정 / 삭제", () => {
     const pressEsc = () => fireEvent(outer(), new Event("cancel", { cancelable: true }));
     const waysToClose: [string, () => void][] = [
       ["Esc", () => void pressEsc()],
-      ["취소 버튼", () => void fireEvent.click(screen.getByRole("button", { name: "취소" }))],
+      ["X 버튼", () => void fireEvent.click(screen.getByRole("button", { name: "기록 창 닫기" }))],
       ["바깥 누르기", () => void fireEvent.click(outer())], // ::backdrop 클릭은 dialog 자신이 target이다
     ];
     const type = (value: string) => fireEvent.change(screen.getByLabelText("달성률"), { target: { value } });
@@ -221,12 +249,43 @@ describe("기록 수정 / 삭제", () => {
 
     it("새 기록 등록에서 메모만 적어도 묻는다", async () => {
       renderDialog();
-      await screen.findByRole("button", { name: "기존 기록 수정" }); // 기록을 다 불러온 뒤의 폼
-      await screen.findByLabelText("달성률");
+      await myRow(); // 기록을 다 불러온 뒤의 폼
+      fireEvent.click(screen.getByRole("button", { name: /^메모/ }));
+      expect(screen.getByLabelText("메모 (선택)")).toHaveFocus();
       fireEvent.change(screen.getByLabelText("메모 (선택)"), { target: { value: "메모" } });
       pressEsc();
       expect(discard()).not.toBeNull();
       expect(onClose).not.toHaveBeenCalled();
+    });
+
+    // 창을 닫을 때와 같은 확인을, 창 안에서 다른 입력으로 옮길 때도 거친다
+    it("수정 → 새 기록: 고친 값이 있으면 묻고, 취소하면 그대로, 버리면 빈 폼이 되어 달성률 칸에 초점이 간다", async () => {
+      renderDialog();
+      await openEdit();
+      type("95");
+      fireEvent.click(screen.getByRole("button", { name: "새 기록 추가" }));
+      fireEvent.click(within(discard()!).getByRole("button", { name: "취소" }));
+      expect(screen.getByLabelText("달성률")).toHaveValue("95");
+
+      fireEvent.click(screen.getByRole("button", { name: "새 기록 추가" }));
+      fireEvent.click(within(discard()!).getByRole("button", { name: "입력 버리기" }));
+      expect(await screen.findByRole("heading", { name: "기록 등록" })).toBeInTheDocument();
+      expect(screen.getByLabelText("달성률")).toHaveValue("");
+      await waitFor(() => expect(screen.getByLabelText("달성률")).toHaveFocus());
+      expect(onClose).not.toHaveBeenCalled();
+      pressEsc(); // 버린 뒤에는 더 물을 값이 없다
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("새 기록 → 수정: 입력한 값이 있으면 묻는다", async () => {
+      renderDialog();
+      fireEvent.click(await myRow());
+      type("95");
+      fireEvent.click(screen.getByRole("button", { name: "91.25 기록 수정" }));
+      expect(discard()).not.toBeNull();
+      expect(screen.getByLabelText("달성률")).toHaveValue("95");
+      fireEvent.click(within(discard()!).getByRole("button", { name: "입력 버리기" }));
+      await waitFor(() => expect(screen.getByLabelText("달성률")).toHaveValue("9125"));
     });
 
     it("뒤로 가기: 고친 값이 있으면 닫지 않고 묻고, 취소한 뒤 다시 뒤로 가도 또 묻는다", async () => {
@@ -279,10 +338,12 @@ describe("기록 수정 / 삭제", () => {
     });
   });
 
-  it("수정 중인 기록의 등록 날짜를 보여 주고, 고친 적이 있으면 수정 날짜와 `수정됨`도 보여 준다", async () => {
+  it("수정 중인 기록의 달성률과 플레이 날짜를 보여 주고, 펼친 목록에 등록 날짜가 있다", async () => {
     renderDialog();
     await openEdit();
-    expect(screen.getByText("수정 중인 기록: 달성률 91.25 · 등록 2026-10-05")).toBeInTheDocument();
+    expect(screen.getByText("91.25% · 2026-10-05")).toBeInTheDocument();
+    fireEvent.click(await myRow());
+    expect(screen.getByText("등록 2026-10-05")).toBeInTheDocument();
     expect(screen.queryByText(/수정됨/)).toBeNull();
   });
 
@@ -297,9 +358,8 @@ describe("기록 수정 / 삭제", () => {
       return Promise.resolve(json({}, 404));
     });
     renderDialog();
-    await openEdit();
-    expect(screen.getByText("수정 중인 기록: 달성률 91.25 · 등록 2026-10-05 · 수정 2026-10-07")).toBeInTheDocument();
-    expect(screen.getByText(/수정됨/)).toBeInTheDocument();
+    fireEvent.click(await myRow());
+    expect(screen.getByText(/수정됨/).parentElement).toHaveTextContent("수정됨 · 등록 2026-10-05 · 수정 2026-10-07");
     expect(screen.getByText("플레이 2026-10-05")).toBeInTheDocument();
   });
 
