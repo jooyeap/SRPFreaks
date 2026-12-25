@@ -12,12 +12,12 @@ export const PLOT_HEIGHT = 108;
 /** 그림 영역의 대표 폭(px): 280px 휴대폰, 360px 휴대폰, 태블릿(반 칸), 데스크톱 */
 const WIDTHS = [186, 266, 560, 1090];
 
-/** 글자 상자의 크기(12px 굵은 숫자)와 허용 범위. 범위는 카드 안쪽 여백까지다 */
+/** 글자 상자의 크기(12px 굵은 숫자)와 허용 범위. 오른쪽은 카드 테두리에 붙어 보이지 않게 여백 28px보다 8px 안쪽까지다 */
 const DIGIT_WIDTH = 7.2;
 const DOT_WIDTH = 3.5;
 const TEXT_HEIGHT = 10;
 const LEFT_ROOM = 34;
-const RIGHT_ROOM = 26;
+const RIGHT_ROOM = 20;
 const TOP_ROOM = 24;
 /** 아래쪽 가로축 글자(그림에서 10px 아래)에 닿지 않는 데까지 */
 const BOTTOM_ROOM = 6;
