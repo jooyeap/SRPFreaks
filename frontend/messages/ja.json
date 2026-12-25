@@ -2196,7 +2196,6 @@
     "myRivals": "自分のライバル",
     "emptyList": "登録したライバルがいません。",
     "mutualChip": "相互ライバル",
-    "scoreLine": "総合 <n>{total}</n> · 総合点差 <n>{diff}</n>",
     "topSongs": "相手の上位曲",
     "private": "非公開",
     "privateLine": "相手が記録を非公開にしました。",
@@ -2265,7 +2264,14 @@
     "filterAll": "すべて {n}",
     "filterLose": "劣勢 {n}",
     "filterClose": "接戦 {n}",
-    "filterWin": "優勢 {n}"
+    "filterWin": "優勢 {n}",
+    "mutualShort": "相互",
+    "totalScore": "総合",
+    "cardWin": "<n>{count}</n>勝",
+    "cardTie": "<n>{count}</n>分",
+    "cardLose": "<n>{count}</n>敗",
+    "diffNote": "スコアの横の数字は自分とのスコア差です（自分のスコア − 相手のスコア）。",
+    "listHintMore": "<a>ユーザー一覧</a>からライバルをさらに登録できます。"
   },
   "Notify": {
     "bellAria": "通知",

@@ -39,29 +39,21 @@ afterEach(() => {
 });
 
 describe("RivalTopSongs (3단계, D65)", () => {
-  it("재킷이 켜져 있으면 제목과 5곡의 재킷·점수(둘째 자리)를 한 줄로 보인다", () => {
+  it("재킷이 켜져 있으면 제목과 위 3곡의 재킷만 보이고 점수는 없다. 읽어 줄 내용이 없어 화면 읽기에서는 뺀다", () => {
     act(() => setJacketData(jacketsOn));
     render(<RivalTopSongs songs={songs} />);
-    const group = screen.getByRole("group", { name: "상대 상위 곡" });
-    expect(within(group).getAllByText(/^\d+\.\d{2}$/).map((n) => n.textContent)).toEqual(["304.00", "300.50", "280.25", "260.00", "240.10"]);
+    const group = screen.getByTestId("rival-top-songs");
+    expect(group).toHaveTextContent(/^상대 상위 곡$/);
+    expect(group).toHaveAttribute("aria-hidden", "true");
     // 재킷 이미지는 주소가 있는 곡(1, 3)만, 나머지는 같은 크기의 단색 칸이다
     expect(group.querySelectorAll("img")).toHaveLength(2);
-    expect(group.querySelectorAll(".aspect-square")).toHaveLength(5);
+    expect(group.querySelectorAll(".bg-jacket")).toHaveLength(3);
   });
 
-  it("타일은 56px까지 커지고 좁은 폭에서는 줄어든다(5열 격자라 넘치지 않는다)", () => {
+  it("곡이 3곡 미만이면 있는 만큼만 그린다", () => {
     act(() => setJacketData(jacketsOn));
-    render(<RivalTopSongs songs={songs} />);
-    const tile = screen.getByRole("group").querySelector(".aspect-square") as HTMLElement;
-    expect(tile).toHaveClass("w-full", "max-w-14");
-    expect(tile.parentElement?.parentElement).toHaveClass("grid", "grid-cols-5");
-  });
-
-  it("곡이 5곡 미만이면 있는 만큼만 그린다", () => {
-    act(() => setJacketData(jacketsOn));
-    render(<RivalTopSongs songs={songs.slice(0, 3)} />);
-    expect(screen.getByRole("group").querySelectorAll(".aspect-square")).toHaveLength(3);
-    expect(screen.getAllByText(/^\d+\.\d{2}$/)).toHaveLength(3);
+    render(<RivalTopSongs songs={songs.slice(0, 2)} />);
+    expect(screen.getByTestId("rival-top-songs").querySelectorAll(".bg-jacket")).toHaveLength(2);
   });
 
   it("재킷이 꺼져 있으면(운영 설정 꺼짐 / 개인 설정 꺼짐) 줄 전체를 숨긴다", () => {
@@ -71,7 +63,7 @@ describe("RivalTopSongs (3단계, D65)", () => {
 
     act(() => setJacketData(jacketsOn));
     rerender(<RivalTopSongs songs={songs} />);
-    expect(screen.getByRole("group")).toBeInTheDocument();
+    expect(screen.getByTestId("rival-top-songs")).toBeInTheDocument();
     act(() => setShowJackets(false));
     expect(container).toBeEmptyDOMElement();
   });
@@ -90,7 +82,6 @@ describe("RivalTopSongs (3단계, D65)", () => {
     state.locale = "ja";
     act(() => setJacketData(jacketsOn));
     render(<RivalTopSongs songs={songs} />);
-    expect(screen.getByRole("group", { name: "相手の上位曲" })).toBeInTheDocument();
     expect(screen.getByText("相手の上位曲")).toBeInTheDocument();
   });
 });
@@ -116,7 +107,7 @@ describe("RivalTab의 상대 상위 곡 줄", () => {
     return render(<QueryClientProvider client={client}><RivalTab userId={1} /></QueryClientProvider>);
   }
 
-  it("카드의 승무패 아래에 상대 상위 곡 줄이 있고, 비공개 카드에는 없다", async () => {
+  it("카드에 상대 상위 곡이 있고, 비공개 카드에는 없다", async () => {
     act(() => setJacketData(jacketsOn));
     mock([
       { ...base, topSongs: songs },
@@ -124,16 +115,15 @@ describe("RivalTab의 상대 상위 곡 줄", () => {
     ]);
     renderTab();
     const card = await screen.findByRole("link", { name: /Rumi/ });
-    const group = within(card).getByRole("group", { name: "상대 상위 곡" });
-    expect(group).toHaveTextContent("304.00");
-    expect(screen.getAllByRole("group", { name: "상대 상위 곡" })).toHaveLength(1);
+    expect(within(card).getByTestId("rival-top-songs")).toBeInTheDocument();
+    expect(screen.getAllByTestId("rival-top-songs")).toHaveLength(1);
   });
 
   it("재킷이 꺼져 있으면 줄이 없고 카드는 그대로다", async () => {
     mock([{ ...base, topSongs: songs }]);
     renderTab();
     const card = await screen.findByRole("link", { name: /Rumi/ });
-    expect(screen.queryByRole("group", { name: "상대 상위 곡" })).toBeNull();
+    expect(screen.queryByTestId("rival-top-songs")).toBeNull();
     expect(card).toHaveTextContent("\u2212312.10");
   });
 
@@ -143,6 +133,6 @@ describe("RivalTab의 상대 상위 곡 줄", () => {
     renderTab();
     const card = await screen.findByRole("link", { name: /Rumi/ });
     expect(card).toHaveTextContent("\u2212312.10");
-    expect(screen.queryByRole("group", { name: "상대 상위 곡" })).toBeNull();
+    expect(screen.queryByTestId("rival-top-songs")).toBeNull();
   });
 });
