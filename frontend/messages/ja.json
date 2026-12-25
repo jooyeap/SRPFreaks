@@ -784,7 +784,6 @@
     "overallTitle": "全体の達成状況",
     "songUnit": "曲",
     "folderListAria": "フォルダ一覧",
-    "pickFolderHint": "左のフォルダを選択してください。",
     "stageDistAria": "ランク分布",
     "bucketHint": "区間をタップすると、その区間の曲リストに移動します。",
     "overallFailed": "達成状況を読み込めませんでした。しばらくしてからもう一度お試しください。",

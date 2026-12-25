@@ -21,6 +21,13 @@ describe("usePaged", () => {
     expect(result.current.pageItems).toEqual([10, 11]);
   });
 
+  it("처음 열 페이지를 정할 수 있다", () => {
+    const { result } = renderHook(() => usePaged(items, 10, 1));
+    expect(result.current.page).toBe(1);
+    act(() => result.current.setPage(0));
+    expect(result.current.page).toBe(0);
+  });
+
   it("빈 목록도 1페이지로 본다", () => {
     const { result } = renderHook(() => usePaged([], 10));
     expect(result.current.totalPages).toBe(1);

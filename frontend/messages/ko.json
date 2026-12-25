@@ -784,7 +784,6 @@
     "overallTitle": "전체 달성 현황",
     "songUnit": "곡",
     "folderListAria": "폴더 목록",
-    "pickFolderHint": "왼쪽 폴더를 선택해 주세요.",
     "stageDistAria": "단계 분포",
     "bucketHint": "구간을 누르면 그 구간의 곡 목록으로 이동합니다.",
     "overallFailed": "달성 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
