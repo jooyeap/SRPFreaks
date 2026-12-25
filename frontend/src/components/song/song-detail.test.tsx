@@ -189,6 +189,15 @@ describe("SongDetailView", () => {
     return render(<QueryClientProvider client={client}>{wrapAuth ? <AuthProvider>{view}</AuthProvider> : view}</QueryClientProvider>);
   }
 
+  /** `내 기록` 아래 탭을 연다. 마지막 탭은 서열표에서 오면 `서열표`, 곡 목록에서 오면 `정보`다 */
+  async function openTab(name: "비교" | "레이팅" | "다른 곡" | "서열표" | "정보") {
+    fireEvent.click(await screen.findByRole("tab", { name }));
+  }
+  /** 서열표를 다 받아 요약 줄이 나올 때까지 기다린다 */
+  async function waitForTable() {
+    await waitFor(() => expect(document.querySelector('dl[aria-label="서열표 요약"]')).not.toBeNull());
+  }
+
   it("미정 묶음의 채보는 곡 상세에서 보이되 `묶음 전체 보기` 링크는 없다 (서열표 화면에서 뺀 묶음이라)", async () => {
     const undecided: TierGroupResponse = { ...groups[1], tier: null, entries: [mainEntry] };
     fetchMock.mockImplementation((input) => {
@@ -204,20 +213,21 @@ describe("SongDetailView", () => {
       return Promise.resolve(songResponse());
     });
     renderView("table", 10);
+    await openTab("다른 곡");
     const neighbors = await screen.findByRole("region", { name: "같은 난이도의 곡" });
     expect(within(neighbors).queryByRole("link", { name: "묶음 전체 보기" })).not.toBeInTheDocument();
   });
 
   it("목록 맥락이 없으면(주소로 직접 들어오거나 새로고침) 이전/다음 바가 없다", async () => {
     renderView("table", 10);
-    await screen.findByRole("region", { name: "서열표 정보" });
+    await waitForTable();
     expect(screen.queryByRole("navigation", { name: "이전·다음 곡" })).not.toBeInTheDocument();
   });
 
   it("다른 채보의 맥락이 남아 있어도 지금 채보와 다르면 바가 없다 (다른 길로 들어온 경우)", async () => {
     rememberDetailNav({ source: "table", sort: "level", filters: EMPTY_FILTERS, current: 91 });
     renderView("table", 10);
-    await screen.findByRole("region", { name: "서열표 정보" });
+    await waitForTable();
     expect(screen.queryByRole("navigation", { name: "이전·다음 곡" })).not.toBeInTheDocument();
   });
 
@@ -229,6 +239,15 @@ describe("SongDetailView", () => {
     expect(nav).toHaveTextContent("서열표 5.8");
     fireEvent.click(within(nav).getByRole("button", { name: "다음" }));
     expect(replace).toHaveBeenCalledWith("/songs/8?from=table&chart=91");
+  });
+
+  it("이전/다음 곡으로 옮겨도 보던 탭을 이어 간다", async () => {
+    rememberDetailNav({ source: "table", sort: "level", filters: EMPTY_FILTERS, current: 10 });
+    renderView("table", 10);
+    const nav = await screen.findByRole("navigation", { name: "이전·다음 곡" });
+    await openTab("서열표");
+    fireEvent.click(within(nav).getByRole("button", { name: "다음" }));
+    expect(replace).toHaveBeenCalledWith("/songs/8?from=table&chart=91&tab=info");
   });
 
   it("묶음의 끝에서 다음이 없으면 막힌 칸이고, 이전은 그대로 이동한다", async () => {
@@ -269,15 +288,21 @@ describe("SongDetailView", () => {
     expect(add.compareDocumentPosition(manage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("서열표에서: 속성 칩, 서열표 정보, 내 기록, 같은 난이도의 곡 목록, 다른 채보를 보여 준다", async () => {
+  it("서열표에서: 속성 칩, 내 기록, 탭 네 개, 난이도 진행도, 같은 난이도의 곡, 다른 채보를 보여 준다", async () => {
     renderView("table", 10);
     expect(await screen.findByRole("heading", { name: "테스트곡" })).toBeInTheDocument();
     expect(await screen.findByText("속성 복합")).toBeInTheDocument();
     expect(screen.getByText(/SRN\+ 서열표 ·/)).toHaveTextContent("5.8");
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["비교", "레이팅", "다른 곡", "서열표"]);
 
-    const info = await screen.findByRole("region", { name: "서열표 정보" });
-    expect(within(info).getByText(/묶음 3개/)).toHaveTextContent("5.8 묶음 3개 · 내 평균 95.50%");
-    expect(within(info).getByRole("list", { name: "묶음 안의 내 달성 현황" }).textContent).toBe("EXC 1FC 0SS 0S+ 0S 1");
+    await openTab("서열표");
+    const info = await screen.findByRole("region", { name: "5.8 진행도" });
+    expect(info).toHaveTextContent("기록2 / 3곡");
+    expect(info).toHaveTextContent("내 평균95.50%");
+    expect(info).toHaveTextContent("이 곡2곡 중 1번째");
+    const folders = within(screen.getByRole("region", { name: "폴더별 진행" })).getAllByRole("link");
+    expect(folders.map((a) => a.getAttribute("href"))).toEqual(["/table/folder/5.8", "/table/folder/5.1"]);
+    expect(await screen.findByRole("region", { name: "서열표 변경 이력" })).toBeInTheDocument();
 
     const mine = screen.getByRole("region", { name: "내 기록" });
     expect(within(mine).getByText("MAX")).toBeInTheDocument();
@@ -286,6 +311,7 @@ describe("SongDetailView", () => {
     expect(within(mine).getByText("SRN+")).toBeInTheDocument();
     expect(within(mine).getByText("서열표는 SRN+, Premium Free, S 랭 기준입니다.")).toBeInTheDocument();
 
+    await openTab("다른 곡");
     const neighbors = screen.getByRole("region", { name: "같은 난이도의 곡" });
     expect(within(neighbors).getByRole("link", { name: /앞곡/ })).toHaveAttribute("href", "/songs/9?from=table&chart=90");
     expect(within(neighbors).getByRole("link", { name: /뒷곡/ })).toHaveAttribute("href", "/songs/8?from=table&chart=91");
@@ -298,7 +324,21 @@ describe("SongDetailView", () => {
     expect(within(neighbors).getAllByRole("listitem")).toHaveLength(3);
     expect(within(neighbors).getByRole("link", { name: "묶음 전체 보기" })).toHaveAttribute("href", "/table/folder/5.8");
 
-    expect(screen.getByText("이 곡의 다른 채보 2개")).toBeInTheDocument();
+    const others = screen.getByRole("region", { name: "이 곡의 다른 채보" });
+    expect(others).toHaveTextContent("2개");
+    expect(within(others).getAllByRole("link").map((a) => a.textContent)).toEqual(["Guitar EXT 7.20기록 없음", "Bass MAS 8.50기록 없음"]);
+    expect(within(others).queryByRole("button")).toBeNull(); // 3개 이하면 펼치기가 없다
+  });
+
+  it("모인 바가 있어도 제목(h1)과 뒤로가기 버튼은 하나씩이다 (2026-12-25)", async () => {
+    renderView("table", 10);
+    await screen.findByRole("heading", { level: 1, name: "테스트곡" });
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "뒤로" })).toHaveLength(1);
+    const bar = screen.getByTestId("song-compact-bar");
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    expect(bar).toHaveTextContent("테스트곡Guitar · MAS 9.80");
+    expect(bar.querySelectorAll("button, a")).toHaveLength(0);
   });
 
   it("서열표에서: EXC 기록의 달성률 숫자는 그라데이션 글자로 나온다", async () => {
@@ -309,6 +349,7 @@ describe("SongDetailView", () => {
 
   it("곡 목록에서: 버전 카드와 레벨 정보 표를 보여 주고 BPM·노트 수·속성은 보여 주지 않는다", async () => {
     renderView("songs", 10);
+    await openTab("정보");
     const cards = await screen.findByRole("list", { name: "곡 정보 요약" });
     expect(within(cards).getByText("V5")).toBeInTheDocument();
     expect(within(cards).getByRole("listitem")).toHaveClass("flex", "justify-between"); // 이름과 값이 한 줄
@@ -330,11 +371,20 @@ describe("SongDetailView", () => {
     expect(rows[2]).toHaveTextContent("–");
 
     expect(screen.queryByText(/속성/)).toBeNull();
-    expect(screen.queryByRole("region", { name: "같은 난이도의 곡" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "서열표" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /진행도/ })).toBeNull();
+
+    // 다른 곡 탭의 링크는 곡 목록 구성(from=songs)을 이어 간다
+    await openTab("다른 곡");
+    const neighbors = await screen.findByRole("region", { name: "같은 난이도의 곡" });
+    expect(within(neighbors).getByRole("link", { name: /앞곡/ })).toHaveAttribute("href", "/songs/9?from=songs&chart=90");
+    const others = screen.getByRole("region", { name: "이 곡의 다른 채보" });
+    expect(within(others).getAllByRole("link")[0]).toHaveAttribute("href", "/songs/1?from=songs&chart=11");
   });
 
   it("chart 값이 이 곡의 채보가 아니면 레벨이 가장 높은 채보를 고른다", async () => {
     renderView("songs", 99999);
+    await openTab("정보");
     const table = await screen.findByRole("region", { name: "레벨 정보" });
     await waitFor(() => expect(within(table).getAllByRole("link")[1]).toHaveAttribute("aria-current", "true"));
   });
@@ -345,9 +395,9 @@ describe("SongDetailView", () => {
     return await screen.findByRole("dialog", { name: "곡 관리" });
   }
 
-  it("레이팅 반영이 꺼진 채보는 서열표 정보에 이유를 알려 주고, 켜진 채보에는 보이지 않는다", async () => {
+  it("레이팅 반영이 꺼진 채보는 요약 줄 아래에 이유를 알려 주고, 켜진 채보에는 보이지 않는다", async () => {
     const view = renderView("table", 10);
-    await screen.findByRole("region", { name: "서열표 정보" });
+    await waitForTable();
     expect(screen.queryByText(/레이팅 반영이 꺼져 있어/)).toBeNull();
     view.unmount();
 
@@ -362,7 +412,7 @@ describe("SongDetailView", () => {
 
   it("일반 사용자에게는 관리 버튼이 없다", async () => {
     renderView("table", 10);
-    await screen.findByRole("region", { name: "서열표 정보" });
+    await waitForTable();
     expect(screen.queryByRole("button", { name: "관리" })).toBeNull();
     expect(screen.queryByRole("button", { name: "서열표 값 수정" })).toBeNull();
     expect(screen.queryByRole("button", { name: "서열표에 추가" })).toBeNull();
@@ -370,7 +420,7 @@ describe("SongDetailView", () => {
 
   it("ROOT·ADMIN은 관리 버튼 하나만 보이고, 수정·삭제 항목은 관리 창 안에 모여 있다", async () => {
     renderView("table", 10, false, true);
-    await screen.findByRole("region", { name: "서열표 정보" });
+    await waitForTable();
     // 화면에는 줄줄이 늘어놓지 않는다
     expect(screen.queryByRole("button", { name: "곡 정보 수정" })).toBeNull();
     expect(screen.queryByRole("button", { name: "곡 삭제" })).toBeNull();
@@ -430,7 +480,7 @@ describe("SongDetailView", () => {
 
   it("일반 사용자·비로그인(canEditTable 아님)에게는 플레이어 통계 카드가 없고 그 API도 부르지 않는다 (D77)", async () => {
     renderView("table", 10, false, false);
-    await screen.findByRole("region", { name: "서열표 정보" });
+    await waitForTable();
 
     expect(screen.queryByRole("region", { name: "플레이어 통계" })).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/admin/chart-stats/"))).toBe(false);
@@ -492,6 +542,7 @@ describe("SongDetailView", () => {
   it("곡 상세 안에서 다른 채보·곡으로 옮기는 링크는 기록을 쌓지 않고 바꿔치기(replace)한다", async () => {
     // 쌓으면 뒤로가기가 곡 목록이 아니라 직전에 본 곡으로 간다
     renderView("songs", 10);
+    await openTab("정보");
     const table = await screen.findByRole("region", { name: "레벨 정보" });
     for (const link of within(table).getAllByRole("link")) {
       expect(link).toHaveAttribute("data-replace", "true");
@@ -500,6 +551,7 @@ describe("SongDetailView", () => {
 
   it("서열표에서: 같은 난이도의 곡과 다른 채보 링크도 바꿔치기(replace)한다", async () => {
     renderView("table", 10);
+    await openTab("다른 곡");
     const neighbors = await screen.findByRole("region", { name: "같은 난이도의 곡" });
     for (const link of within(neighbors).getAllByRole("link")) {
       // 맨 위의 `묶음 전체 보기`는 다른 화면으로 나가는 링크라 기록을 쌓는다
@@ -509,10 +561,8 @@ describe("SongDetailView", () => {
         expect(link).toHaveAttribute("data-replace", "true");
       }
     }
-    fireEvent.click(screen.getByText("이 곡의 다른 채보 2개"));
-    const others = screen.getByText("이 곡의 다른 채보 2개").closest("details");
-    expect(others).not.toBeNull();
-    for (const link of within(others as HTMLElement).getAllByRole("link")) {
+    const others = screen.getByRole("region", { name: "이 곡의 다른 채보" });
+    for (const link of within(others).getAllByRole("link")) {
       expect(link).toHaveAttribute("data-replace", "true");
     }
   });
@@ -532,18 +582,54 @@ describe("SongDetailView", () => {
     expect(await screen.findByLabelText("달성률")).toBeInTheDocument();
   });
 
-  it("모바일 순서: 곡 정보 -> 내 기록(기록 등록 버튼) -> 나머지 정보 순으로 order가 붙고, md 이상에서는 풀린다", async () => {
+  it("모바일 순서: 곡 정보 → 내 기록(기록 등록 버튼) → 탭 순서로 문서에 놓인다", async () => {
     renderView("songs", 10, true);
-    const mine = (await screen.findByRole("region", { name: "내 기록" })).parentElement;
-    // 곡 정보(section)는 버튼 줄과 함께 한 묶음(div) 안에 있고(2026-11-14), order는 그 묶음을 감싼 칸에 붙는다
-    const info = screen.getByRole("region", { name: "곡 정보" }).parentElement?.parentElement;
-    expect(info).toHaveClass("order-1", "md:order-none");
-    expect(mine).toHaveClass("order-2", "md:order-none");
-    const rest = screen.getByRole("region", { name: "레벨 정보" }).parentElement;
-    expect(rest).toHaveClass("order-3", "md:order-none");
+    const mine = await screen.findByRole("region", { name: "내 기록" });
+    const info = screen.getByRole("region", { name: "곡 정보" });
+    const tabs = screen.getByRole("tablist", { name: "곡 상세 보기" });
+    expect(info.compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mine.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("로그인했고 같은 티어 유저 기록이 있으면 서열표 정보 아래에 카드를 보여 준다", async () => {
+  it("보이지 않는 탭의 데이터는 그 탭을 열 때 부른다", async () => {
+    renderView("table", 10);
+    await waitForTable();
+    const called = (part: string) => fetchMock.mock.calls.some(([url]) => String(url).includes(part));
+    expect(called("/ranking")).toBe(true); // 비교 탭은 처음부터 보인다
+    expect(called("/skills/me/simulate")).toBe(false);
+    expect(called("/tier-history")).toBe(false);
+    await openTab("레이팅");
+    await waitFor(() => expect(called("/skills/me/simulate")).toBe(true));
+    await openTab("서열표");
+    await waitFor(() => expect(called("/tier-history")).toBe(true));
+  });
+
+  it("다른 채보가 3개를 넘으면 `N개 모두 보기`로 펴고 접는다", async () => {
+    songResponse = () =>
+      json({
+        ...song,
+        difficulties: [
+          ...song.difficulties,
+          { id: 13, songId: 1, instrumentPart: "BASS", difficultyType: "EXTREME", level: 6.1, noteCount: null },
+          { id: 14, songId: 1, instrumentPart: "BASS", difficultyType: "ADVANCED", level: 4.1, noteCount: null },
+        ],
+      });
+    renderView("songs", 10);
+    await openTab("다른 곡");
+    const others = await screen.findByRole("region", { name: "이 곡의 다른 채보" });
+    expect(within(others).getAllByRole("link")).toHaveLength(3);
+    const more = within(others).getByRole("button", { name: "4개 모두 보기" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(within(others).getAllByRole("link")).toHaveLength(4);
+    // 서열표에 없는 채보는 내 기록을 알 수 없으므로 `기록 없음`이라고 적지 않는다
+    await waitFor(() => expect(within(others).getByRole("link", { name: /EXT 7\.20/ })).toHaveTextContent("기록 없음"));
+    expect(within(others).getByRole("link", { name: /ADV 4\.10/ })).not.toHaveTextContent("기록 없음");
+    fireEvent.click(within(others).getByRole("button", { name: "접기" }));
+    expect(within(others).getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("로그인했고 같은 티어 유저 기록이 있으면 비교 탭에 카드를 보여 준다", async () => {
     peerStats = {
       ...peerStats,
       bandUsers: 8,
@@ -560,7 +646,6 @@ describe("SongDetailView", () => {
   it("기준 인원에 못 미치면 값 대신 `기준 N명` 안내 한 줄만 보여 준다 (D98)", async () => {
     renderView("table", 10);
 
-    await screen.findByRole("region", { name: "같은 난이도의 곡" });
     const card = await screen.findByRole("region", { name: "같은 티어 유저 기록" });
     expect(card).toHaveTextContent("같은 티어 유저가 적어 표시하지 않습니다(기준 5명)");
     expect(card).not.toHaveTextContent("레이팅에 포함된 유저 수");
@@ -592,13 +677,11 @@ describe("SongDetailView", () => {
       const title = screen.getByRole("heading", { name: "테스트곡" });
       expect(title.compareDocumentPosition(dl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(dl.previousElementSibling).not.toBeNull();
-      // 기존 서열표 정보 카드는 그대로 있다
-      expect(screen.getByRole("region", { name: "서열표 정보" })).toBeInTheDocument();
     });
 
     it("추천·속성이 비어 있는 채보는 `–`이고 기준 5.1 · 상수 6.00(10×5.1−45)이다", async () => {
       renderView("table", 12);
-      await screen.findByRole("region", { name: "서열표 정보" });
+      await waitForTable();
       const dl = strip() as HTMLElement;
       const cells = Array.from(dl.querySelectorAll("dt")).map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
       expect(cells).toEqual([

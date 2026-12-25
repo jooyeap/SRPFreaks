@@ -84,7 +84,13 @@ describe("SongRankingView", () => {
     renderView();
 
     expect(await screen.findByText("Test Song")).toBeInTheDocument();
-    expect(await screen.findByText("내 순위 30위 / 기록한 공개 유저 45명")).toBeInTheDocument();
+    // 맨 위는 모인 바: 곡명이 제목(h1), 아래에 채보. 아티스트·버전은 없다
+    const bar = screen.getByTestId("song-compact-bar");
+    expect(within(bar).getByRole("heading", { level: 1, name: "Test Song" })).toBeInTheDocument();
+    expect(within(bar).getByRole("link", { name: "곡 상세로" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "곡 정보" })).toBeNull();
+    const section = screen.getByRole("region", { name: "전체 순위" });
+    await waitFor(() => expect(section).toHaveTextContent("전체 순위내 순위 30위 / 45명"));
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(within(rows[0]).getByText("1위")).toBeInTheDocument();
@@ -94,6 +100,15 @@ describe("SongRankingView", () => {
     expect(within(rows[1]).getByText("SS")).toBeInTheDocument();
     expect(within(rows[2]).getByText("FC")).toBeInTheDocument();
     expect(within(rows[2]).getByRole("link", { name: "nick47" })).toHaveAttribute("href", "/players/47");
+  });
+
+  it("줄은 44px이고 줄 전체가 유저 화면 링크다 (닉네임 링크의 누르는 칸을 줄 전체로 편다)", async () => {
+    serve(() => json(response()));
+    renderView();
+    const link = await screen.findByRole("link", { name: "nick47" });
+    expect(link.closest("li")).toHaveClass("relative", "h-11");
+    expect(link).toHaveClass("after:absolute", "after:inset-0");
+    expect(within(link.closest("li") as HTMLElement).getAllByRole("link")).toHaveLength(1);
   });
 
   it("쪽 크기 20으로 지금 쪽(page)을 요청한다", async () => {
@@ -115,6 +130,8 @@ describe("SongRankingView", () => {
     const mine = (await screen.findByRole("link", { name: "me!" })).closest("li");
     expect(mine).toHaveAttribute("aria-current", "true");
     expect(within(mine as HTMLElement).getByText("나")).toBeInTheDocument();
+    expect(within(mine as HTMLElement).getByTestId("my-row-bar")).toBeInTheDocument();
+    expect(screen.getAllByTestId("my-row-bar")).toHaveLength(1);
     expect(screen.getAllByRole("listitem")[0]).not.toHaveAttribute("aria-current");
   });
 
@@ -204,7 +221,7 @@ describe("SongRankingView", () => {
     renderView();
 
     expect(await screen.findByText("nick45")).toBeInTheDocument();
-    expect(screen.getByText("기록한 공개 유저 1명")).toBeInTheDocument();
+    expect(screen.getByText("공개 유저 1명")).toBeInTheDocument();
   });
 
   it("내가 비공개이면 목록은 보이고 내 줄 대신 공개 안내와 설정 링크가 보인다", async () => {

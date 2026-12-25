@@ -162,8 +162,8 @@ describe("공통 방식을 쓰는 화면 목록(빠뜨림 방지)", () => {
     ["src/components/table/RatedScore.tsx", "HIT_CHIP"],
     // 라이벌 기록은 2026-12-24부터 링크 자체가 줄 높이 44px라 넓힐 필요가 없다
     ["src/components/admin/ChartStatsDetailView.tsx", "HIT_ROW"],
-    ["src/components/song/TableContext.tsx", "HIT_HEAD"],
-    ["src/components/song/TableContext.tsx", "HIT_SUMMARY"],
+    // 2026-12-25부터 `묶음 전체 보기`는 카드 맨 아래 한 줄(44px)이고, 머리의 작은 링크는 난이도 진행도 카드의 `폴더 보기`다
+    ["src/components/song/TierProgressCards.tsx", "HIT_HEAD"],
     ["src/components/home/ProgressCard.tsx", "HIT_HEAD"],
     ["src/components/home/PlayersPreview.tsx", "HIT_HEAD"],
     ["src/components/SiteFooter.tsx", "FOOTER_LINE_LINK"],

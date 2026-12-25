@@ -19,7 +19,7 @@ export interface TierTile extends StageCounts {
 }
 
 /** 난이도 숫자의 단계 색 클래스. EXC·FC는 그라데이션 글자, 나머지는 단색(홈 ProgressTiles의 nameColor와 같은 규칙, 색 값은 data-stage → globals.css) */
-function stageNumberClass(stage: FullStage): string {
+export function stageNumberClass(stage: FullStage): string {
   return stage === "EXC" || stage === "FC" ? "stage-grad-text stage-num-text" : "stage-text";
 }
 
