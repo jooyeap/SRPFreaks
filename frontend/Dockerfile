@@ -25,7 +25,10 @@ COPY . .
 # GIT_SHA: 배포 때 서버가 넘기는 커밋 7자리(푸터와 /version에 보인다). 소스 복사 "뒤에" 두어, 값이 바뀌면 빌드 단계가 캐시 없이 다시 돌게 한다.
 ARG GIT_SHA=unknown
 ENV NEXT_PUBLIC_GIT_SHA=$GIT_SHA
-RUN npm run build
+# 이미지 빌드에서는 타입 검사를 건너뛴다. 이 단계가 메모리와 시간을 가장 많이 쓴다.
+# 같은 검사는 CI가 하고, Deploy는 CI가 성공한 커밋만 받는다.
+# 이 명령에만 값을 준다. CI와 로컬에는 켜지 않는다(next.config.ts 참고).
+RUN SKIP_BUILD_TYPECHECK=1 npm run build
 
 # ---------- 3단계: 실행 ----------
 FROM node:22-alpine AS runner
