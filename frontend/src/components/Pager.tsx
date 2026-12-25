@@ -22,6 +22,10 @@ export function usePaged<T>(items: readonly T[], pageSize: number = FOLDERS_PER_
   };
 }
 
+/** 보이는 높이는 30px 그대로이고 눌리는 영역만 ::after로 44px 이상이 되게 넓힌다 */
+const PAGER_BUTTON =
+  "relative rounded-lg border border-ctl px-3 py-1 after:absolute after:-inset-x-1.5 after:-inset-y-2 after:content-[''] enabled:hover:text-fg disabled:text-disabled";
+
 /** `이전 · 1 / 3 · 다음`. 한 페이지뿐이면 그리지 않는다. 서열표의 페이지 이동과 같은 모양이다. */
 export function Pager({ page, totalPages, onChange }: { page: number; totalPages: number; onChange: (page: number) => void }) {
   const t = useTranslations("Common");
@@ -32,7 +36,7 @@ export function Pager({ page, totalPages, onChange }: { page: number; totalPages
         type="button"
         disabled={page <= 0}
         onClick={() => onChange(page - 1)}
-        className="rounded-lg border border-ctl px-3 py-1 enabled:hover:text-fg disabled:text-disabled"
+        className={PAGER_BUTTON}
       >
         {t("prev")}
       </button>
@@ -43,7 +47,7 @@ export function Pager({ page, totalPages, onChange }: { page: number; totalPages
         type="button"
         disabled={page + 1 >= totalPages}
         onClick={() => onChange(page + 1)}
-        className="rounded-lg border border-ctl px-3 py-1 enabled:hover:text-fg disabled:text-disabled"
+        className={PAGER_BUTTON}
       >
         {t("next")}
       </button>

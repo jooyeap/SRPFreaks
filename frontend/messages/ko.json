@@ -236,6 +236,7 @@
     "picksAria": "추천 곡"
   },
   "Songs": {
+    "summaryFiltered": "조건 적용",
     "loadFailed": "곡 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
     "title": "곡 목록",
     "filter": "필터",

@@ -12,10 +12,13 @@ export function PageSizeSelect({
   value,
   onChange,
   options = DEFAULT_PAGE_SIZE_OPTIONS,
+  tall = false,
 }: {
   value: number;
   onChange: (size: number) => void;
   options?: readonly number[];
+  /** 옆 버튼과 높이를 맞출 때 44px로 그린다(곡 목록의 펼친 목록 아래) */
+  tall?: boolean;
 }) {
   const t = useTranslations("Common");
   return (
@@ -23,7 +26,7 @@ export function PageSizeSelect({
       value={value}
       aria-label={t("pageSizeAria")}
       onChange={(e) => onChange(Number(e.target.value))}
-      className="min-h-10 rounded-[10px] border border-ctl bg-card px-3 text-sm text-fg"
+      className={`${tall ? "min-h-11" : "min-h-10"} rounded-[10px] border border-ctl bg-card px-3 text-sm text-fg`}
     >
       {options.map((n) => (
         <option key={n} value={n}>

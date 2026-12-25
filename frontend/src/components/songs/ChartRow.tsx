@@ -7,6 +7,7 @@ import { SongJacket } from "@/components/SongJacket";
 import { STAGE_EDGE_CLIP, StageEdgeBar } from "@/components/StageEdgeBar";
 import { useJackets } from "@/lib/jackets";
 import { stagger } from "@/lib/motion";
+import { useTranslations } from "next-intl";
 
 /**
  * 데스크톱 열(2026-11-01, 서열표 표와 같은 규칙): 곡명(재킷 40px) · 채보 알약 190 · `[랭크 | 달성률]` 알약 72.
@@ -28,8 +29,22 @@ const ROW_GRID = `md:grid ${ROW_COLUMNS} md:items-center md:gap-x-3`;
  * md:contents — 모바일의 묶음(div, p)을 데스크톱에서는 없는 것처럼 풀어서 자식들이 위 격자의 칸이 되게 한다.
  * 그러면 칸 순서가 DOM 순서(곡명, 채보 알약, 단계·달성률 알약)가 되므로 md:order-*로 데스크톱 순서만 따로 정한다.
  */
-/** index: 목록 안 번호(0부터). 처음 8줄만 차례로 나타난다(lib/motion.ts) */
-export function ChartRow({ row, href, index }: { row: ChartRowResponse; href?: string; index?: number }) {
+/**
+ * index: 목록 안 번호(0부터). 처음 8줄만 차례로 나타난다(lib/motion.ts)
+ * noRecord: 기록 없는 줄의 오른쪽 칸. `pill`은 `– | –` 알약, `text`는 `기록 없음` 글자(곡 목록), `hidden`은 비움(비로그인 곡 목록).
+ */
+export function ChartRow({
+  row,
+  href,
+  index,
+  noRecord = "pill",
+}: {
+  row: ChartRowResponse;
+  href?: string;
+  index?: number;
+  noRecord?: "pill" | "text" | "hidden";
+}) {
+  const t = useTranslations();
   const s = stagger(index);
   const stage = row.mine?.stage ?? null;
   const jackets = useJackets();
@@ -62,7 +77,11 @@ export function ChartRow({ row, href, index }: { row: ChartRowResponse; href?: s
       </div>
       {/* 줄 오른쪽 `[단계 | 달성률]` 알약. shrink-0이라 곡명이 길어도 곡명만 줄어든다(truncate) */}
       <span className="shrink-0 md:order-3">
-        <StageRatePill stage={stage} rate={row.mine?.rate} size="compactBelowMd" />
+        {stage || noRecord === "pill" ? (
+          <StageRatePill stage={stage} rate={row.mine?.rate} size="compactBelowMd" />
+        ) : noRecord === "text" ? (
+          <span className="block text-right text-xs text-fg-dim">{t("Progress.noRecord")}</span>
+        ) : null}
       </span>
     </li>
   );
