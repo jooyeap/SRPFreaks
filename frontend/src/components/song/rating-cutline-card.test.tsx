@@ -51,7 +51,7 @@ describe("RatingCutlineCard", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  /** achievement 쿼리가 없으면 커트라인 응답, 있으면 시뮬레이션 응답을 준다 */
+  /** achievement 쿼리가 없으면 레이팅 보더 응답, 있으면 시뮬레이션 응답을 준다 */
   function givenServer(cutline: RatingSimulationResponse, simulation: SimulationResult = result()) {
     fetchMock.mockImplementation((input) => {
       const url = String(input);
@@ -69,7 +69,7 @@ describe("RatingCutlineCard", () => {
   }
 
   async function card(): Promise<HTMLElement> {
-    return screen.findByRole("region", { name: "커트라인 · 목표 달성률" });
+    return screen.findByRole("region", { name: "레이팅 보더 · 목표 달성률" });
   }
 
   function achievementsRequested(): string[] {
@@ -78,7 +78,7 @@ describe("RatingCutlineCard", () => {
       .filter((value): value is string => value !== null);
   }
 
-  it("이미 목록 안이면 순위와 커트라인까지 여유를 보여 주고, 입력칸은 비어 있다", async () => {
+  it("이미 목록 안이면 순위와 레이팅 보더까지 여유를 보여 주고, 입력칸은 비어 있다", async () => {
     givenServer(
       response({
         status: "IN_LIST",
@@ -92,12 +92,12 @@ describe("RatingCutlineCard", () => {
 
     const el = await card();
     expect(el).toHaveTextContent("단일 15/15곡");
-    expect(el).toHaveTextContent("단일 3위 · 내 점수 282.67 · 커트라인 점수 240.00");
-    expect(el).toHaveTextContent("커트라인 80.01%까지 9.99% 여유가 있습니다.");
-    // 커트라인 점수는 필요 달성률(80.01%)과 같은 기준이다: 이 채보를 뺀 나머지 중 마지막 곡의 점수(240.00 = 달성률 80.00%의 점수). 내 점수(282.67)가 아니다
+    expect(el).toHaveTextContent("단일 3위 · 내 점수 282.67 · 보더 점수 240.00");
+    expect(el).toHaveTextContent("레이팅 보더 80.01% · 9.99% 여유");
+    // 보더 점수는 필요 달성률(80.01%)과 같은 기준이다: 이 채보를 뺀 나머지 중 마지막 곡의 점수(240.00 = 달성률 80.00%의 점수). 내 점수(282.67)가 아니다
     // 진행 막대는 없다(항상 거의 가득 차 뜻을 알 수 없다는 피드백으로 삭제)
     expect(screen.queryByRole("progressbar")).toBeNull();
-    expect(el).not.toHaveTextContent("목록에 들어가려면");
+    expect(el).not.toHaveTextContent("부족");
     expect(screen.getByLabelText("목표 달성률")).toHaveValue("");
   });
 
@@ -114,10 +114,10 @@ describe("RatingCutlineCard", () => {
     const el = await card();
 
     expect(screen.queryByRole("progressbar")).toBeNull();
-    expect(el).toHaveTextContent("목록에 들어가려면");
+    expect(el).toHaveTextContent("레이팅 보더 80.01%");
   });
 
-  it("목록 밖이면 필요 달성률과 더 올릴 양을 보여 주고, 입력칸은 커트라인 달성률에서 시작한다", async () => {
+  it("목록 밖이면 필요 달성률과 더 올릴 양을 보여 주고, 입력칸은 레이팅 보더 달성률에서 시작한다", async () => {
     givenServer(
       response({
         status: "OUT_OF_LIST",
@@ -129,19 +129,19 @@ describe("RatingCutlineCard", () => {
     renderCard();
 
     const el = await card();
-    expect(el).toHaveTextContent("단일 목록 밖 · 내 점수 210.00 · 커트라인 점수 240.00");
-    expect(el).toHaveTextContent("목록에 들어가려면 80.01% 이상(+10.01%)");
+    expect(el).toHaveTextContent("단일 목록 밖 · 내 점수 210.00 · 보더 점수 240.00");
+    expect(el).toHaveTextContent("레이팅 보더 80.01% · 10.01% 부족");
     expect(screen.getByLabelText("목표 달성률")).toHaveValue("8001");
   });
 
-  it("기록이 없으면 입력이 커트라인 달성률에서 시작한다", async () => {
+  it("기록이 없으면 입력이 레이팅 보더 달성률에서 시작한다", async () => {
     givenServer(response());
     renderCard();
 
     const el = await card();
     expect(el).toHaveTextContent("단일 기록 없음");
     expect(el).not.toHaveTextContent("내 점수");
-    expect(el).toHaveTextContent("목록에 들어가려면 80.01% 이상");
+    expect(el).toHaveTextContent("레이팅 보더 80.01%");
     expect(el).not.toHaveTextContent("(+");
     expect(screen.getByLabelText("목표 달성률")).toHaveValue("8001");
   });
@@ -174,7 +174,7 @@ describe("RatingCutlineCard", () => {
     renderCard();
 
     expect(await screen.findByText("서열표 기준 난이도가 정해지지 않은 채보라 레이팅에 반영되지 않습니다.")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "커트라인 · 목표 달성률" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "레이팅 보더 · 목표 달성률" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("목표 달성률")).not.toBeInTheDocument();
   });
 
@@ -190,7 +190,7 @@ describe("RatingCutlineCard", () => {
     expect(achievementsRequested()).toContain("95.00");
     expect(screen.getByLabelText("목표 달성률")).toHaveValue("9500");
     expect(screen.getByRole("button", { name: "95" })).toHaveAttribute("aria-pressed", "true");
-    const region = screen.getByRole("region", { name: "커트라인 · 목표 달성률" });
+    const region = screen.getByRole("region", { name: "레이팅 보더 · 목표 달성률" });
     expect(region).toHaveTextContent("+64.00 (848.00 → 912.00)");
     expect(region).toHaveTextContent("밀려나는 곡");
     expect(region).toHaveTextContent("탈락곡");
@@ -198,14 +198,21 @@ describe("RatingCutlineCard", () => {
     expect(region).toHaveTextContent("240.00");
   });
 
-  it("빠른 버튼은 95와 MAX 두 개이고 입력칸과 한 줄에 있다 (2026-12-25)", async () => {
+  it("빠른 버튼은 80·95·MAX 세 개이고 입력칸과 한 줄에 있다 (2026-12-25)", async () => {
     givenServer(response());
     renderCard();
     await card();
 
     const group = screen.getByRole("group", { name: "빠른 입력" });
-    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["95", "MAX"]);
-    expect(group.parentElement).toContainElement(screen.getByLabelText("목표 달성률"));
+    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["80", "95", "MAX"]);
+    const input = screen.getByLabelText("목표 달성률");
+    expect(group.parentElement).toContainElement(input);
+    // 칸 안의 글자는 잘리지 않게 짧고, 읽는 이름은 그대로다
+    expect(input).toHaveAttribute("placeholder", "달성률");
+
+    fireEvent.click(screen.getByRole("button", { name: "80" }));
+    await waitFor(() => expect(achievementsRequested()).toContain("80.00"));
+    expect(input).toHaveValue("8000");
 
     fireEvent.click(screen.getByRole("button", { name: "MAX" }));
     await waitFor(() => expect(achievementsRequested()).toContain("100.00"));
@@ -227,7 +234,7 @@ describe("RatingCutlineCard", () => {
 
     expect(await screen.findByText("목록에 들어가지 못합니다.")).toBeInTheDocument();
     expect(screen.getByText("내 최고 기록보다 낮아 변화가 없습니다.")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "커트라인 · 목표 달성률" })).toHaveTextContent("±0.00");
+    expect(screen.getByRole("region", { name: "레이팅 보더 · 목표 달성률" })).toHaveTextContent("±0.00");
     expect(screen.queryByText("밀려나는 곡")).not.toBeInTheDocument();
   });
 
@@ -271,11 +278,11 @@ describe("RatingCutlineCard", () => {
     await waitFor(() => expect(achievementsRequested()).toContain("96.50"));
   });
 
-  it("커트라인을 불러오지 못하면 카드 안에서 안내하고 다시 시도할 수 있다", async () => {
+  it("레이팅 보더를 불러오지 못하면 카드 안에서 안내하고 다시 시도할 수 있다", async () => {
     fetchMock.mockResolvedValue(json({ code: "INTERNAL_ERROR", message: "x" }, 500));
     renderCard();
 
-    expect(await screen.findByText("커트라인을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")).toBeInTheDocument();
+    expect(await screen.findByText("레이팅 보더를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /다시 시도/ })).toBeInTheDocument();
   });
 });

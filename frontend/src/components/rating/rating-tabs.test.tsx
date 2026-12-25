@@ -128,10 +128,10 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
     expect(calls("/play")).toHaveLength(0);
   });
 
-  it("후보곡 탭: 접지 않고 그룹 두 개를 바로 보이고, 순위 범위는 API 값으로 만들며, 줄마다 순위와 `진입선까지 N점`이 있다", async () => {
+  it("후보곡 탭: 접지 않고 그룹 두 개를 바로 보이고, 순위 범위는 API 값으로 만들며, 줄마다 순위와 `보더까지 N점`이 있다", async () => {
     renderView();
     fireEvent.click(await screen.findByRole("tab", { name: "후보곡" }));
-    expect(await screen.findByText("레이팅에 반영되지 않은 기록입니다. 점수가 진입선을 넘으면 레이팅 탭 목록에 들어갑니다.")).toBeInTheDocument();
+    expect(await screen.findByText("레이팅에 반영되지 않은 기록입니다. 점수가 레이팅 보더를 넘으면 레이팅 탭 목록에 들어갑니다.")).toBeInTheDocument();
     expect(calls("/skills/me/candidates")).toHaveLength(1);
 
     const single = screen.getByRole("region", { name: "단일" });
@@ -141,10 +141,10 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
     expect(rows[0]).toHaveTextContent("후보단일1");
     expect(within(rows[0]).getByText("16", { selector: "[aria-hidden]" }).parentElement).toHaveClass("font-num", "w-5", "text-xs", "font-bold", "text-fg-dim"); // 순위 번호는 점수 줄 모양과 같은 숫자 글꼴
     expect(within(rows[0]).getByText("16위")).toHaveClass("sr-only");
-    const gap = within(rows[0]).getByText("진입선까지 5.25점");
-    expect(gap).toHaveClass("font-num", "pr-1", "text-[10px]", "leading-3", "text-fg-dim", "whitespace-nowrap"); // 숫자+단위 한 덩어리
-    expect(within(rows[1]).getByText("진입선까지 10.50점")).toBeInTheDocument();
-    expect(within(rows[2]).getByText("진입선까지 80.00점")).toBeInTheDocument();
+    const gap = within(rows[0]).getByText("보더까지 5.25점");
+    expect(gap).toHaveClass("font-num", "pr-1", "text-[10px]", "leading-3", "text-fg-dim", "break-keep"); // 자리가 모자라면 띄어쓴 곳에서만 꺾인다
+    expect(within(rows[1]).getByText("보더까지 10.50점")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("보더까지 80.00점")).toBeInTheDocument();
     // 레이팅 카드와 같은 곡 줄(곡 상세 링크 · 점수 · 달성률)
     expect(within(rows[0]).getByRole("link", { name: "후보단일1" })).toHaveAttribute("href", "/songs/100?from=table&chart=21");
     expect(within(rows[0]).getByText("175.25")).toBeInTheDocument();
@@ -152,13 +152,13 @@ describe("RatingView 탭 (시안 Me3, D112)", () => {
     const other = screen.getByRole("region", { name: "복합·이중·삼중" });
     expect(within(other).getByRole("heading", { name: "복합·이중·삼중 26–27위" })).toBeInTheDocument();
     expect(within(other).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(other).getByText("진입선까지 9.88점")).toBeInTheDocument(); // 9.875는 표시할 때 둘째 자리 반올림
+    expect(within(other).getByText("보더까지 9.88점")).toBeInTheDocument(); // 9.875는 표시할 때 둘째 자리 반올림
     // 접는 버튼·더 보기는 없다(탭 세 개 + 곡 링크 외의 버튼이 없다)
     expect(screen.queryByRole("button", { name: /더 보기|접기|펼치기/ })).toBeNull();
     expect(screen.getByRole("tab", { name: "후보곡" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("진입선이 없는(목록이 덜 찬) 그룹은 후보곡 대신 짧은 안내를 보인다", async () => {
+  it("레이팅 보더가 없는(목록이 덜 찬) 그룹은 후보곡 대신 짧은 안내를 보인다", async () => {
     candidateResult = () => json({ single: candidates.single, other: { entryLine: null, items: [] } });
     renderView();
     fireEvent.click(await screen.findByRole("tab", { name: "후보곡" }));
