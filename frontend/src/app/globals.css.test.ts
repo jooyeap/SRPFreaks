@@ -172,6 +172,33 @@ describe("globals.css 테마 변수", () => {
   });
 });
 
+describe("폴더 화면 아래 알약(.folder-pill-float) 글자 대비", () => {
+  /** 불투명도 alpha인 색을 바탕 위에 얹은 색 */
+  function over(color: string, base: string, alpha: number): string {
+    const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+    return `#${[1, 3, 5].map((i) => Math.round(at(color, i) * alpha + at(base, i) * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
+  }
+  const alpha = Number(/\.folder-pill-float \{\s*background: color-mix\(in srgb, var\(--card\) (\d+)%, transparent\)/.exec(css)?.[1]) / 100;
+  // 뒤에 올 수 있는 가장 나쁜 바탕: 글자가 밝은 다크는 흰색, 글자가 어두운 라이트는 검정
+  const themes = [
+    ["다크", varsOf(":root {"), "#ffffff"],
+    ["라이트(직접 선택)", varsOf(':root[data-theme="light"] {'), "#000000"],
+    ["라이트(시스템)", varsOf(":root:not([data-theme]) {"), "#000000"],
+  ] as const;
+  for (const [name, vars, worst] of themes) {
+    it(`${name}: 뒤가 ${worst}여도 글자 4.5 이상, 진행 막대 3 이상이다`, () => {
+      const bg = over(vars["--card"], worst, alpha);
+      expect(contrast(vars["--fg"], bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars["--fg-sub"], bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(vars["--stage-ss-bar"], bg)).toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  it("흐림을 모르는 브라우저에서는 불투명한 카드 색이 바탕이다", () => {
+    expect(css).toMatch(/\.folder-pill-float \{ background: var\(--card\);/);
+  });
+});
+
 describe("곡 상세 `서열표` 탭의 단계별 개수 칸(.stage-cell) 색 대비", () => {
   const mix = (a: string, b: string, ratio: number) =>
     `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * ratio + parseInt(b.slice(i, i + 2), 16) * (1 - ratio)).toString(16).padStart(2, "0")).join("")}`;
