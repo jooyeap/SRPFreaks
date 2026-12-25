@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DifficultyTableView } from "@/components/table/DifficultyTableView";
 import type { DifficultyTableResponse, TableEntryResponse, TierGroupResponse } from "@/lib/api-types";
-import { resetTableTilesForTest, TIP_SEEN_KEY } from "@/lib/table-tiles";
-import { DEFAULT_VIEW_STATE } from "@/lib/table-view-state";
+import { resetTableTilesForTest } from "@/lib/table-tiles";
+import { DEFAULT_VIEW_STATE, readTableReturn, resetTableReturnForTest } from "@/lib/table-view-state";
 
 const table: DifficultyTableResponse = { id: 3, name: "SRN+ 서열표", instrumentPart: "GUITAR", noteOption: "SUPER_RANDOM_PLUS", status: "ACTIVE", revision: 1 };
 
@@ -69,29 +69,31 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     resetTableTilesForTest();
+    resetTableReturnForTest();
   });
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it("평균이 있으면 맨 위에 `5.8 내 평균 난이도 · 기록 n곡`, 어려운 순으로 평균 타일 위 3칸까지 보이고 그 위는 접힌다", async () => {
+  it("평균이 있으면 요약 카드에 `5.8 내 평균 난이도`와 `기록 n / 전체`, 어려운 순으로 평균 타일 위 3칸까지 보이고 그 위는 접힌다", async () => {
     // 4.9 ~ 7.0 22개 난이도, 곡 10개씩. 기록 수는 난이도 순서대로 0,1,2,...,10,10,10... (합계는 아래에서 센다)
     const groups = Array.from({ length: 22 }, (_, i) => tier((49 + i) / 10, Math.min(i, 10), 10));
     const sum = groups.reduce((acc, g) => acc + g.recorded, 0);
     serve(groups, { status: "READY", tier: 5.84 });
     renderView();
 
-    expect(await screen.findAllByText("내 평균 난이도")).toHaveLength(2); // 맨 위 줄 + 평균 타일의 숨은 글자
-    // 맨 위 줄의 라벨 옆에 `?` 설명 버튼이 하나 있다(타일 줄·곡 줄에는 없다)
-    expect(screen.getAllByRole("button", { name: "내 평균 난이도 설명 보기" })).toHaveLength(1);
-    expect(document.querySelector("p .text-3xl")).toHaveTextContent("5.8"); // 서버 평균 5.84를 0.1 단위로
-    expect(screen.getByText(`기록 ${sum}곡`)).toBeInTheDocument();
+    expect(await screen.findAllByText("내 평균 난이도")).toHaveLength(2); // 요약 카드 + 평균 타일의 숨은 글자
+    // 요약 카드의 라벨 옆에 `?` 설명 버튼이 하나 있다(타일 줄·곡 줄에는 없다)
+    expect(screen.getAllByRole("button", { name: "내 평균 난이도와 막대 설명 보기" })).toHaveLength(1);
+    expect(document.querySelector(".text-3xl")).toHaveTextContent("5.8"); // 서버 평균 5.84를 0.1 단위로
+    expect(screen.getByText(`기록 ${sum} / 220곡`)).toBeInTheDocument();
     expect(screen.queryByText(/처음이라면/)).toBeNull();
     expect(tileTiers()).toEqual(["6.1", "6.0", "5.9", "5.8", "5.7", "5.6", "5.5", "5.4", "5.3", "5.2", "5.1", "5.0", "4.9"]);
     expect(document.querySelector("[data-average='true']")).toHaveTextContent("5.8");
     expect(screen.getByRole("button", { name: /더 높은 난이도 9개 6\.2~7\.0/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "어려운 순" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^정렬: 어려운 순/ })).toBeInTheDocument();
+    expect(screen.queryByText("정렬: 어려운 순")).toBeNull(); // 직접 바꾸기 전에는 글자로 적지 않는다
     fireEvent.click(screen.getByRole("button", { name: /더 높은 난이도/ }));
     expect(tiles()).toHaveLength(22);
   });
@@ -101,7 +103,7 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     renderView();
     await screen.findAllByText("내 평균 난이도");
     // `?` 설명을 연 상태까지 본다(설명 상자가 문단 안에 들어가는 자리라서)
-    fireEvent.click(screen.getByRole("button", { name: "내 평균 난이도 설명 보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "내 평균 난이도와 막대 설명 보기" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(document.querySelectorAll("p p, p div")).toHaveLength(0);
   });
@@ -134,7 +136,7 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     renderView();
     expect(await screen.findByText("처음이라면 5.0부터 시작하는 것을 추천합니다")).toBeInTheDocument();
     expect(screen.queryByText("내 평균 난이도")).toBeNull();
-    expect(screen.getByRole("button", { name: "쉬운 순" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^정렬: 쉬운 순/ })).toBeInTheDocument();
     expect(tileTiers()[0]).toBe("4.9");
     expect(tiles()).toHaveLength(22);
     expect(document.querySelector("[data-average]")).toBeNull();
@@ -153,7 +155,7 @@ describe("서열표 첫 화면 (타일 격자)", () => {
   it("평균 근거가 모자란 기록 있는 사용자(INSUFFICIENT)는 기록 수만 보이고 시작 안내는 없다", async () => {
     serve([tier(5.0, 2, 4), tier(5.1, 1, 4)], { status: "INSUFFICIENT", tier: null });
     renderView();
-    expect(await screen.findByText("기록 3곡")).toBeInTheDocument();
+    expect(await screen.findByText("기록 3 / 8곡")).toBeInTheDocument();
     expect(screen.queryByText(/처음이라면/)).toBeNull();
     expect(document.querySelector("[data-average]")).toBeNull();
   });
@@ -170,13 +172,13 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     expect(document.querySelector("[data-average]")).toBeNull();
   });
 
-  it("`어려운 순 | 쉬운 순`을 누르면 보기 상태(order)로 알리고, 받은 순서로 타일이 다시 놓인다", async () => {
+  it("정렬 아이콘을 누르면 보기 상태(order)로 알리고, 받은 순서로 타일이 다시 놓이며 순서가 글자로 보인다", async () => {
     serve([tier(5.0, 0, 2), tier(5.1, 0, 2), tier(5.2, 0, 2)]);
     const onStateChange = vi.fn();
     const { rerender } = renderView(1, { state: DEFAULT_VIEW_STATE, onStateChange });
     await screen.findByRole("list", { name: "난이도 목록" });
     expect(tileTiers()).toEqual(["5.0", "5.1", "5.2"]);
-    fireEvent.click(screen.getByRole("button", { name: "어려운 순" }));
+    fireEvent.click(screen.getByRole("button", { name: "정렬: 쉬운 순. 누르면 어려운 순으로 바꿉니다." }));
     expect(onStateChange).toHaveBeenLastCalledWith({ ...DEFAULT_VIEW_STATE, order: "hard" });
 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -186,9 +188,10 @@ describe("서열표 첫 화면 (타일 격자)", () => {
       </QueryClientProvider>,
     );
     await waitFor(() => expect(tileTiers()).toEqual(["5.2", "5.1", "5.0"]));
+    expect(screen.getByRole("status")).toHaveTextContent("정렬: 어려운 순");
   });
 
-  it("`필터 ▾` 한 버튼으로 필터를 열고, 바꾸면 서버에 다시 묻지 않고 타일의 기록/전체가 바뀐다", async () => {
+  it("필터 아이콘으로 필터를 열고(걸린 조건 수 표시), 바꾸면 서버에 다시 묻지 않고 타일의 기록/전체가 바뀐다", async () => {
     // 5.8: 상 2곡(기록 1) + 하 2곡(기록 0). 기본 필터(상·중)에서는 1/2, 추천 `전체`로 풀면 1/4
     const mixed = tier(5.8, 1, 2);
     const low = tier(5.8, 0, 2, "하");
@@ -204,8 +207,12 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(button).toHaveAccessibleName("필터 1개 적용"); // 기본 필터(추천 상·중)도 걸린 조건이다
+    expect(button).toHaveTextContent("1");
+    expect(screen.getByText("속성은 SRN+ 옵션 사용 기준")).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("group", { name: "추천" })).getByRole("button", { name: "전체" }));
     expect(screen.getByRole("link", { name: /^5\.8/ })).toHaveTextContent("1/4");
+    expect(button).toHaveAccessibleName("필터"); // 풀면 숫자가 사라진다
     expect(fetchMock.mock.calls.length).toBe(before);
   });
 
@@ -266,13 +273,12 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     expect(onStateChange).toHaveBeenCalledWith({ ...DEFAULT_VIEW_STATE, filters: { part: null, recommend: [], pattern: [] } });
   });
 
-  it("서열표 화면에는 `모두 펼치기` 버튼이 없고 검색창·출처 문구는 그대로 있다", async () => {
+  it("서열표 화면에는 `모두 펼치기` 버튼이 없고 출처 링크는 그대로 있다", async () => {
     serve([tier(5.8, 1, 2)]);
     renderView();
     await screen.findByRole("list", { name: "난이도 목록" });
     expect(screen.queryByRole("button", { name: "모두 펼치기" })).toBeNull();
     expect(screen.getByRole("link", { name: /イズニャン/ })).toHaveAttribute("href", "https://x.com/trist_is");
-    expect(document.getElementById("table-search-input")).not.toBeNull();
   });
 
   it("SRN+ 서열표가 없으면 안내 문구를 보여 준다", async () => {
@@ -287,36 +293,81 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("서버에 문제가 생겼습니다.");
   });
 
-  describe("첫 방문 안내 말풍선", () => {
-    const tip = "타일 아래 막대는 단계별 기록 비율입니다. 타일을 누르면 그 난이도의 곡이 열립니다.";
+  it("첫 방문 안내 상자와 큰 제목은 없고, 화면 제목은 화면 읽기용으로 남는다 (2026-12-25)", async () => {
+    serve([tier(5.8, 1, 2)]);
+    renderView();
+    await screen.findByRole("list", { name: "난이도 목록" });
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveClass("sr-only");
+    expect(screen.getByText(/^서열표 제공/)).toBeInTheDocument();
+    expect(screen.queryByText("속성은 SRN+ 옵션 사용 기준")).toBeNull(); // 필터 안에만 있다
+  });
 
-    it("처음에는 보이고, ×로 닫으면 이 기기에서 다시 뜨지 않는다 (화면을 다시 만들어도)", async () => {
+  it("요약 카드의 숫자는 필터와 무관하고, `폴더 열기`는 평균 난이도 폴더로 간다", async () => {
+    // 5.8: 상 2곡(기록 1) + 하 2곡(기록 1). 기본 필터에서는 타일이 1/2지만 요약은 2/4다
+    const high = tier(5.8, 1, 2);
+    const low = tier(5.8, 1, 2, "하");
+    serve([{ ...high, total: 4, recorded: 2, s: 2, entries: [...high.entries, ...low.entries] }], { status: "READY", tier: 5.8 });
+    renderView();
+    const card = await screen.findByRole("region", { name: "내 서열표 요약" });
+    expect(card).toHaveTextContent("기록 2 / 4곡");
+    expect(card).toHaveTextContent("EXC 0, FC 0, SS 0, S+ 0, S 2, S 미만 0"); // 막대의 읽는 글자
+    expect(screen.getByRole("link", { name: /^5\.8 1\/2/ })).toBeInTheDocument();
+    const open = within(card).getByRole("link", { name: /5\.8 폴더 열기/ });
+    expect(open).toHaveAttribute("href", "/table/folder/5.8");
+    fireEvent.click(open);
+    expect(readTableReturn()).toMatchObject({ query: "", unfolded: false }); // `←`로 돌아올 자리를 기억한다
+  });
+
+  it("평균 옆 `?` 하나에 평균 설명과 막대 설명이 함께 있다", async () => {
+    serve([tier(5.8, 1, 2)], { status: "READY", tier: 5.8 });
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: "내 평균 난이도와 막대 설명 보기" }));
+    const box = screen.getByRole("dialog");
+    expect(box).toHaveTextContent("내 레이팅 목록에 들어 있는 곡들의 서열표 기준 난이도를 평균낸 값입니다.");
+    expect(box).toHaveTextContent("막대는 단계별 기록 비율입니다. 타일을 누르면 해당 난이도 폴더로 이동합니다.");
+  });
+
+  it("기록이 없으면 요약 카드가 시작 안내와 5.0 폴더 링크가 되고 막대는 없다", async () => {
+    serve([tier(5.0, 0, 2), tier(5.1, 0, 2)]);
+    renderView(0);
+    const card = await screen.findByRole("region", { name: "내 서열표 요약" });
+    expect(card).toHaveTextContent("처음이라면 5.0부터 시작하는 것을 추천합니다");
+    expect(within(card).getByRole("link", { name: /5\.0 폴더 열기/ })).toHaveAttribute("href", "/table/folder/5.0");
+    expect(card.querySelector("[data-stage-bar]")).toBeNull();
+    expect(within(card).getByRole("button", { name: "막대 설명 보기" })).toBeInTheDocument();
+  });
+
+  describe("검색 아이콘", () => {
+    const icon = () => screen.getByRole("button", { name: "서열표 곡 검색" });
+
+    it("누르면 검색칸이 펼쳐지고 초점이 들어간다. 빈칸이면 다시 눌러 접고, 글자가 있으면 접지 않는다", async () => {
       serve([tier(5.8, 1, 2)]);
-      const first = renderView();
-      expect(await screen.findByText(tip)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "닫기" }));
-      expect(screen.queryByText(tip)).toBeNull();
-      expect(localStorage.getItem(TIP_SEEN_KEY)).toBe("1");
-      first.unmount();
-
       renderView();
       await screen.findByRole("list", { name: "난이도 목록" });
-      expect(screen.queryByText(tip)).toBeNull();
+      expect(screen.queryByLabelText("곡 검색어")).toBeNull();
+      expect(icon()).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(icon());
+      expect(icon()).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByLabelText("곡 검색어")).toHaveFocus();
+      fireEvent.click(icon());
+      expect(screen.queryByLabelText("곡 검색어")).toBeNull();
+
+      fireEvent.click(icon());
+      fireEvent.change(screen.getByLabelText("곡 검색어"), { target: { value: "네온" } });
+      icon().focus();
+      fireEvent.click(icon());
+      expect(screen.getByLabelText("곡 검색어")).toHaveValue("네온");
+      expect(screen.getByLabelText("곡 검색어")).toHaveFocus();
     });
 
-    it("저장소를 읽거나 쓰지 못해도 화면은 정상이다 (읽기 실패면 안내가 보이고, 닫으면 이번 화면에서는 닫힌다)", async () => {
-      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-        throw new Error("blocked");
-      });
-      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-        throw new Error("blocked");
-      });
+    it("넓은 화면의 고정 버튼도 접힌 검색칸을 펼치고 초점을 옮긴다", async () => {
       serve([tier(5.8, 1, 2)]);
       renderView();
-      expect(await screen.findByText(tip)).toBeInTheDocument();
-      expect(screen.getByRole("list", { name: "난이도 목록" })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "닫기" }));
-      expect(screen.queryByText(tip)).toBeNull();
+      await screen.findByRole("list", { name: "난이도 목록" });
+      fireEvent.click(screen.getByRole("button", { name: "곡 검색" }));
+      expect(screen.getByLabelText("곡 검색어")).toHaveFocus();
+      expect(screen.getAllByRole("button", { name: "곡 검색" })).toHaveLength(1);
     });
   });
 });

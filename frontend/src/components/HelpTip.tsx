@@ -24,7 +24,21 @@ const GUTTER = 16; // 화면 좌우 여백(px)
  * 문구는 `title`, `body`, `ariaLabel`로 받는다. 같은 문구를 쓰는 곳은 `AverageLevelHelp`처럼 한 번 감싸서 쓰고,
  * 곳마다 문구를 따로 두지 않는다.
  */
-export function HelpTip({ title, body, ariaLabel }: { title: string; body: string; ariaLabel: string }) {
+export function HelpTip({
+  title,
+  body,
+  ariaLabel,
+  more,
+}: {
+  title: string;
+  body: string;
+  ariaLabel: string;
+  /**
+   * 같은 상자에 이어 적는 두 번째 설명.
+   * 좁은 카드에 `?`를 두 개 두면 44px 누르는 영역이 겹쳐서 하나로 모을 때 쓴다.
+   */
+  more?: { title: string; body: string };
+}) {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ left: number; width: number; arrow: number } | null>(null);
@@ -108,6 +122,12 @@ export function HelpTip({ title, body, ariaLabel }: { title: string; body: strin
           />
           <span className="text-[13px] font-bold text-fg">{title}</span>
           <span className="text-xs leading-relaxed text-fg-sub">{body}</span>
+          {more ? (
+            <>
+              <span className="mt-1 text-[13px] font-bold text-fg">{more.title}</span>
+              <span className="text-xs leading-relaxed text-fg-sub">{more.body}</span>
+            </>
+          ) : null}
           <button
             type="button"
             onClick={() => {

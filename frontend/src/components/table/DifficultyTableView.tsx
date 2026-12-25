@@ -2,16 +2,18 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { AverageLevelHelp } from "@/components/HelpTip";
+import { flushSync } from "react-dom";
+import { SearchFocusButton } from "@/components/SearchFocusButton";
 import { ScrollTopButton } from "@/components/ScrollTopButton";
 import { TableCredit } from "@/components/TableCredit";
 import { SongCreateButton } from "@/components/songs/SongCreateButton";
 import { HiddenChartsNotice } from "@/components/table/HiddenChartsNotice";
 import { TableFilterPanel } from "@/components/table/TableFilterPanel";
-import { TableSearch } from "@/components/table/TableSearch";
+import { TableOverviewCard, type TableOverview } from "@/components/table/TableOverviewCard";
+import { TABLE_SEARCH_INPUT_ID, TableSearch } from "@/components/table/TableSearch";
+import { TableToolbar } from "@/components/table/TableToolbar";
 import { PatternGridView } from "@/components/table/PatternGridView";
 import { TierTileGrid, type TierTile } from "@/components/table/TierTileGrid";
-import { TableTip } from "@/components/table/TableTip";
 import { ApiError } from "@/lib/api";
 import { tableNameLabel } from "@/lib/chart-labels";
 import {
@@ -27,19 +29,34 @@ import {
 import { fetchMyPlayLevel, skillKeys } from "@/lib/rating";
 import { DEFAULT_VIEW_STATE, viewStateToQuery, type TableViewState } from "@/lib/table-view-state";
 import { hiddenCharts } from "@/lib/table-hidden";
-import { averageTenth, defaultOrder, type TileOrder } from "@/lib/table-tiles";
+import { averageTenth, defaultOrder, layoutTiles, type TileOrder } from "@/lib/table-tiles";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { isLoggedInViewer } from "@/lib/viewer";
 import { useTranslations } from "next-intl";
+import type { TierGroupResponse } from "@/lib/api-types";
 import type { Translator } from "@/i18n/translator";
+
+/** 처음 하는 사람에게 권하는 난이도. 시작 안내 문구(`Table.tilesStartHint`)의 숫자와 같다 */
+const START_TIER = 5.0;
 
 function errorMessage(error: unknown, t: Translator): string {
   return error instanceof ApiError ? error.message : t("Table.loadFailed");
 }
 
+/** 묶음들의 기록 수와 단계별 개수를 모두 더한다 */
+function sumOverview(groups: readonly TierGroupResponse[]): TableOverview {
+  const sum: TableOverview = { total: 0, recorded: 0, exc: 0, fc: 0, ss: 0, sPlus: 0, s: 0, belowS: 0 };
+  const keys = Object.keys(sum) as (keyof TableOverview)[];
+  for (const group of groups) for (const key of keys) sum[key] += group[key];
+  return sum;
+}
+
 /**
  * 서열표 첫 화면(2026-11-05 개편). 난이도 묶음을 타일 격자로 보여 주고, 타일을 누르면 그 난이도 폴더(/table/folder/{tier})로 간다.
  * 채보 줄·묶음 펼침·페이지는 이 화면에 없다(폴더 화면이 맡는다).
+ *
+ * 순서(2026-12-25 개정): 제공 표기 한 줄 → 요약 카드 → 버튼 한 줄(검색·정렬·필터는 아이콘) → 숨김 안내 → 타일.
+ * 타일이 휴대폰 첫 화면에 들어오게 하려고 큰 제목과 첫 방문 안내 상자를 없앴다. 그 설명은 요약 카드의 `?`에 있다.
  *
  * 데이터: 난이도 바로가기와 같은 "서열표 전체 묶음"(allGroupsKey)을 한 번 받아 쓴다. 필터(추천·속성)는 서버에 다시 묻지 않고
  * 받아 둔 채보에 화면에서 적용해 타일 숫자(n/전체)를 다시 센다(filterTierGroup). 그래서 필터를 바꿔도 요청이 늘지 않는다.
@@ -74,6 +91,12 @@ export function DifficultyTableView({
   );
   const { filters } = view;
   const [filtersOpen, setFiltersOpen] = useState(false); // 필터 패널은 버튼으로 연다(처음에는 접혀 있다)
+  const [searchOpen, setSearchOpen] = useState(false); // 검색칸은 아이콘으로 연다
+  const searchTextRef = useRef(""); // 지금 입력된 검색어. 글자가 있으면 접지 않는다(누를 때만 읽어서 state가 아니다)
+  const unfoldedRef = useRef(false); // 타일의 먼 난이도를 펴 두었는지(`폴더 열기`가 돌아올 자리를 기억할 때 읽는다)
+  const rememberUnfolded = useCallback((unfolded: boolean) => {
+    unfoldedRef.current = unfolded;
+  }, []);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const loggedIn = isLoggedInViewer(userId);
 
@@ -100,8 +123,8 @@ export function DifficultyTableView({
   const average = playLevel.data?.status === "READY" && playLevel.data.tier !== null ? averageTenth(playLevel.data.tier) : null;
 
   const decided = useMemo(() => (allGroups.data ? decidedGroups(allGroups.data) : []), [allGroups.data]);
-  // 기록한 채보 수(필터와 무관한 내 전체 기록). 맨 위 줄의 `기록 n곡`과 "기록 없음" 판단에 쓴다
-  const recordedTotal = decided.reduce((sum, g) => sum + g.recorded, 0);
+  // 필터와 무관한 내 전체 기록. 요약 카드의 숫자·막대와 "기록 없음" 판단에 쓴다
+  const overview = useMemo(() => sumOverview(decided), [decided]);
   // 타일: 곡이 있는 난이도만(필터를 적용한 뒤 0개인 난이도는 타일을 만들지 않는다). 미정 묶음은 decidedGroups가 이미 뺐다
   const tiles = useMemo<TierTile[]>(
     () =>
@@ -127,6 +150,19 @@ export function DifficultyTableView({
     filterButtonRef.current?.focus({ preventScroll: true });
   }
 
+  // flushSync: 검색칸을 바로 그려야 같은 누름 안에서 포커스를 줄 수 있다(iOS는 누름이 끝난 뒤의 포커스로는 키보드를 올리지 않는다)
+  function openSearch() {
+    flushSync(() => setSearchOpen(true));
+  }
+  function toggleSearch() {
+    if (searchOpen && searchTextRef.current === "") {
+      setSearchOpen(false);
+      return;
+    }
+    openSearch();
+    document.getElementById(TABLE_SEARCH_INPUT_ID)?.focus();
+  }
+
   if (tables.isPending) {
     return <p className="text-sm text-fg-sub">{t("Common.loading")}</p>;
   }
@@ -143,24 +179,28 @@ export function DifficultyTableView({
 
   const order: TileOrder = view.order ?? defaultOrder(average !== null);
   const waiting = allGroups.isPending || (loggedIn && playLevel.isPending); // 평균이 늦게 도착하면 타일 배치(접힘)가 바뀌므로 둘 다 기다린다
+  // 정렬을 직접 고른 적이 있을 때만 순서를 글자로 보인다(기본 순서는 타일 숫자로 알 수 있다)
+  const orderText = view.order !== null ? t("Table.orderNow", { order: t(order === "hard" ? "Table.tilesOrderHard" : "Table.tilesOrderEasy") }) : null;
+  // 속성별 화면은 열이 속성이라 속성 필터를 쓰지 않는다(D93). 그래서 개수에도 넣지 않는다
+  const filterCount = (filters.recommend.length > 0 ? 1 : 0) + (view.mode === "folder" && filters.pattern.length > 0 ? 1 : 0);
+  // `폴더 열기`: 평균이 있으면 평균 타일의 난이도, 시작 안내면 5.0(안내 문구의 난이도). 지금 타일이 없으면 링크를 두지 않는다
+  const openTier =
+    average !== null
+      ? layoutTiles(tiles, average, order).averageTier
+      : overview.recorded === 0 && tiles.some((tile) => tile.tier === START_TIER)
+        ? START_TIER
+        : null;
+  const query = viewStateToQuery(view);
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3">
-        {/* min-w-0: 제목·출처 줄이 `곡 등록` 버튼 옆에서 줄어들 수 있게 한다(없으면 좁은 폭·큰 글꼴에서 버튼이 화면 밖으로 밀려난다, D101) */}
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-fg">{tableNameLabel(table.name, t)}</h1>
-          {/* 출처(TableCredit)가 문단(p)을 그린다.
-              p 안에 p를 넣으면 브라우저가 문단을 끊어 화면이 어긋나므로 바깥은 div로 둔다. */}
-          <div className="mt-1 text-xs text-fg-dim">
-            {t("Table.patternBasis")} · <TableCredit className="inline" />
-          </div>
-        </div>
+    <div className="flex flex-col gap-2.5">
+      {/* 화면 제목은 탭(`서열표`)이 보여 주므로 화면 읽기용으로만 둔다 */}
+      <h1 className="sr-only">{tableNameLabel(table.name, t)}</h1>
+      {/* min-w-0: 출처 줄이 `곡 등록` 버튼 옆에서 줄어들 수 있게 한다(없으면 좁은 폭·큰 글꼴에서 버튼이 화면 밖으로 밀려난다, D101) */}
+      <div className="flex items-center justify-between gap-3">
+        <TableCredit short tall className="min-w-0 text-xs text-fg-sub" />
         {/* ROOT·ADMIN만: 곡과 채보를 등록하면서 이 서열표에도 추가한다 */}
         {canRegister ? <SongCreateButton tableId={table.id} /> : null}
       </div>
-
-      {/* 곡 검색: 한 줄 크기 검색창 + 결과(누르면 곡 상세로). 좌측 하단 고정 버튼은 이 검색창으로 포커스를 옮긴다 */}
-      <TableSearch userId={userId} groups={allGroups.data && decidedGroups(allGroups.data)} />
 
       {allGroups.isError ? (
         <ErrorRetry onRetry={() => void allGroups.refetch()} retrying={allGroups.isFetching}>
@@ -170,92 +210,68 @@ export function DifficultyTableView({
         <p className="text-sm text-fg-sub">{t("Common.loading")}</p>
       ) : (
         <>
-          {/* 맨 위 한 줄: 평균이 있으면 `5.8 내 평균 난이도 · 기록 43곡`, 기록이 없거나 비로그인이면 시작 안내, 기록은 있는데 평균 근거가 모자라면 기록 수만 */}
-          <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-fg-sub">
-            {average !== null ? (
-              <>
-                <span className="font-num text-3xl font-bold leading-none text-fg">{average.toFixed(1)}</span>
-                <span>{t("Table.tilesMyAverage")}</span>
-                <AverageLevelHelp />
-                <span aria-hidden="true">·</span>
-                <span>{t("Table.tilesRecordedCount", { count: recordedTotal })}</span>
-              </>
-            ) : recordedTotal > 0 ? (
-              <span>{t("Table.tilesRecordedCount", { count: recordedTotal })}</span>
-            ) : (
-              <span className="break-keep text-base font-semibold text-fg">{t("Table.tilesStartHint")}</span>
-            )}
-          </p>
+          <TableOverviewCard
+            overview={overview}
+            average={average}
+            openTier={openTier}
+            returnState={() => ({ query, unfolded: view.mode === "folder" && unfoldedRef.current })}
+          />
 
-          {view.mode === "folder" ? <TableTip /> : null}
-
-          {/* 보기 방식 전환(폴더 | 속성별)은 왼쪽, 순서(폴더 화면만)와 필터는 오른쪽. 선택은 주소(view=pattern)에 남아 폴더 상세에서 돌아와도 유지된다 */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div role="group" aria-label={t("Table.viewLabel")} className="inline-flex rounded-lg border border-line bg-table-head p-0.5">
-              {(["folder", "pattern"] as const).map((value) => {
-                const on = view.mode === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => updateView({ mode: value })}
-                    className={`min-h-[34px] rounded-lg px-3 py-0.5 text-sm ${on ? "bg-card font-bold text-fg shadow-sm ring-1 ring-chip-line" : "text-fg-dim hover:text-fg"}`}
-                  >
-                    {t(value === "folder" ? "Table.viewFolder" : "Table.viewPattern")}
-                  </button>
-                );
-              })}
+          {/* 보기 방식·정렬은 주소에 남아 폴더 상세에서 돌아와도 유지된다 */}
+          <TableToolbar
+            mode={view.mode}
+            onModeChange={(mode) => updateView({ mode })}
+            searchOpen={searchOpen}
+            onSearch={toggleSearch}
+            order={order}
+            onOrderChange={(next) => updateView({ order: next })}
+            filterCount={filterCount}
+            filtersOpen={filtersOpen}
+            onFilters={() => setFiltersOpen((open) => !open)}
+            filterButtonRef={filterButtonRef}
+          />
+          {searchOpen ? (
+            <div id="table-search">
+              <TableSearch
+                userId={userId}
+                groups={decided}
+                onTextChange={(text) => {
+                  searchTextRef.current = text;
+                }}
+              />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div role="group" aria-label={t("Table.tilesOrderLabel")} className="inline-flex rounded-lg border border-line bg-table-head p-0.5">
-                {(["hard", "easy"] as const).map((value) => {
-                  const on = order === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => updateView({ order: value })}
-                      className={`min-h-[34px] rounded-lg px-3 py-0.5 text-sm ${on ? "bg-card font-bold text-fg shadow-sm ring-1 ring-chip-line" : "text-fg-dim hover:text-fg"}`}
-                    >
-                      {t(value === "hard" ? "Table.tilesOrderHard" : "Table.tilesOrderEasy")}
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                ref={filterButtonRef}
-                type="button"
-                aria-expanded={filtersOpen}
-                aria-controls="table-filters"
-                onClick={() => setFiltersOpen((open) => !open)}
-                className="flex min-h-[34px] items-center gap-1.5 rounded-lg border border-ctl bg-card px-3 text-sm text-fg hover:bg-table-head"
-              >
-                {t("Songs.filter")}
-                <span aria-hidden="true">{filtersOpen ? "▴" : "▾"}</span>
-              </button>
-            </div>
-          </div>
+          ) : (
+            // 넓은 화면의 왼쪽 아래 고정 버튼: 접혀 있으면 펼친 뒤 포커스를 옮긴다
+            <SearchFocusButton targetId={TABLE_SEARCH_INPUT_ID} onBeforeFocus={openSearch} />
+          )}
           {filtersOpen ? (
             <div id="table-filters" className="motion-reveal flex flex-col gap-2 rounded-2xl border border-line bg-card p-4 md:flex-row md:flex-wrap md:items-center md:gap-x-5 md:gap-y-2">
               <TableFilterPanel filters={filters} onChange={changeFilter} hidePattern={view.mode === "pattern"} />
+              <p className="break-keep text-xs text-fg-dim md:w-full">{t("Table.patternBasis")}</p>
             </div>
           ) : null}
 
-          {hidden ? <HiddenChartsNotice hidden={hidden} onShowAll={() => showAllCharts(hidden.clear)} /> : null}
+          <HiddenChartsNotice hidden={hidden} orderText={orderText} onShowAll={() => (hidden ? showAllCharts(hidden.clear) : undefined)} />
 
           {view.mode === "pattern" ? (
             decided.length === 0 ? (
               <p className="text-sm text-fg-sub">{t("Songs.noMatch")}</p>
             ) : (
-              <PatternGridView groups={decided} filters={filters} average={average} order={order} returnQuery={viewStateToQuery(view)} />
+              <PatternGridView groups={decided} filters={filters} average={average} order={order} returnQuery={query} />
             )
           ) : tiles.length === 0 ? (
             <p className="text-sm text-fg-sub">{t("Songs.noMatch")}</p>
           ) : (
             // key: 순서나 필터가 바뀌면 접힘 상태를 처음(접힘)으로 돌린다
-            <TierTileGrid key={`${order}|${filters.recommend.join()}|${filters.pattern.join()}`} tiles={tiles} average={average} order={order} label={t("Table.tierList")} returnQuery={viewStateToQuery(view)} />
+            <TierTileGrid
+              key={`${order}|${filters.recommend.join()}|${filters.pattern.join()}`}
+              tiles={tiles}
+              average={average}
+              order={order}
+              label={t("Table.tierList")}
+              returnQuery={query}
+              onUnfoldedChange={rememberUnfolded}
+            />
           )}
         </>
       )}
