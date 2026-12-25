@@ -1,4 +1,4 @@
-import { StageBadge } from "@/components/table/StageBadge";
+import { StageCells } from "@/components/mypage/StageCells";
 import { StageBar } from "@/components/table/StageBar";
 import type { OverallStages } from "@/lib/my-page";
 import { useTranslations } from "next-intl";
@@ -8,37 +8,25 @@ function percent(part: number, whole: number): number {
 }
 
 /**
- * 전체 달성 현황: 전체 채보 중 내 기록이 EXC / FC / SS / S+ / S / S 미만으로 얼마나 있는지 한 줄 막대와 개수로 보여 준다.
+ * 전체 달성 현황: 전체 채보 중 내 기록이 EXC / FC / SS / S+ / S / S 미만으로 얼마나 있는지 막대와 6칸 한 줄로 보여 준다.
  * 홈의 서열표 진행도와 같은 막대·색을 쓴다(색 값은 globals.css). 막대는 장식이고 같은 숫자가 글자로 있다.
+ * 제목은 탭 바로 아래라 화면 읽기용으로만 둔다(2026-12-25, 시안 stats-3 B안).
  */
 export function OverallStageCard({ stages }: { stages: OverallStages }) {
-  const t = useTranslations();
-  const counts = [
-    { stage: "EXC", count: stages.exc },
-    { stage: "FC", count: stages.fc },
-    { stage: "SS", count: stages.ss },
-    { stage: "S+", count: stages.sPlus },
-    { stage: "S", count: stages.s },
-  ] as const;
+  const t = useTranslations("MyPage");
   return (
-    <section aria-label={t("MyPage.overallTitle")} className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4">
-      <h2 className="font-num text-[17px] font-bold text-fg">{t("MyPage.overallTitle")}</h2>
-      <p className="text-sm text-fg-sub">
-        {t.rich("MyPage.recordedOverall", { n: (c) => <span className="font-num font-semibold text-fg">{c}</span>, recorded: stages.recorded, total: stages.total })}
-        <span className="ml-2 font-num text-xs text-fg-dim">{percent(stages.recorded, stages.total)}%</span>
+    <section aria-label={t("overallTitle")} className="rounded-2xl border border-line bg-card px-4 py-3.5">
+      <h2 className="sr-only">{t("overallTitle")}</h2>
+      <p className="flex items-baseline gap-2 text-[13px] text-fg-sub">
+        {t.rich("overallCount", {
+          n: (c) => <span className="font-num text-[26px] font-bold leading-none text-fg">{c}</span>,
+          recorded: stages.recorded,
+          total: stages.total,
+        })}
+        <span className="ml-auto font-num text-[15px] font-bold text-fg">{percent(stages.recorded, stages.total)}%</span>
       </p>
-      <StageBar counts={stages} total={stages.total} className="h-2.5" motionKey="mypage-overall-stage" />
-      <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-        {counts.map((c) => (
-          <li key={c.stage} className={c.count === 0 ? "opacity-60" : undefined}>
-            {/* 단계 배지에는 글자가 같이 있어 색만으로 구분하지 않는다 */}
-            <StageBadge stage={c.stage} /> <span className="font-num text-fg-sub">{c.count}</span>
-          </li>
-        ))}
-        <li className="text-fg-dim">
-          {t.rich("MyPage.belowS", { n: (c) => <span className="font-num text-fg-sub">{c}</span>, count: stages.belowS })}
-        </li>
-      </ul>
+      <StageBar counts={stages} total={stages.total} className="stage-track mb-2.5 mt-[11px] h-2" motionKey="mypage-overall-stage" />
+      <StageCells counts={stages} />
     </section>
   );
 }

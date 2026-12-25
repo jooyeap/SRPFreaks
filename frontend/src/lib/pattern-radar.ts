@@ -3,7 +3,7 @@ import { FOLDER_PATTERNS, splitByPattern, type FolderPatternKey } from "@/lib/fo
 import { polarPoint, type Point } from "@/lib/rival-charts";
 
 /**
- * 마이페이지 통계 탭의 속성별 달성률(D127): 내 기록만으로 속성별 평균·곡 수를 보여 주는 레이더와 막대.
+ * 마이페이지 통계 탭의 속성별 달성률(D127): 내 기록만으로 속성별 평균·곡 수를 보여 주는 레이더와 줄.
  * 왜 클라이언트에서 계산하나: 서열표 전체 채보(entries)에 속성과 내 기록이 이미 있어서 새 API가 필요 없다.
  * 속성 묶는 규칙은 folder-pattern-stats.ts 한 곳을 그대로 쓴다(복합(단일)은 복합에 센다, D115).
  * 다른 유저의 값(같은 티어 평균 등)은 어디에도 쓰지 않는다.
@@ -41,12 +41,6 @@ export function patternStats(groups: readonly TierGroupResponse[]): PatternStat[
     const played = group?.recorded ?? 0;
     return { key, played, average: group?.averageRecorded ?? null, few: played < FEW_PLAYED_LIMIT };
   });
-}
-
-/** 막대 길이 비율 0~1: 가장 많이 친 속성이 1이다. 아무도 안 쳤으면 모두 0. */
-export function barRatios(stats: readonly PatternStat[]): number[] {
-  const max = Math.max(0, ...stats.map((s) => s.played));
-  return stats.map((s) => (max > 0 ? s.played / max : 0));
 }
 
 /**
