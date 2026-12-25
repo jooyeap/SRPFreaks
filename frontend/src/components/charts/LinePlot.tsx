@@ -38,7 +38,7 @@ export function LinePlot({
   yTicks: readonly { y: number; text: string }[];
   xLabels: readonly { key: string; x: number; text: string }[];
   /** 이름이 있는 점선(예: 티어 경계) */
-  guides?: readonly { key: string; y: number; text: string }[];
+  guides?: readonly { key: string; y: number; text: string; side?: "left" | "right" }[];
   /** 점이 많을 때 점을 작게 그린다 */
   dense?: boolean;
 }) {
@@ -54,7 +54,7 @@ export function LinePlot({
         ))}
         {guides.map((guide) => (
           <div key={guide.key} data-plot-guide={guide.key} className="absolute inset-x-0 border-t border-dashed border-fg-dim" style={{ bottom: bottom(guide.y) }}>
-            <span className="absolute bottom-1 left-0.5 whitespace-nowrap bg-card/80 font-sans">{guide.text}</span>
+            <span className={`absolute bottom-1 whitespace-nowrap font-sans ${guide.side === "right" ? "right-0.5" : "left-0.5"}`}>{guide.text}</span>
           </div>
         ))}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">

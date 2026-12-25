@@ -210,7 +210,7 @@ export function RatingView({
         ) : tab === "candidates" ? (
           <RatingCandidates userId={userId} />
         ) : tab === "history" ? (
-          <SkillSnapshotPanel userId={userId} />
+          <SkillSnapshotPanel userId={userId} current={data.totalScore} />
         ) : (
           <PlayResultLog userId={userId} />
         )}
