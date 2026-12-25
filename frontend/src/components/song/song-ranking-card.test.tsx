@@ -55,7 +55,7 @@ describe("SongRankingCard", () => {
     fetchMock.mockResolvedValue(json(response()));
     renderCard();
 
-    expect(await screen.findByText("내 순위 7위 / 공개 유저 18명")).toBeInTheDocument();
+    expect(await screen.findByText("내 순위 7위 / 18명")).toBeInTheDocument();
     const rows = screen.getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(within(rows[0]).getByText("1위")).toBeInTheDocument();
@@ -137,7 +137,7 @@ describe("SongRankingCard", () => {
   it("상위 3개만 요청한다(size=3, 첫 페이지)", async () => {
     fetchMock.mockResolvedValue(json(response()));
     renderCard();
-    await screen.findByText("내 순위 7위 / 공개 유저 18명");
+    await screen.findByText("내 순위 7위 / 18명");
 
     const url = String(fetchMock.mock.calls[0][0]);
     expect(url).toContain(`/difficulties/${CHART}/ranking`);
@@ -172,7 +172,7 @@ describe("SongRankingCard", () => {
     );
     renderCard();
 
-    expect(await screen.findByText("내 순위 2위 / 공개 유저 18명")).toBeInTheDocument();
+    expect(await screen.findByText("내 순위 2위 / 18명")).toBeInTheDocument();
     expect(screen.queryByTestId("my-ranking-row")).not.toBeInTheDocument();
     const mineRow = screen.getAllByRole("listitem")[1];
     expect(mineRow).toHaveAttribute("aria-current", "true");
@@ -252,13 +252,13 @@ describe("SongRankingCard", () => {
     expect(await screen.findByText(/순위를 불러오지 못했습니다/)).toBeInTheDocument();
     fetchMock.mockResolvedValueOnce(json(response()));
     screen.getByRole("button", { name: "다시 시도" }).click();
-    await waitFor(() => expect(screen.getByText("내 순위 7위 / 공개 유저 18명")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("내 순위 7위 / 18명")).toBeInTheDocument());
   });
 
   it("기록한 공개 유저가 있으면 맨 아래에 `전체 순위` 링크가 있고 전체 순위 화면(곡 id·채보 id가 든 주소)으로 간다", async () => {
     fetchMock.mockResolvedValue(json(response()));
     renderCard();
-    await screen.findByText("내 순위 7위 / 공개 유저 18명");
+    await screen.findByText("내 순위 7위 / 18명");
 
     expect(screen.getByRole("link", { name: "전체 순위" })).toHaveAttribute("href", `/songs/${SONG}/ranking?chart=${CHART}`);
     expect(screen.getByRole("link", { name: "전체 순위" })).toHaveClass("-mx-4", "min-h-[46px]"); // 카드 맨 아래 한 줄 전체

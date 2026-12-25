@@ -15,6 +15,7 @@ import {
 } from "@/lib/detail-nav";
 import { DETAIL_SWIPE_RULES, type SwipeDirection } from "@/lib/folder-nav";
 import { fetchFolderCharts, songListDetailHref, songListKeys, EMPTY_SONG_FILTERS } from "@/lib/song-list";
+import { DEFAULT_SONG_DETAIL_TAB, withSongDetailTab, type SongDetailTab } from "@/lib/song-detail-tab";
 import type { SongDetailOrigin } from "@/lib/songs";
 import { useSwipeNav } from "@/lib/use-swipe-nav";
 
@@ -35,6 +36,7 @@ export function useDetailNav({
   userId,
   groups,
   swipeEnabled,
+  tab = DEFAULT_SONG_DETAIL_TAB,
 }: {
   origin: SongDetailOrigin;
   chartId: number | null;
@@ -42,6 +44,8 @@ export function useDetailNav({
   groups: readonly TierGroupResponse[] | null;
   /** 이 화면의 열린 창 상태 등 렌더에서 아는 끄기 조건의 반대 */
   swipeEnabled: boolean;
+  /** 지금 보는 탭. 이전/다음 곡에서도 같은 탭을 이어 본다(서열표 폴더가 옆 폴더로 탭을 이어 가는 것과 같다) */
+  tab?: SongDetailTab;
 }) {
   const router = useRouter();
   // 서버 렌더에는 sessionStorage가 없으므로 서버 값은 null, 브라우저에서 읽은 값으로 바뀐다
@@ -76,9 +80,10 @@ export function useDetailNav({
       } catch {
         // 스크롤을 못 올려도 이동은 한다
       }
-      router.replace(origin === "table" ? tableDetailHref({ songId, songDifficultyId: nextChartId }) : songListDetailHref({ songId, songDifficultyId: nextChartId }));
+      const target = { songId, songDifficultyId: nextChartId };
+      router.replace(withSongDetailTab(origin === "table" ? tableDetailHref(target) : songListDetailHref(target), tab));
     },
-    [router, origin],
+    [router, origin, tab],
   );
 
   /** 처음/끝이면 아무 일도 하지 않는다(바에서는 막힌 칸이고, 스와이프는 무반응이다). 이동했으면 true */

@@ -91,12 +91,10 @@ describe("RatingCutlineCard", () => {
     renderCard();
 
     const el = await card();
-    expect(el).toHaveTextContent("단일 · 15/15곡");
-    expect(el).toHaveTextContent("90.00% · 282.67 · 3위");
+    expect(el).toHaveTextContent("단일 15/15곡");
+    expect(el).toHaveTextContent("단일 3위 · 내 점수 282.67 · 커트라인 점수 240.00");
     expect(el).toHaveTextContent("커트라인 80.01%까지 9.99% 여유가 있습니다.");
     // 커트라인 점수는 필요 달성률(80.01%)과 같은 기준이다: 이 채보를 뺀 나머지 중 마지막 곡의 점수(240.00 = 달성률 80.00%의 점수). 내 점수(282.67)가 아니다
-    expect(el).toHaveTextContent("커트라인 점수240.00");
-    expect(el).not.toHaveTextContent("커트라인 점수282.67");
     // 진행 막대는 없다(항상 거의 가득 차 뜻을 알 수 없다는 피드백으로 삭제)
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(el).not.toHaveTextContent("목록에 들어가려면");
@@ -131,7 +129,7 @@ describe("RatingCutlineCard", () => {
     renderCard();
 
     const el = await card();
-    expect(el).toHaveTextContent("70.00% · 210.00 · 목록 밖");
+    expect(el).toHaveTextContent("단일 목록 밖 · 내 점수 210.00 · 커트라인 점수 240.00");
     expect(el).toHaveTextContent("목록에 들어가려면 80.01% 이상(+10.01%)");
     expect(screen.getByLabelText("목표 달성률")).toHaveValue("8001");
   });
@@ -141,7 +139,8 @@ describe("RatingCutlineCard", () => {
     renderCard();
 
     const el = await card();
-    expect(el).toHaveTextContent("기록 없음");
+    expect(el).toHaveTextContent("단일 기록 없음");
+    expect(el).not.toHaveTextContent("내 점수");
     expect(el).toHaveTextContent("목록에 들어가려면 80.01% 이상");
     expect(el).not.toHaveTextContent("(+");
     expect(screen.getByLabelText("목표 달성률")).toHaveValue("8001");
@@ -184,13 +183,13 @@ describe("RatingCutlineCard", () => {
     renderCard();
     await card();
 
-    fireEvent.click(screen.getByRole("button", { name: "95%" }));
+    fireEvent.click(screen.getByRole("button", { name: "95" }));
 
     const el = await screen.findByText("단일 3위로 진입");
     expect(el).toBeInTheDocument();
     expect(achievementsRequested()).toContain("95.00");
     expect(screen.getByLabelText("목표 달성률")).toHaveValue("9500");
-    expect(screen.getByRole("button", { name: "95%" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "95" })).toHaveAttribute("aria-pressed", "true");
     const region = screen.getByRole("region", { name: "커트라인 · 목표 달성률" });
     expect(region).toHaveTextContent("+64.00 (848.00 → 912.00)");
     expect(region).toHaveTextContent("밀려나는 곡");
@@ -199,39 +198,24 @@ describe("RatingCutlineCard", () => {
     expect(region).toHaveTextContent("240.00");
   });
 
-  it("빠른 칩은 73·80·90·95 순서로 4개뿐이고 MAX 칩은 없다", async () => {
+  it("빠른 버튼은 95와 MAX 두 개이고 입력칸과 한 줄에 있다 (2026-12-25)", async () => {
     givenServer(response());
     renderCard();
     await card();
 
-    const chips = within(screen.getByRole("group", { name: "빠른 입력" })).getAllByRole("button");
-    expect(chips.map((b) => b.textContent)).toEqual(["73%", "80%", "90%", "95%"]);
-    expect(screen.queryByRole("button", { name: "MAX" })).not.toBeInTheDocument();
-  });
+    const group = screen.getByRole("group", { name: "빠른 입력" });
+    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["95", "MAX"]);
+    expect(group.parentElement).toContainElement(screen.getByLabelText("목표 달성률"));
 
-  it.each([
-    ["73%", "73.00", "7300"],
-    ["80%", "80.00", "8000"],
-    ["90%", "90.00", "9000"],
-  ])("%s 칩은 %s로 묻는다", async (label, requested, inputText) => {
-    givenServer(response());
-    renderCard();
-    await card();
-
-    fireEvent.click(screen.getByRole("button", { name: label }));
-
-    await waitFor(() => expect(achievementsRequested()).toContain(requested));
-    expect(screen.getByLabelText("목표 달성률")).toHaveValue(inputText);
-  });
-
-  it("MAX(100.00)는 칩이 없어도 직접 입력으로 묻는다", async () => {
-    givenServer(response());
-    renderCard();
-    await card();
-
-    fireEvent.change(screen.getByLabelText("목표 달성률"), { target: { value: "10000" } });
-
+    fireEvent.click(screen.getByRole("button", { name: "MAX" }));
     await waitFor(() => expect(achievementsRequested()).toContain("100.00"));
+    expect(screen.getByLabelText("목표 달성률")).toHaveValue("10000");
+  });
+
+  it("불러오는 동안 안내 한 줄을 보인다 (탭이 비어 보이지 않게)", () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    renderCard();
+    expect(screen.getByText("불러오는 중입니다.")).toBeInTheDocument();
   });
 
   it("못 들어가는 달성률이면 그렇게 알리고, 내 최고 기록보다 낮으면 변화가 없다고 알린다", async () => {
@@ -239,7 +223,7 @@ describe("RatingCutlineCard", () => {
     renderCard();
     await card();
 
-    fireEvent.click(screen.getByRole("button", { name: "80%" }));
+    fireEvent.change(screen.getByLabelText("목표 달성률"), { target: { value: "8000" } });
 
     expect(await screen.findByText("목록에 들어가지 못합니다.")).toBeInTheDocument();
     expect(screen.getByText("내 최고 기록보다 낮아 변화가 없습니다.")).toBeInTheDocument();
@@ -255,7 +239,7 @@ describe("RatingCutlineCard", () => {
     renderCard();
     await card();
 
-    fireEvent.click(screen.getByRole("button", { name: "90%" }));
+    fireEvent.click(screen.getByRole("button", { name: "95" }));
 
     expect(await screen.findByText("단일 3위")).toBeInTheDocument();
     expect(screen.queryByText(/로 진입/)).not.toBeInTheDocument();
