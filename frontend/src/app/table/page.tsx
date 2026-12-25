@@ -5,6 +5,7 @@ import { Suspense, useCallback, useMemo } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { LoginBanner } from "@/components/LoginBanner";
 import { SongTabs } from "@/components/songs/SongTabs";
+import { TablePageHead } from "@/components/table/TablePageHead";
 import { DifficultyTableView } from "@/components/table/DifficultyTableView";
 import { viewStateFromParams, viewStateToQuery, type TableViewState } from "@/lib/table-view-state";
 import { ANONYMOUS_VIEWER_ID } from "@/lib/viewer";
@@ -38,7 +39,10 @@ function TableContent() {
     return (
       <>
         <SongTabs current="table" />
-        <p className="text-sm text-fg-sub">{t("Common.loading")}</p>
+        <div className="flex flex-col gap-2.5">
+          <TablePageHead />
+          <p className="text-sm text-fg-sub">{t("Common.loading")}</p>
+        </div>
       </>
     );
   }

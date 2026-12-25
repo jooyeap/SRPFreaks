@@ -290,21 +290,36 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     fetchMock.mockResolvedValue(json([{ ...table, noteOption: "NORMAL" }]));
     renderView();
     expect(await screen.findByText("SRN+ 서열표가 아직 없습니다.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "서열표" })).toBeInTheDocument();
   });
 
   it("서버 오류는 서버가 준 문구로 알려 준다", async () => {
     fetchMock.mockResolvedValue(json({ code: "INTERNAL", message: "서버에 문제가 생겼습니다.", timestamp: "t" }, 500));
     renderView();
     expect(await screen.findByRole("alert")).toHaveTextContent("서버에 문제가 생겼습니다.");
+    expect(screen.getByRole("heading", { level: 1, name: "서열표" })).toBeInTheDocument();
   });
 
-  it("첫 방문 안내 상자와 큰 제목은 없고, 화면 제목은 화면 읽기용으로 남는다 (2026-12-25)", async () => {
+  it("서열표를 받기 전에도 제목과 제공 표기가 보인다 (2026-12-25)", () => {
+    fetchMock.mockReturnValue(new Promise<Response>(() => {}));
+    renderView();
+    expect(screen.getByRole("heading", { level: 1, name: "서열표" })).toBeInTheDocument();
+    expect(screen.getByText(/^서열표 제공/)).toBeInTheDocument();
+    expect(screen.getByText("불러오는 중입니다.")).toBeInTheDocument();
+  });
+
+  it("첫 방문 안내 상자는 없고, 보이는 제목 `서열표` 하나와 그 아래 제공 표기가 있다 (2026-12-25)", async () => {
     serve([tier(5.8, 1, 2)]);
     renderView();
     await screen.findByRole("list", { name: "난이도 목록" });
     expect(screen.queryByRole("note")).toBeNull();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveClass("sr-only");
-    expect(screen.getByText(/^서열표 제공/)).toBeInTheDocument();
+    const h1 = screen.getByRole("heading", { level: 1 }); // 하나만 있다
+    expect(h1).toHaveTextContent(/^서열표$/);
+    expect(h1).toHaveClass("text-xl", "font-semibold", "text-fg"); // 곡 목록 제목과 같은 모양
+    expect(h1).not.toHaveClass("sr-only");
+    const credit = screen.getByText(/^서열표 제공/);
+    expect(h1.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("SRN+ 서열표")).toHaveClass("sr-only"); // 표 이름은 화면 읽기용
     expect(screen.queryByText("속성은 SRN+ 옵션 사용 기준")).toBeNull(); // 필터 안에만 있다
   });
 

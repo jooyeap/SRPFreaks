@@ -5,10 +5,10 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { SearchFocusButton } from "@/components/SearchFocusButton";
 import { ScrollTopButton } from "@/components/ScrollTopButton";
-import { TableCredit } from "@/components/TableCredit";
 import { SongCreateButton } from "@/components/songs/SongCreateButton";
 import { HiddenChartsNotice } from "@/components/table/HiddenChartsNotice";
 import { TableFilterPanel } from "@/components/table/TableFilterPanel";
+import { TablePageHead } from "@/components/table/TablePageHead";
 import { TableOverviewCard, type TableOverview } from "@/components/table/TableOverviewCard";
 import { TABLE_SEARCH_INPUT_ID, TableSearch } from "@/components/table/TableSearch";
 import { TableToolbar } from "@/components/table/TableToolbar";
@@ -39,6 +39,9 @@ import type { Translator } from "@/i18n/translator";
 /** 처음 하는 사람에게 권하는 난이도. 시작 안내 문구(`Table.tilesStartHint`)의 숫자와 같다 */
 const START_TIER = 5.0;
 
+/** 화면 구역의 세로 간격. 불러오는 중·오류에서도 같은 간격이다 */
+const STACK = "flex flex-col gap-2.5";
+
 function errorMessage(error: unknown, t: Translator): string {
   return error instanceof ApiError ? error.message : t("Table.loadFailed");
 }
@@ -55,8 +58,8 @@ function sumOverview(groups: readonly TierGroupResponse[]): TableOverview {
  * 서열표 첫 화면(2026-11-05 개편). 난이도 묶음을 타일 격자로 보여 주고, 타일을 누르면 그 난이도 폴더(/table/folder/{tier})로 간다.
  * 채보 줄·묶음 펼침·페이지는 이 화면에 없다(폴더 화면이 맡는다).
  *
- * 순서(2026-12-25 개정): 제공 표기 한 줄 → 요약 카드 → 버튼 한 줄(검색·정렬·필터는 아이콘) → 숨김 안내 → 타일.
- * 타일이 휴대폰 첫 화면에 들어오게 하려고 큰 제목과 첫 방문 안내 상자를 없앴다. 그 설명은 요약 카드의 `?`에 있다.
+ * 순서(2026-12-25 개정): 제목과 제공 표기 → 요약 카드 → 버튼 한 줄(검색·정렬·필터는 아이콘) → 숨김 안내 → 타일.
+ * 타일이 휴대폰 첫 화면에 들어오게 하려고 첫 방문 안내 상자를 없앴다. 그 설명은 요약 카드의 `?`에 있다.
  *
  * 데이터: 난이도 바로가기와 같은 "서열표 전체 묶음"(allGroupsKey)을 한 번 받아 쓴다. 필터(추천·속성)는 서버에 다시 묻지 않고
  * 받아 둔 채보에 화면에서 적용해 타일 숫자(n/전체)를 다시 센다(filterTierGroup). 그래서 필터를 바꿔도 요청이 늘지 않는다.
@@ -164,17 +167,30 @@ export function DifficultyTableView({
   }
 
   if (tables.isPending) {
-    return <p className="text-sm text-fg-sub">{t("Common.loading")}</p>;
+    return (
+      <div className={STACK}>
+        <TablePageHead />
+        <p className="text-sm text-fg-sub">{t("Common.loading")}</p>
+      </div>
+    );
   }
   if (tables.isError) {
     return (
-      <ErrorRetry onRetry={() => void tables.refetch()} retrying={tables.isFetching}>
-        {errorMessage(tables.error, t)}
-      </ErrorRetry>
+      <div className={STACK}>
+        <TablePageHead />
+        <ErrorRetry onRetry={() => void tables.refetch()} retrying={tables.isFetching}>
+          {errorMessage(tables.error, t)}
+        </ErrorRetry>
+      </div>
     );
   }
   if (!table) {
-    return <p className="text-sm text-fg-sub">{t("Home.tableEmpty")}</p>;
+    return (
+      <div className={STACK}>
+        <TablePageHead />
+        <p className="text-sm text-fg-sub">{t("Home.tableEmpty")}</p>
+      </div>
+    );
   }
 
   const order: TileOrder = view.order ?? defaultOrder(average !== null);
@@ -191,15 +207,9 @@ export function DifficultyTableView({
         : null;
   const query = viewStateToQuery(view);
   return (
-    <div className="flex flex-col gap-2.5">
-      {/* 화면 제목은 탭(`서열표`)이 보여 주므로 화면 읽기용으로만 둔다 */}
-      <h1 className="sr-only">{tableNameLabel(table.name, t)}</h1>
-      {/* min-w-0: 출처 줄이 `곡 등록` 버튼 옆에서 줄어들 수 있게 한다(없으면 좁은 폭·큰 글꼴에서 버튼이 화면 밖으로 밀려난다, D101) */}
-      <div className="flex items-center justify-between gap-3">
-        <TableCredit short tall className="min-w-0 text-xs text-fg-sub" />
-        {/* ROOT·ADMIN만: 곡과 채보를 등록하면서 이 서열표에도 추가한다 */}
-        {canRegister ? <SongCreateButton tableId={table.id} /> : null}
-      </div>
+    <div className={STACK}>
+      {/* 버튼은 ROOT·ADMIN만: 곡과 채보를 등록하면서 이 서열표에도 추가한다 */}
+      <TablePageHead tableName={tableNameLabel(table.name, t)} action={canRegister ? <SongCreateButton tableId={table.id} /> : null} />
 
       {allGroups.isError ? (
         <ErrorRetry onRetry={() => void allGroups.refetch()} retrying={allGroups.isFetching}>
