@@ -29,16 +29,18 @@ import { formatScoreDiff } from "@/lib/rivals";
 const DEBOUNCE_MS = 400;
 
 /**
- * 곡 상세의 `컷라인 · 목표 달성률` 카드 (D71). 내 기록 카드 아래에 둔다. 로그인한 사용자만 그린다(호출하는 쪽에서 거른다).
+ * 곡 상세 `레이팅` 탭의 `커트라인 · 목표 달성률` 카드 (D71, 2026-12-25 탭으로 옮기고 줄임). 로그인한 사용자만 그린다(호출하는 쪽에서 거른다).
  *
- * 숫자(컷라인, 필요 달성률, 순위, 총점 변화)는 모두 서버(GET /skills/me/simulate)가 계산한 값이고, 여기서는 수식을 쓰지 않는다.
+ * 숫자(커트라인, 필요 달성률, 순위, 총점 변화)는 모두 서버(GET /skills/me/simulate)가 계산한 값이고, 여기서는 수식을 쓰지 않는다.
  * 네 가지 상태: 이미 목록 안 / 목록 밖 / 기록 없음 / 레이팅 대상 아님(카드를 숨기고 안내 한 줄만 보인다).
  *
- * - 불러오는 중에는 아무것도 그리지 않는다: 틀을 먼저 그리면 레이팅 대상이 아닐 때 카드가 나타났다 사라지며 화면이 흔들린다(PeerStatsCard와 같은 이유).
+ * - 이 탭에는 이 카드뿐이라 불러오는 중에는 안내 한 줄을 둔다(빈 탭으로 보이지 않게).
  * - 시뮬레이션 입력은 기록 입력과 같은 방식이다: 소수점 없는 정수(9650 = 96.50%).
  */
 export function RatingCutlineCard({ chartId, userId }: { chartId: number; userId: number }) {
   const t = useTranslations("Cutline");
+  const tAll = useTranslations();
+  const groupLabel = useGroupLabel();
   const query = useQuery({
     queryKey: simulationKeys.chart(userId, chartId, null),
     queryFn: ({ signal }) => fetchRatingSimulation(chartId, null, signal),
@@ -46,7 +48,7 @@ export function RatingCutlineCard({ chartId, userId }: { chartId: number; userId
   });
 
   if (query.isPending) {
-    return null;
+    return <p className="px-1 text-sm text-fg-sub">{tAll("Common.loading")}</p>;
   }
   if (query.isError) {
     return (
@@ -62,12 +64,17 @@ export function RatingCutlineCard({ chartId, userId }: { chartId: number; userId
   const data = query.data;
   if (data.status === "NOT_RATED") {
     // 카드는 숨기고 이유만 한 줄로 알린다
-    return <p className="break-keep px-1 text-xs text-fg-dim">{t(notRatedKey(data.notRatedReason))}</p>;
+    return <p className="break-keep px-1 text-sm text-fg-sub">{t(notRatedKey(data.notRatedReason))}</p>;
   }
 
   return (
     <section aria-label={t("title")} className={`flex flex-col gap-3 ${SONG_CARD}`}>
-      <h2 className={SONG_CARD_TITLE}>{t("title")}</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <h2 className={SONG_CARD_TITLE}>{t("title")}</h2>
+        <p className="font-num text-xs text-fg-sub">
+          {groupLabel(data.group)} {t("groupCount", { size: data.groupSize, limit: data.groupLimit })}
+        </p>
+      </div>
       <CutlineSummary data={data} />
       {/* key: 채보가 바뀌면(좌우 이동) 입력칸 값도 새로 시작한다 */}
       <SimulationForm key={chartId} chartId={chartId} userId={userId} cutline={data} />
@@ -85,35 +92,26 @@ function useGroupLabel() {
   return (group: SimulationGroup | null) => (group === "SINGLE" ? t("groupSingle") : t("groupOther"));
 }
 
+/** 결론 한 문장과 근거 한 줄(`단일 3위 · 내 점수 391.98 · 커트라인 점수 372.10`). 내 달성률은 위의 내 기록 카드에 있어 되풀이하지 않는다. */
 function CutlineSummary({ data }: { data: RatingSimulationResponse }) {
   const t = useTranslations("Cutline");
+  const tAll = useTranslations();
   const groupLabel = useGroupLabel();
   const cutline = data.cutline;
   const required = cutline?.requiredRate ?? null;
   const gap = cutline?.rateGap ?? null;
+  const place =
+    data.currentRate === null ? t("noRecord") : data.currentRank === null ? t("outOfList") : t("rankInList", { rank: data.currentRank });
+  const facts = [
+    `${groupLabel(data.group)} ${place}`,
+    ...(data.currentRate === null ? [] : [`${tAll("Song.arriveScore")} ${formatScore(data.currentScore)}`]),
+    cutline?.lastScore != null ? `${t("lastScore")} ${formatScore(cutline.lastScore)}` : t("groupNotFull"),
+  ];
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <dl className="flex flex-col gap-1.5 text-[13px]">
-        <Row label={t("group")} value={`${groupLabel(data.group)} · ${t("groupCount", { size: data.groupSize, limit: data.groupLimit })}`} />
-        <Row
-          label={t("lastScore")}
-          value={cutline?.lastScore != null ? formatScore(cutline.lastScore) : t("groupNotFull")}
-        />
-        <Row
-          label={t("current")}
-          value={
-            data.currentRate === null
-              ? t("noRecord")
-              : `${rateWithUnit(data.currentRate)} · ${formatScore(data.currentScore)} · ${
-                  data.currentRank === null ? t("outOfList") : t("rankInList", { rank: data.currentRank })
-                }`
-          }
-        />
-      </dl>
-
+    <div className="flex flex-col gap-1">
       {/* 필요 달성률 한 줄: 글자로 말하므로 색에 기대지 않는다. (진행 막대는 항상 거의 가득 차 뜻을 알 수 없다는 피드백으로 삭제했다) */}
-      <p className="break-keep text-sm font-semibold text-fg">
+      <p className="break-phrase break-keep text-sm font-semibold text-fg">
         {cutline === null || required === null
           ? t("unreachable")
           : data.status === "IN_LIST"
@@ -123,6 +121,14 @@ function CutlineSummary({ data }: { data: RatingSimulationResponse }) {
               : !cutline.groupFull
                 ? t("freeSlot")
                 : t("requiredNo", { rate: rateWithUnit(required) })}
+      </p>
+      <p className="break-keep text-xs text-fg-sub">
+        {facts.map((fact, index) => (
+          <span key={fact}>
+            {index > 0 ? " · " : null}
+            <span className="whitespace-nowrap">{fact}</span>
+          </span>
+        ))}
       </p>
     </div>
   );
@@ -178,23 +184,22 @@ function SimulationForm({
   const change = result ? formatScoreDiff(result.totalChange) : null;
 
   return (
-    <div className="flex flex-col gap-2.5 border-t border-line pt-3">
-      <h3 className="text-[13px] font-bold text-fg">{t("simTitle")}</h3>
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`target-rate-${chartId}`} className="text-xs text-fg-dim">
+    <div className="flex flex-col gap-2">
+      {/* 입력칸 하나와 빠른 버튼 두 개가 한 줄이다. 이름은 칸 안의 글자(placeholder)로 보이고, 화면 읽기용 label은 따로 둔다 */}
+      <div className="flex items-center gap-2">
+        <label htmlFor={`target-rate-${chartId}`} className="sr-only">
           {t("targetLabel")}
         </label>
-        <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
           <input
             id={`target-rate-${chartId}`}
             type="text"
             inputMode="numeric"
             autoComplete="off"
             aria-invalid={errors.achievementRate ? true : undefined}
-            aria-describedby={errors.achievementRate ? `target-rate-error-${chartId}` : undefined}
-            placeholder="0 ~ 10000"
-            className="h-11 w-32 rounded-lg border border-ctl bg-card px-3 font-num text-base text-fg placeholder:text-fg-faint"
+            aria-describedby={`target-rate-hint-${chartId}${errors.achievementRate ? ` target-rate-error-${chartId}` : ""}`}
+            placeholder={t("targetLabel")}
+            className="h-11 w-full rounded-xl border border-ctl bg-card pl-3 pr-20 font-num text-base text-fg placeholder:font-sans placeholder:text-[13px] placeholder:text-fg-dim"
             {...rateField}
             // 숫자 이외의 글자(소수점 포함)는 칸에 들어가지 못하게 지우고 5자리(10000)까지만 받는다(기록 입력 칸과 같은 방식)
             onChange={(event) => {
@@ -202,34 +207,35 @@ function SimulationForm({
               return rateField.onChange(event);
             }}
           />
-          {typed !== null ? <span className="font-num text-sm text-fg-sub">= {rateWithUnit(typed)}</span> : null}
+          {typed !== null ? <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center font-num text-sm text-fg-sub">= {rateWithUnit(typed)}</span> : null}
         </div>
-        <p className="text-[11px] text-fg-faint">{tAll("Record.rateHint")}</p>
-        {errors.achievementRate ? (
-          <p id={`target-rate-error-${chartId}`} role="alert" className="text-xs text-fg">
-            {errors.achievementRate.message}
-          </p>
-        ) : null}
+        <div role="group" aria-label={t("quickAria")} className="flex shrink-0 gap-2">
+          {QUICK_RATES.map((chip) => (
+            <button
+              key={chip.input}
+              type="button"
+              aria-pressed={rate === chip.input}
+              onClick={() => {
+                setValue("achievementRate", chip.input, { shouldValidate: true, shouldDirty: true });
+                setSettled(chip.input);
+              }}
+              className={`h-11 min-w-11 rounded-xl border px-3 font-num text-[13px] font-semibold ${
+                rate === chip.input ? "border-transparent bg-chip-on-bg text-chip-on-fg" : "border-ctl text-fg hover:bg-table-head"
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
       </div>
-
-      <div role="group" aria-label={t("quickAria")} className="flex flex-wrap gap-2">
-        {QUICK_RATES.map((chip) => (
-          <button
-            key={chip.input}
-            type="button"
-            aria-pressed={rate === chip.input}
-            onClick={() => {
-              setValue("achievementRate", chip.input, { shouldValidate: true, shouldDirty: true });
-              setSettled(chip.input);
-            }}
-            className={`min-h-11 min-w-14 rounded-lg border px-3 font-num text-sm font-bold ${
-              rate === chip.input ? "border-transparent bg-chip-on-bg text-chip-on-fg" : "border-ctl text-fg-sub"
-            }`}
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
+      <p id={`target-rate-hint-${chartId}`} className="text-[11px] text-fg-faint">
+        {tAll("Record.rateHint")}
+      </p>
+      {errors.achievementRate ? (
+        <p id={`target-rate-error-${chartId}`} role="alert" className="text-xs text-fg">
+          {errors.achievementRate.message}
+        </p>
+      ) : null}
 
       <div aria-live="polite" className="flex flex-col gap-1.5 text-[13px]">
         {achievement !== null && sim.isError ? (
