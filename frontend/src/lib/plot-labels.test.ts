@@ -51,7 +51,7 @@ describe("placeLabels (값 글자가 선과 점을 가리지 않는 자리)", ()
     const place = placeLabels({ labels: [{ key: "now", ...points[4], text: "10210.98" }], points, segments: [{ points }] }).get("now")!;
     const width = 7 * 7.2 + 3.5;
     const right = place.dx + (place.anchor === "start" ? width : place.anchor === "end" ? 0 : width / 2);
-    expect(right).toBeLessThanOrEqual(28);
+    expect(right).toBeLessThanOrEqual(20);
   });
 
   it("점선 이름이 있는 자리도 피한다", () => {
