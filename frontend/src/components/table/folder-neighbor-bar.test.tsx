@@ -54,6 +54,15 @@ describe("FolderNeighborBar", () => {
     expect(document.documentElement.style.getPropertyValue("--bottom-bar-h")).toBe("");
   });
 
+  it("화면 폭 배경 없이 알약만 띄우고, 바탕은 누름을 통과시키며 알약만 눌린다 (2026-12-25)", () => {
+    render(<FolderNeighborBar neighbors={{ lower: g(5.7), higher: g(5.9) }} tier={5.8} recorded={0} total={3} />);
+    const nav = screen.getByRole("navigation");
+    expect(nav).toHaveClass("pointer-events-none");
+    expect(nav).not.toHaveClass("bg-card");
+    expect(nav).not.toHaveClass("border-t");
+    expect(screen.getByTestId("folder-pill")).toHaveClass("pointer-events-auto", "folder-pill-float");
+  });
+
   it("접근성 이름: 한국어 `이전 난이도 5.7` / `다음 난이도 5.9`, 일본어는 기존 `前へ`/`次へ` + `難易度`", () => {
     const tko = createTranslator({ locale: "ko", messages: ko, namespace: "Table" } as never);
     const tja = createTranslator({ locale: "ja", messages: ja, namespace: "Table" } as never);
