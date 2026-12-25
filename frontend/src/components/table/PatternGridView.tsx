@@ -17,8 +17,8 @@ import { useTranslations } from "next-intl";
  * 서열표 `속성별` 화면(폴더 × 속성, D93, 시안 Tier35). 행 = 기준 난이도 폴더, 열 = 속성(단일/복합/이중/삼중, 머리에 채보 수).
  * 칸에는 `기록/전체`와 아래 3px 단계 분포 막대가 있고, 누르면 그 폴더 상세에 그 속성 필터가 걸린 채로 열린다(`?pattern=복합`).
  * - 기록이 없는 칸은 점선 칸(`기록 없음`), 채보가 없는 칸은 `–`(누를 수 없음).
- * - 칸의 모든 채보에 기록이 있고 S 이상이면(홈·폴더 타일과 같은 isDone·lowestFullStage) 우측 상단 ✓ 동그라미(가장 낮은 단계 색 배경) + 옅은 배경(--done-tint) + 단계 색 테두리·글자.
- *   ✓는 장식이고 읽는 글자(`모든 채보가 S 이상입니다.`)와 `n/n`이 같이 있어 색만으로 전달하지 않는다. S 미만이 섞이면 숫자만 완료 색.
+ * - 칸의 모든 채보에 기록이 있고 S 이상이면(홈·폴더 타일과 같은 isDone·lowestFullStage) 우측 상단 ✓ 동그라미(가장 낮은 단계 색 배경) + 옅은 배경(그 단계 색, --st-tile) + 단계 색 테두리·글자.
+ *   ✓는 장식이고 읽는 글자(`모든 채보가 S 이상입니다.`)와 `n/n`이 같이 있어 색만으로 전달하지 않는다. S 미만이 섞이면 색 없이 `n/n`과 읽는 글자 `완료`만 남는다(2026-12-25).
  * - 내 평균 폴더는 행 이름 숫자를 굵고 크게만 한다(`내 평균` 글자는 쓰지 않는다. 읽는 글자만 있다).
  * 집계는 서열표 묶음 응답을 화면에서 다시 센 값이다(lib/pattern-grid.ts, 새 API 없음).
  */
@@ -112,13 +112,11 @@ function Cell({ cell, href, label, returnQuery }: { cell: GridCell; href: string
       onClick={() => rememberTableReturn({ query: returnQuery, scrollY: window.scrollY, unfolded: false })}
       data-stage={stage ?? undefined}
       data-done={done ? "true" : undefined}
-      // 완료 칸: 옅은 배경(--done-tint) + 단계 색 테두리. 칸 높이는 모두 같다(막대가 아래 가장자리를 차지한다)
+      // 전곡 S 이상인 칸: 그 단계 색의 옅은 배경 + 테두리. 칸 높이는 모두 같다(막대가 아래 가장자리를 차지한다)
       className={`relative flex min-h-11 flex-col items-center justify-center overflow-hidden rounded-lg border px-0.5 pb-[5px] pt-1 hover:opacity-90 ${
         stage
-          ? "[background:linear-gradient(180deg,var(--done-tint),transparent_90%),var(--card)] [border-color:color-mix(in_srgb,var(--st-text)_50%,var(--line))]"
-          : done
-            ? "[background:linear-gradient(180deg,var(--done-tint),transparent_90%),var(--card)] border-line"
-            : "bg-card border-line"
+          ? "[background:var(--st-tile),var(--card)] [border-color:color-mix(in_srgb,var(--st-text)_50%,var(--line))]"
+          : "bg-card border-line"
       } ${cell.recorded === 0 ? "border-dashed" : ""}`}
     >
       <span className="sr-only">{label} </span>
@@ -131,7 +129,7 @@ function Cell({ cell, href, label, returnQuery }: { cell: GridCell; href: string
           ✓
         </span>
       ) : null}
-      <span className={`font-num text-[13px] font-bold leading-4 ${stage ? "stage-text" : done ? "text-done-text" : cell.recorded === 0 ? "text-fg-dim" : "text-fg"}`}>
+      <span className={`font-num text-[13px] font-bold leading-4 ${stage ? "stage-text" : cell.recorded === 0 ? "text-fg-dim" : "text-fg"}`}>
         {cell.recorded}/{cell.total}
       </span>
       {cell.recorded === 0 ? <span className="text-[9px] leading-3 text-fg-dim">{t("gridNoRecord")}</span> : null}

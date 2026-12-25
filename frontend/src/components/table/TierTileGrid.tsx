@@ -20,17 +20,18 @@ export interface TierTile extends StageCounts {
 
 /** 난이도 숫자의 단계 색 클래스. EXC·FC는 그라데이션 글자, 나머지는 단색(홈 ProgressTiles의 nameColor와 같은 규칙, 색 값은 data-stage → globals.css) */
 function stageNumberClass(stage: FullStage): string {
-  return stage === "EXC" || stage === "FC" ? "stage-grad-text" : "stage-text";
+  return stage === "EXC" || stage === "FC" ? "stage-grad-text stage-num-text" : "stage-text";
 }
 
 /**
  * 기록 수 옆의 작은 글자(`S↑`/`S+↑`/`SS↑`/`FC↑`, 전곡 EXC는 화살표 없이 `EXC`). 색만으로 전달하지 않으려고 항상 글자를 같이 쓰고,
+ * 10px 글자라 그라데이션이 아니라 단계 글자색 하나로 쓴다(홈의 같은 글자와 같다).
  * 읽는 글자(sr-only)는 홈과 같은 문장(`모든 채보가 S+ 이상입니다.`)이다.
  */
 function FullStageMark({ stage }: { stage: FullStage }) {
   const t = useTranslations("Progress");
   return (
-    <span data-full-stage={stage} className={`font-bold ${stageNumberClass(stage)}`}>
+    <span data-full-stage={stage} className="stage-text font-bold">
       <span className="sr-only">{stage === "EXC" ? t("allExc") : t("allAtLeast", { stage })} </span>
       <span aria-hidden="true">{stage === "EXC" ? "EXC" : `${stage}↑`}</span>
     </span>
@@ -41,9 +42,9 @@ function FullStageMark({ stage }: { stage: FullStage }) {
  * 서열표 첫 화면의 난이도 타일 격자(3열, 480px 이상 4열). 타일 하나가 난이도 하나이고 누르면 그 난이도 폴더(/table/folder/{tier})로 간다.
  * 컴팩트 타일(2026-11-21, D92, 시안 Tier35 C안): 가운데 난이도 숫자 · 아래 `기록/전체`(기록이 없으면 `기록 없음`) · 맨 아래 가장자리에 3px 단계 분포 막대(홈 StageBar와 같은 색).
  * - 진행 정도는 막대가 말한다(예전의 타일이 진해지는 색조는 없앴다). 기록이 0인 타일은 점선 윤곽 + 흐린 글자.
- * - 전곡 기록 타일(홈과 같은 isDone): 위쪽 가장자리 전폭 3px 선(가장 낮은 단계 색, 약한 빛 번짐) + 숫자가 단계 글자색 + 옅은 배경(--done-tint) + 기록 수 옆 `S↑`(EXC는 `EXC`).
+ * - 전곡 기록 타일(홈과 같은 isDone): 위쪽 가장자리 전폭 3px 선(가장 낮은 단계 색, 약한 빛 번짐) + 숫자가 단계 글자색 + 옅은 배경(그 단계 색, --st-tile) + 기록 수 옆 `S↑`(EXC는 `EXC`).
  *   `n/n`과 단계 글자가 같이 있어 색만으로 구분하지 않고, 화면 읽기용 숨은 글자 `완료`도 붙는다.
- *   S 미만(A/B/C)이 섞여 단계를 못 정하면(lowestFullStage가 null) 선·글자 없이 숫자만 완료 색(--done-text)이다(홈과 같은 규칙).
+ *   S 미만(A/B/C)이 섞여 단계를 못 정하면(lowestFullStage가 null) 선·글자도 배경·숫자 색도 없다. `n/n`과 숨은 글자 `완료`만 남는다(2026-12-25, 홈·속성별과 같은 규칙).
  * - 평균 타일: 주황 윤곽(outline, 타일 높이를 다른 타일과 같게 두려고 border가 아니라 outline)과 숨은 글자 `내 평균 난이도`. 이 탭에서 처음 들어올 때만 1.1초 빛남 ×3회 하고(globals.css tile-glow),
  *   화면 밖이면 그 위치로 스크롤한다. 폴더에 갔다 돌아오면 다시 하지 않는다(lib/table-tiles.ts의 첫 진입 기억). 움직임 줄이기 설정이면 빛남 없이 윤곽만.
  * - 평균 근처 3칸을 뺀 먼 쪽 타일은 한 줄로 접는다(눌러서 그 자리에서 펼침).
@@ -125,11 +126,9 @@ export function TierTileGrid({
         const fullStage = lowestFullStage({ ...tile });
         const numberColor = fullStage
           ? stageNumberClass(fullStage)
-          : done
-            ? "text-done-text"
-            : tile.recorded === 0
-              ? "text-fg-dim"
-              : "text-fg";
+          : tile.recorded === 0
+            ? "text-fg-dim"
+            : "text-fg";
         return (
           <li key={tile.tier} data-done={done ? "true" : undefined}>
             <Link
@@ -141,7 +140,7 @@ export function TierTileGrid({
               // 평균 타일은 주황 outline(border를 키우면 높이가 달라진다). 빛남 막(::after)이 position 기준이 되도록 relative
               data-stage={fullStage ?? undefined}
               className={`relative flex flex-col overflow-hidden rounded-xl border px-1 pt-2 hover:opacity-90 ${
-                done ? "[background:linear-gradient(180deg,var(--done-tint),transparent_80%),var(--card)]" : "bg-card"
+                fullStage ? "[background:var(--st-tile),var(--card)]" : "bg-card"
               } ${tile.recorded === 0 ? "border-dashed border-line" : "border-line"} ${
                 isAverage ? `outline outline-2 -outline-offset-1 outline-weak ${intro && !reduced ? "tile-glow" : ""}` : ""
               }`}

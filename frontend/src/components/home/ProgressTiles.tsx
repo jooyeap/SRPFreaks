@@ -12,7 +12,7 @@ import { useTranslations } from "next-intl";
 // 머리글 칩 이름을 chipsOf와 같은 목록에서 얻기 위한 빈 개수
 const EMPTY_COUNTS = { total: 0, exc: 0, fc: 0, ss: 0, sPlus: 0, s: 0, belowS: 0 };
 
-/** 전체가 있고 기록이 모두 채워졌으면 완료. 완료한 칸은 막대 테두리와 이름 글자 색이 달라진다(`n/n` 숫자가 같이 보여 색만으로 구분하지 않는다). */
+/** 전체가 있고 기록이 모두 채워졌으면 완료. 색은 여기서 정하지 않는다: 전곡 기록이어도 S 미만이 섞이면 색이 없다(lowestFullStage). */
 export function isDone(recorded: number, total: number): boolean {
   return total > 0 && recorded >= total;
 }
@@ -23,6 +23,19 @@ function mix(percent: number): string {
 }
 
 /**
+ * 넓은 화면 카드의 배경·테두리(서열표 타일과 같은 규칙, 2026-12-25).
+ *  - 전곡 S 이상: 가장 낮은 단계 색(카드의 data-stage가 --st-* 값을 정한다)
+ *  - 전곡 기록이지만 S 미만이 섞임: 색 없음
+ *  - 그 밖: 기록이 많을수록 진해지는 파란 색조
+ */
+function tileColors(stage: FullStage | null, done: boolean, tint: { fill: number; line: number }): Record<string, string> {
+  if (stage) {
+    return { "--tile-bg": "var(--st-tile)", "--tile-line": "color-mix(in srgb, var(--st-text) 50%, var(--line))" };
+  }
+  return done ? { "--tile-bg": "transparent", "--tile-line": "var(--line)" } : { "--tile-bg": mix(tint.fill), "--tile-line": mix(tint.line) };
+}
+
+/**
  * 난이도 이름(숫자)에 입히는 단계 색 클래스(D85). EXC·FC는 그라데이션 글자(`stage-grad-text`), 나머지는 단색(`stage-text`, 단계마다 대비를 맞춘 색).
  * 색 값은 컴포넌트에 없고 data-stage → globals.css의 단계 변수만 쓴다.
  */
@@ -30,7 +43,7 @@ function nameColor(stage: FullStage | null, fallback: string): string {
   if (stage === null) {
     return fallback;
   }
-  return stage === "EXC" || stage === "FC" ? "stage-grad-text" : "stage-text";
+  return stage === "EXC" || stage === "FC" ? "stage-grad-text stage-num-text" : "stage-text";
 }
 
 /** 숫자 아래 작은 글자: `S+↑`(전곡 S+ 이상). 가장 높은 단계인 EXC는 "이상"이 아니라 화살표 없이 `EXC`다(시안 Home4는 `EXC↑`지만 EXC 예외로 바꿈). 색만으로 전달하지 않으려고 항상 글자를 같이 쓴다. */
@@ -130,7 +143,8 @@ export function ProgressTiles({
                 href={g.href}
                 // 카드 색은 sm 이상에서만 입힌다(모바일 표형 줄은 배경 없이 구분선만)
                 className={`relative flex h-full flex-col gap-1.5 rounded-lg hover:bg-table-head sm:rounded-[10px] sm:border ${g.recorded === 0 ? "sm:border-dashed" : ""} sm:p-2 sm:[background:var(--tile-bg)] sm:[border-color:var(--tile-line)] sm:hover:opacity-90 lg:p-3`}
-                style={{ "--tile-bg": mix(tint.fill), "--tile-line": mix(tint.line) } as CSSProperties}
+                data-stage={fullStage ?? undefined}
+                style={tileColors(fullStage, done, tint) as CSSProperties}
               >
                 {/* 전곡 완료 난이도: 왼쪽 세로 막대(가장 낮은 단계 색, 시안 Home4 B안). 장식이라 aria-hidden이고 같은 정보가 숫자 아래 글자로 있다.
                     모바일 표형 줄에서는 카드 안쪽 여백(-8px)에 놓이고, 넓은 화면 카드에서는 카드 안 왼쪽 가장자리에 놓인다 */}
@@ -148,7 +162,7 @@ export function ProgressTiles({
                     <span className="min-w-0 text-left leading-tight">
                       <span
                         data-stage={fullStage ?? undefined}
-                        className={`inline-block font-num text-base font-bold leading-[1.1] ${nameColor(fullStage, done ? "text-done-text" : "text-fg")}`}
+                        className={`inline-block font-num text-base font-bold leading-[1.1] ${nameColor(fullStage, "text-fg")}`}
                       >
                         <TierLabel label={g.label} />
                       </span>
@@ -181,7 +195,7 @@ export function ProgressTiles({
                   <span className="flex min-w-0 flex-col gap-1.5">
                     <span
                       data-stage={fullStage ?? undefined}
-                      className={`truncate font-num text-xs font-semibold ${nameColor(fullStage, done ? "text-done-text" : "text-fg-sub")}`}
+                      className={`truncate font-num text-xs font-semibold ${nameColor(fullStage, "text-fg-sub")}`}
                     >
                       {g.label}
                     </span>
@@ -218,7 +232,7 @@ export function ProgressTiles({
                   </span>
                 </span>
                 <span className="hidden sm:block">
-                  <StageBar counts={g} total={g.total} className="h-1" done={done} motionKey={`tile:${label}:${g.key}:d`} motionIndex={tileIndex} />
+                  <StageBar counts={g} total={g.total} className="h-1" motionKey={`tile:${label}:${g.key}:d`} motionIndex={tileIndex} />
                 </span>
               </Link>
             </li>
