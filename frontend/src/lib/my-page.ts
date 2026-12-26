@@ -1,6 +1,6 @@
 import type { ChartFolderListResponse } from "@/lib/api-types";
 import type { StageCounts } from "@/components/table/StageBar";
-import type { StatsAxis } from "@/lib/rate-folders";
+import { parseFolderKey, type StatsAxis } from "@/lib/rate-folders";
 import type { MessageKey } from "@/i18n/translator";
 
 /**
@@ -89,6 +89,11 @@ export interface MyPageState {
   ratingTab?: RatingTabKey;
   /** `세트리스트`에서 고른 탭. 없으면 기본(`mine`, 담은 곡)이다. */
   setlistTab?: SetlistTabKey;
+  /**
+   * PC 통계에서 고른 폴더(난이도 6.6 또는 레벨 폴더의 시작 8.0). 없으면 화면이 처음 폴더를 정한다.
+   * 곡을 보고 뒤로 와도 보던 폴더가 열리게 주소의 `key`에 둔다(이름과 형식은 `/me/folder`와 같다).
+   */
+  folder?: number;
 }
 
 export const DEFAULT_MY_PAGE_STATE: MyPageState = { tab: "rating", axis: "tier", view: null };
@@ -107,6 +112,8 @@ export function myPageStateFromParams(params: URLSearchParams): MyPageState {
   const tab = tabFromParam(rawTab);
   const view = viewFor(tab, params.get("view"));
   const ratingTab = parseRatingTab(params.get("sub"));
+  const folder = tab === "stats" ? parseFolderKey(params.get("key")) : null;
+  if (folder !== null) return { tab, axis, view, folder };
   // `sub`는 `내 레이팅`에서만 뜻이 있다. 기본 탭이면 상태에도 적지 않는다(주소와 같은 규칙)
   if (tab === "rating" && view === null && ratingTab !== "list") return { tab, axis, view, ratingTab };
   if (tab === "list" && view === null && params.get("sub") === "recommend") return { tab, axis, view, setlistTab: "recommend" };
@@ -125,11 +132,13 @@ export function isLegacyMyPageQuery(params: URLSearchParams): boolean {
 /**
  * 기본값(레이팅 탭, 통계의 난이도 기준, 기본 하위 전환, 레이팅 안의 첫 탭)은 주소에 쓰지 않는다.
  * 기준(axis)은 통계 탭일 때만, view는 그 탭에 있는 하위 전환일 때만, sub는 `내 레이팅`과 `세트리스트`일 때만 쓴다.
+ * 고른 폴더(key)도 통계 탭일 때만 쓴다.
  */
 export function myPageStateToQuery(state: MyPageState): string {
   const params = new URLSearchParams();
   if (state.tab !== "rating") params.set("tab", state.tab);
   if (state.tab === "stats" && state.axis === "level") params.set("axis", "level");
+  if (state.tab === "stats" && state.folder !== undefined) params.set("key", state.folder.toFixed(2));
   const view = viewFor(state.tab, state.view);
   if (view) {
     if (state.tab === "rating") params.set("tab", "rating"); // ?tab=rating&view=analysis 처럼 탭을 먼저 쓴다

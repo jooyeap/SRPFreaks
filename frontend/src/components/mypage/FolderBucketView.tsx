@@ -72,7 +72,7 @@ export function FolderBucketView({
 
   const rows = pages.data?.pages.flatMap((p) => p.content) ?? [];
   const total = pages.data?.pages[0]?.totalElements ?? 0;
-  const backHref = `/me?${myPageStateToQuery({ tab: "stats", axis: state.axis, view: null })}`;
+  const backHref = `/me?${myPageStateToQuery({ tab: "stats", axis: state.axis, view: null, folder: state.key })}`;
   const title = folderLabel(state.axis, state.key, t);
 
   return (

@@ -82,6 +82,24 @@ describe("myPageState 주소 변환", () => {
   });
 });
 
+describe("통계에서 고른 폴더(key)", () => {
+  it("통계 탭일 때만 소수 둘째 자리로 쓰고 다시 읽는다", () => {
+    expect(myPageStateToQuery({ tab: "stats", axis: "tier", view: null, folder: 6.6 })).toBe("tab=stats&key=6.60");
+    expect(myPageStateToQuery({ tab: "stats", axis: "level", view: null, folder: 8 })).toBe("tab=stats&axis=level&key=8.00");
+    expect(myPageStateToQuery({ tab: "rival", axis: "tier", view: null, folder: 6.6 })).toBe("tab=rival");
+    expect(myPageStateFromParams(new URLSearchParams("tab=stats&key=6.60"))).toEqual({ tab: "stats", axis: "tier", view: null, folder: 6.6 });
+    expect(myPageStateFromParams(new URLSearchParams("tab=stats&axis=level&key=8.00"))).toEqual({ tab: "stats", axis: "level", view: null, folder: 8 });
+  });
+
+  it.each(["", "abc", "6.6", "-6.60", "6.600", "1e3", "<script>"])("형식이 다른 값(%s)은 버린다", (key) => {
+    expect(myPageStateFromParams(new URLSearchParams({ tab: "stats", key }))).toEqual({ tab: "stats", axis: "tier", view: null });
+  });
+
+  it("다른 탭의 key는 버린다", () => {
+    expect(myPageStateFromParams(new URLSearchParams("tab=list&key=6.60"))).toEqual({ tab: "list", axis: "tier", view: null });
+  });
+});
+
 describe("`내 레이팅` 안의 탭(sub)", () => {
   const read = (query: string) => myPageStateFromParams(new URLSearchParams(query));
 

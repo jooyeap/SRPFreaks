@@ -154,18 +154,23 @@ export interface FolderViewState {
 const BUCKET_KEYS = new Set<string>(BUCKETS.map((b) => b.key));
 const KEY_PATTERN = /^\d{1,2}\.\d{2}$/;
 
+/** 주소의 폴더 값(`9.50`)을 읽는다. 형식이 다르면 null이다. */
+export function parseFolderKey(value: string | null): number | null {
+  return value !== null && KEY_PATTERN.test(value) ? Number(value) : null;
+}
+
 /** 주소는 사용자가 고칠 수 있다: 알 수 없는 값은 버리고, 폴더·구간이 없거나 틀리면 null(화면이 안내를 띄운다). */
 export function folderViewFromParams(params: URLSearchParams): FolderViewState | null {
   const axis = params.get("axis");
-  const rawKey = params.get("key") ?? "";
+  const key = parseFolderKey(params.get("key"));
   const bucket = params.get("bucket") ?? "";
-  if ((axis !== "level" && axis !== "tier") || !KEY_PATTERN.test(rawKey) || !BUCKET_KEYS.has(bucket)) {
+  if ((axis !== "level" && axis !== "tier") || key === null || !BUCKET_KEYS.has(bucket)) {
     return null;
   }
   const sort = params.get("sort");
   return {
     axis,
-    key: Number(rawKey),
+    key,
     bucket: bucket as RateBucketKey,
     part: params.get("part") === "G" ? "GUITAR" : params.get("part") === "B" ? "BASS" : null,
     sort: sort === "RATE_DESC" || sort === "RATE_ASC" ? sort : "LEVEL",
