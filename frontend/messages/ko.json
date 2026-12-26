@@ -1338,7 +1338,9 @@
     "nicknameLabel": "닉네임",
     "savedInline": "저장했습니다.",
     "visibilitySaved": "공개 설정을 저장했습니다.",
-    "visibilityLabel": "유저 목록에 레이팅 공개",
+    "visibilityLabel": "레이팅 공개",
+    "visibilitySummary": "유저 목록에 내 레이팅과 기록을 공개합니다.",
+    "visibilityDetails": "공개 범위 보기",
     "visibilityOn": "공개",
     "visibilityOff": "비공개",
     "needNickname": "닉네임을 먼저 설정해 주세요.",
@@ -1591,16 +1593,11 @@
   "SettingsPage": {
     "lead": "설정을 바꾸려면 로그인해 주세요.",
     "account": "계정",
-    "loginMethod": "로그인 방식",
     "email": "이메일",
     "role": "역할",
     "noPassword": "비밀번호는 저장하지 않습니다. 로그인은 Google 계정으로만 합니다.",
     "nicknameAria": "닉네임 설정",
-    "importLead": "공식 사이트의 최근 플레이 결과를 미리 확인하고 가져옵니다. 토큰은 필요 없습니다.",
-    "importBtn": "가져오기 화면으로",
-    "adminBtn": "관리 화면",
-    "loginState": "로그인 상태",
-    "withdrawLead": "탈퇴하면 계정과 모든 기록이 바로 삭제되고 되돌릴 수 없습니다."
+    "nicknameEdit": "닉네임 수정"
   },
   "Api": {
     "generic": "서버에 문제가 생겼습니다. 잠시 후 다시 시도해 주세요.",

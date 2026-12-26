@@ -53,7 +53,7 @@ describe("ProfileVisibilityForm", () => {
       </QueryClientProvider>,
     );
   }
-  const toggle = () => screen.getByRole("switch", { name: "유저 목록에 레이팅 공개" });
+  const toggle = () => screen.getByRole("switch", { name: "레이팅 공개" });
   const patchCalls = () => fetchMock.mock.calls.filter((c) => c[1]?.method === "PATCH");
 
   it("기본은 비공개이고 글자로도 `비공개`를 보여 준다", () => {
@@ -79,6 +79,25 @@ describe("ProfileVisibilityForm", () => {
 
     await waitFor(() => expect(patchCalls()).toHaveLength(1));
     expect(JSON.parse(String(patchCalls()[0][1]?.body))).toEqual({ profilePublic: false });
+  });
+
+  it("공개 범위는 켜기 전에도 펼쳐 볼 수 있고, `바뀐 점`은 공개 중일 때만 그 안에 있다", () => {
+    const { unmount } = renderForm(BASE);
+    const more = () => screen.getByRole("button", { name: "공개 범위 보기" });
+    expect(screen.getByText("유저 목록에 내 레이팅과 기록을 공개합니다.")).toBeVisible();
+    expect(more()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText(/^공개하면 다른 사용자/)).not.toBeVisible();
+    fireEvent.click(more());
+    expect(more()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(/^공개하면 다른 사용자/)).toBeVisible();
+    expect(screen.queryByText(/^바뀐 점/)).toBeNull();
+    expect(patchCalls()).toHaveLength(0); // 펼치기는 공개를 켜지 않는다
+    unmount();
+
+    renderForm({ ...BASE, profilePublic: true });
+    expect(screen.getByText(/^바뀐 점/)).not.toBeVisible();
+    fireEvent.click(more());
+    expect(screen.getByText(/^바뀐 점/)).toBeVisible();
   });
 
   it("공개 범위 설명과 `바뀐 점` 안내는 글자 그대로 남아 있다", () => {

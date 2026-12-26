@@ -1338,7 +1338,9 @@
     "nicknameLabel": "ニックネーム",
     "savedInline": "保存しました。",
     "visibilitySaved": "公開設定を保存しました。",
-    "visibilityLabel": "ユーザー一覧にレーティングを公開",
+    "visibilityLabel": "レーティング公開",
+    "visibilitySummary": "ユーザー一覧に自分のレーティングと記録を公開します。",
+    "visibilityDetails": "公開範囲を見る",
     "visibilityOn": "公開",
     "visibilityOff": "非公開",
     "needNickname": "先にニックネームを設定してください。",
@@ -1591,16 +1593,11 @@
   "SettingsPage": {
     "lead": "設定を変更するにはログインしてください。",
     "account": "アカウント",
-    "loginMethod": "ログイン方法",
     "email": "メールアドレス",
     "role": "ロール",
     "noPassword": "パスワードは保存しません。ログインはGoogleアカウントのみで行います。",
     "nicknameAria": "ニックネーム設定",
-    "importLead": "公式サイトの最近のプレー結果をプレビューで確認してインポートします。トークンは不要です。",
-    "importBtn": "インポート画面へ",
-    "adminBtn": "管理画面",
-    "loginState": "ログイン状態",
-    "withdrawLead": "退会するとアカウントとすべての記録がすぐに削除され、元に戻せません。"
+    "nicknameEdit": "ニックネーム\n変更"
   },
   "Api": {
     "generic": "サーバーで問題が発生しました。しばらくしてからもう一度お試しください。",

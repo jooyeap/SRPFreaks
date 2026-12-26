@@ -1,5 +1,6 @@
 "use client";
 
+import { HIT_SWITCH } from "@/lib/hit-area";
 import { setShowJackets, useJacketsEnabled, useShowJacketsSetting } from "@/lib/jackets";
 import { useTranslations } from "next-intl";
 
@@ -13,9 +14,9 @@ export function JacketDisplayForm() {
   const checked = useShowJacketsSetting();
   if (!enabled) return null;
   return (
-    <div className="flex flex-col gap-2 py-3.5">
+    <div className="flex min-h-[50px] flex-col gap-1 py-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="jacket-label" className="min-w-0 break-keep text-[15px] font-bold text-fg">
+        <h2 id="jacket-label" className="min-w-0 break-keep text-[15px] text-fg">
           {t("jacketLabel")}
         </h2>
         <span className="flex shrink-0 items-center gap-2">
@@ -29,7 +30,7 @@ export function JacketDisplayForm() {
             aria-labelledby="jacket-label"
             aria-describedby="jacket-help"
             onClick={() => setShowJackets(!checked)}
-            className={`relative h-6 w-11 shrink-0 rounded-lg border border-ctl motion-switch-track ${checked ? "bg-chip-on-bg" : "bg-table-head"}`}
+            className={`${HIT_SWITCH} h-6 w-11 shrink-0 rounded-lg border border-ctl motion-switch-track ${checked ? "bg-chip-on-bg" : "bg-table-head"}`}
           >
             <span
               aria-hidden="true"
@@ -38,7 +39,7 @@ export function JacketDisplayForm() {
           </button>
         </span>
       </div>
-      <p id="jacket-help" className="break-keep text-xs leading-relaxed text-fg-dim">
+      <p id="jacket-help" className="break-keep text-xs leading-relaxed text-fg-sub">
         {t("jacketHelp")}
       </p>
     </div>
