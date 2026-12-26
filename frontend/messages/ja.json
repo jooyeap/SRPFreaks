@@ -50,7 +50,6 @@
     "myShort": "マイ",
     "more": "その他",
     "import": "最近のプレーのインポート",
-    "importBadge": "おすすめ",
     "settings": "設定",
     "admin": "管理",
     "login": "ログイン",
@@ -1338,7 +1337,9 @@
     "nicknameLabel": "ニックネーム",
     "savedInline": "保存しました。",
     "visibilitySaved": "公開設定を保存しました。",
-    "visibilityLabel": "ユーザー一覧にレーティングを公開",
+    "visibilityLabel": "レーティング公開",
+    "visibilitySummary": "ユーザー一覧に自分のレーティングと記録を公開します。",
+    "visibilityDetails": "公開範囲を見る",
     "visibilityOn": "公開",
     "visibilityOff": "非公開",
     "needNickname": "先にニックネームを設定してください。",
@@ -1363,7 +1364,6 @@
     "irreversible": "元に戻せません",
     "scopeText": "このサービスに保存されたあなたのすべての情報が削除されます。運営者の管理作業ログに残っていたこのアカウントの識別情報も消去されます。同じGoogleアカウントで再登録すると、新しいアカウントとして始まります。",
     "visibilityRival": "ライバル機能が追加されてから、ログインしたユーザーは比較画面で自分の曲別記録(最高達成率)も見ることができ、自分をライバルに登録できます。",
-    "visibilityChanged": "変更点: これまではレーティング一覧だけが公開されていました。ライバル機能が追加されてから、曲別記録も公開されます。",
     "rivalNotifyLabel": "ライバル通知",
     "rivalNotifyOn": "受け取る",
     "rivalNotifyOff": "受け取らない",
@@ -1374,7 +1374,7 @@
     "jacketLabel": "ジャケット表示",
     "jacketOn": "表示",
     "jacketOff": "非表示",
-    "jacketHelp": "曲一覧・難易度表・曲詳細・レーティングに曲のジャケットを表示します。この端末にだけ適用されます。オフにすると画像を読み込みません。"
+    "jacketHelp": "この端末にだけ適用されます。"
   },
   "Import": {
     "chipMain": "メイン画面",
@@ -1591,16 +1591,11 @@
   "SettingsPage": {
     "lead": "設定を変更するにはログインしてください。",
     "account": "アカウント",
-    "loginMethod": "ログイン方法",
     "email": "メールアドレス",
     "role": "ロール",
     "noPassword": "パスワードは保存しません。ログインはGoogleアカウントのみで行います。",
     "nicknameAria": "ニックネーム設定",
-    "importLead": "公式サイトの最近のプレー結果をプレビューで確認してインポートします。トークンは不要です。",
-    "importBtn": "インポート画面へ",
-    "adminBtn": "管理画面",
-    "loginState": "ログイン状態",
-    "withdrawLead": "退会するとアカウントとすべての記録がすぐに削除され、元に戻せません。"
+    "nicknameEdit": "ニックネーム\n変更"
   },
   "Api": {
     "generic": "サーバーで問題が発生しました。しばらくしてからもう一度お試しください。",

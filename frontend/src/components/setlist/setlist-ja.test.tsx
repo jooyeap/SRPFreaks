@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: 
 
 import { AuthProvider } from "@/components/AuthProvider";
 import { SetlistTab } from "@/components/setlist/SetlistTab";
-import type { SetlistItemResponse } from "@/lib/api-types";
+import type { ChartRowResponse, SetlistItemResponse } from "@/lib/api-types";
 import { clearAccessToken } from "@/lib/auth-token";
 
 function json(body: unknown, status = 200): Response {
@@ -35,14 +35,17 @@ function item(id: number, over: Partial<SetlistItemResponse> = {}): SetlistItemR
 
 describe("세트리스트 (일본어)", () => {
   let listed: SetlistItemResponse[] = [];
+  let found: ChartRowResponse[] = [];
   beforeEach(() => {
     clearAccessToken();
     listed = [];
+    found = [];
     vi.stubGlobal("fetch", vi.fn<typeof fetch>((input) => {
       const url = String(input);
       if (url.endsWith("/auth/refresh")) return Promise.resolve(json(AUTH));
       if (url.includes("/setlist/recommendations")) return Promise.resolve(json({ status: "UNAVAILABLE", ssChallenge: [], sFill: [], ssTotalPages: 0, sTotalPages: 0 }));
       if (url.includes("/setlist")) return Promise.resolve(json({ content: listed, page: 0, size: 30, totalElements: listed.length, totalPages: 1 }));
+      if (url.includes("/songs/charts")) return Promise.resolve(json({ content: found, page: 0, size: 10, totalElements: found.length, totalPages: 1 }));
       return Promise.resolve(json({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }));
     }));
   });
@@ -68,6 +71,22 @@ describe("세트리스트 (일본어)", () => {
     expect(within(rows[1]).getAllByRole("button").map((b) => b.textContent)).toEqual([""]);
     fireEvent.click(within(rows[1]).getByRole("button"));
     expect(within(rows[1]).getAllByRole("button").map((b) => b.textContent)).toEqual(["", "編集", "外す"]);
+  });
+
+  it("곡 담기 창의 채보 버튼은 기준 난이도·속성·내 기록을 일본어로 보여 주고 읽는다", async () => {
+    const base = { songId: 9, title: "曲", addedVersion: null, part: "GUITAR", difficulty: "MASTER", level: 9.5 } as const;
+    found = [
+      { ...base, songDifficultyId: 1, tier: 6.4, patternType: "복합(단일)", mine: { rate: 97.4, fullCombo: true, stage: "FC" } },
+      { ...base, songDifficultyId: 2, tier: null, patternType: null, mine: null },
+    ];
+    renderTab();
+    fireEvent.click((await screen.findAllByRole("button", { name: "+ 曲を追加" }))[0]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "曲" } });
+    const [rated, none] = within(await screen.findByRole("list", { name: "検索結果" })).getAllByRole("button");
+    expect(rated).toHaveTextContent("6.4複合(単色)FC97.40");
+    expect(rated).toHaveAccessibleName("曲 Guitar MAS 9.50 をセットリストに追加, レーティング定数難易度 6.4, 属性 複合(単色), 自分の最高記録 FC 97.40");
+    expect(none).toHaveTextContent("未定–記録なし");
+    expect(none).toHaveAccessibleName("曲 Guitar MAS 9.50 をセットリストに追加, レーティング定数難易度 未定, 属性なし, 記録なし");
   });
 
   it("ko·ja 메시지 키 구성이 같다 (새 키 포함)", () => {
