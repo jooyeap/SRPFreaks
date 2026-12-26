@@ -35,6 +35,16 @@ export const HIT_ROW = `${HIT_BASE} after:inset-x-0 after:-inset-y-2`;
 /** 사방에 여유가 있는 단독 글자 링크(`내 페이지로`, `◂ 설정` 같은 돌아가기·이동 링크, 글자 20px): 위아래 12px·좌우 8px → 44px */
 export const HIT_STANDALONE = `${HIT_BASE} after:-inset-x-2 after:-inset-y-3`;
 
+/**
+ * 설정의 스위치(높이 24px, 테두리 1px): 위아래 11px·좌우 8px → 44px.
+ * ::after는 테두리 안쪽(22px)을 기준으로 펼쳐지므로 10px이 아니라 11px이다.
+ * 줄 높이가 50px 이상이라 위아래 줄의 스위치 영역과 겹치지 않는다.
+ */
+export const HIT_SWITCH = `${HIT_BASE} after:-inset-x-2 after:-inset-y-[11px]`;
+
+/** 설명 글 아래의 작은 글자 버튼(`공개 범위 보기`, 글자 18px): 위아래 13px·좌우 8px → 44px */
+export const HIT_NOTE = `${HIT_BASE} after:-inset-x-2 after:-inset-y-[13px]`;
+
 /** 접힘 줄(`<summary>`, 높이 20px, 카드 안쪽 여백 12px): 위 12px, 아래 12px(닫혀 있을 때) / 8px(열렸을 때 아래 목록과 닿기 전에 멈춤), 좌우는 카드 안쪽 여백만큼 */
 export const HIT_SUMMARY = `${HIT_BASE} after:-inset-x-4 after:-top-3 after:-bottom-3 [details[open]>&]:after:-bottom-2`;
 

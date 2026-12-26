@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useToast } from "@/components/Toast";
@@ -18,14 +19,28 @@ type FormSchema = ReturnType<typeof makeFormSchema>;
 type FormInput = z.input<FormSchema>;
 type FormOutput = z.output<FormSchema>;
 
-/** 닉네임 설정 폼. 서버와 같은 규칙으로 먼저 검사하고(lib/nickname.ts), 저장하면 헤더의 이름도 바로 바뀐다. */
-export function NicknameForm({ initialNickname }: { initialNickname: string | null }) {
+/** 닉네임 설정 폼. 서버와 같은 규칙으로 먼저 검사하고(lib/nickname.ts), 저장하면 헤더의 이름도 바로 바뀐다.
+ *
+ * 설정 화면에서는 `닉네임 수정`을 눌렀을 때만 펼쳐진다.
+ * 그때는 onCancel이 있어 입력칸에 바로 초점을 두고 `취소`를 보이며,
+ * 저장이 끝나면 onSaved로 알려 접게 한다.
+ */
+export function NicknameForm({
+  initialNickname,
+  onSaved,
+  onCancel,
+}: {
+  initialNickname: string | null;
+  onSaved?: () => void;
+  onCancel?: () => void;
+}) {
   const t = useTranslations();
   const { updateUser } = useAuth();
   const {
     register,
     handleSubmit,
     reset,
+    setFocus,
     formState: { errors },
   } = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(makeFormSchema(t)),
@@ -40,8 +55,14 @@ export function NicknameForm({ initialNickname }: { initialNickname: string | nu
       updateUser(user);
       toast(t("Settings.nicknameSaved"));
       reset({ nickname: user.nickname ?? "" }); // 서버가 정규화한 값으로 입력칸도 맞춘다
+      onSaved?.();
     },
   });
+
+  const expandable = onCancel !== undefined;
+  useEffect(() => {
+    if (expandable) setFocus("nickname");
+  }, [expandable, setFocus]);
 
   const failure = mutation.error;
   const serverMessage =
@@ -67,7 +88,7 @@ export function NicknameForm({ initialNickname }: { initialNickname: string | nu
           autoComplete="off"
           aria-invalid={nicknameError ? true : undefined}
           aria-describedby="nickname-help nickname-error"
-          className="w-full rounded-xl border border-ctl bg-page px-3 py-2 text-base text-fg"
+          className="min-h-11 w-full rounded-xl border border-ctl bg-page px-3 py-2 text-base text-fg"
           {...register("nickname")}
         />
         <p id="nickname-help" className="break-keep text-xs text-fg-dim">
@@ -85,6 +106,15 @@ export function NicknameForm({ initialNickname }: { initialNickname: string | nu
         >
           {t("Common.save")}
         </button>
+        {onCancel ? (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="h-11 rounded-xl border border-ctl px-5 text-sm font-bold text-fg-sub hover:text-fg"
+          >
+            {t("Common.cancel")}
+          </button>
+        ) : null}
         {mutation.isSuccess ? (
           <p role="status" className="text-sm text-fg-sub">
             {t("Settings.savedInline")}
