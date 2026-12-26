@@ -191,6 +191,23 @@ describe("MyPageView", () => {
     expect(cells.map((el) => el.textContent)).toEqual(["EXC 1", "FC 1", "SS 1", "S+ 0", "S 2", "S 미만 1"]);
   });
 
+  it("펼친 구간의 칩: 90 ~ 94.99%는 S+이고 막대도 같은 단계 색이다", async () => {
+    renderView("stats");
+    const card = await screen.findByRole("region", { name: "레벨 9.50 ~ 9.99" });
+    fireEvent.click(within(card).getByRole("button", { name: /9\.50 ~ 9\.99/ }));
+    const chipOf = (label: string) => {
+      const link = within(card).getByRole("link", { name: new RegExp(`^${label}`) });
+      return { chip: link.querySelector(".stage-chip"), bar: link.querySelector("[data-segment]") };
+    };
+    const r90 = chipOf("90 ~ 94.99%");
+    expect(r90.chip).toHaveTextContent(/^S\+$/);
+    expect(r90.chip).toHaveAttribute("data-stage", "S+");
+    expect(r90.bar).toHaveAttribute("data-stage", "S+");
+    // 85 ~ 89.99%는 S와 S+가 섞인 구간이라 그대로 S다
+    expect(chipOf("85 ~ 89.99%").chip).toHaveTextContent(/^S$/);
+    expect(chipOf("80 ~ 84.99%").chip).toHaveTextContent(/^S$/);
+  });
+
   it("서버가 S+ 개수를 주면 개수와 막대가 6단계로 나뉜다", async () => {
     fetchMock.mockImplementation((input) => {
       const url = String(input);

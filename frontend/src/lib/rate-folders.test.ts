@@ -78,8 +78,9 @@ describe("bucket helpers", () => {
     expect(BUCKETS.map((b) => b.key)).toEqual(["R95", "R90", "R85", "R80", "R73", "BELOW", "UNPLAYED"]);
   });
 
-  it("구간 색에 쓸 단계: 95 이상 SS, 80~94.99 S, 73 A, 73 미만 C, 미플레이는 없음", () => {
-    expect(BUCKETS.map((b) => bucketStage(b.key))).toEqual(["SS", "S", "S", "S", "A", "C", null]);
+  it("구간 색에 쓸 단계: 95 이상 SS, 90~94.99 S+, 80~89.99 S, 73 A, 73 미만 C, 미플레이는 없음", () => {
+    // S+는 87.50 이상 95 미만(D83)이라 90~94.99는 모두 S+다. 85~89.99는 S와 S+가 섞여 S로 둔다
+    expect(BUCKETS.map((b) => bucketStage(b.key))).toEqual(["SS", "S+", "S", "S", "A", "C", null]);
   });
 
   it("MAX·FC 뱃지 수는 구간의 exc·fc다", () => {

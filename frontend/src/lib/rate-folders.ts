@@ -47,11 +47,13 @@ export function bucketLabel(key: RateBucketKey, t: Translator): string {
 }
 
 /** 구간의 막대 색에 쓸 달성 단계. 구간 이름에 숫자가 같이 있으므로 색은 보조다. 미플레이는 색이 없다(null). */
-export function bucketStage(key: RateBucketKey): "SS" | "S" | "A" | "C" | null {
+export function bucketStage(key: RateBucketKey): "SS" | "S+" | "S" | "A" | "C" | null {
   switch (key) {
     case "R95":
       return "SS";
     case "R90":
+      return "S+";
+    // 85~89.99는 87.50을 기준으로 S와 S+가 섞인다. 구간만으로는 나눌 수 없어 낮은 쪽(S)으로 둔다
     case "R85":
     case "R80":
       return "S";
