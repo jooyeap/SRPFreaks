@@ -2,6 +2,7 @@
 
 import { oppositeTheme, parseTheme, THEME_STORAGE_KEY, type Theme } from "@/lib/theme";
 import { useTranslations } from "next-intl";
+import { useSyncExternalStore } from "react";
 
 /** 지금 화면에 적용된 테마. data-theme이 없으면 브라우저(시스템) 설정을 따른다. */
 export function currentTheme(): Theme {
@@ -14,7 +15,25 @@ export function currentTheme(): Theme {
   return prefersLight ? "light" : "dark";
 }
 
-/** 테마를 화면(<html data-theme>)에 적용하고 선택을 저장한다. 헤더 스위치와 더보기 시트의 설정 띠가 같이 쓴다. */
+const themeListeners = new Set<() => void>();
+
+function subscribeTheme(listener: () => void): () => void {
+  themeListeners.add(listener);
+  return () => {
+    themeListeners.delete(listener);
+  };
+}
+
+/**
+ * 지금 테마를 상태로 읽는다(분할 버튼의 눌림 표시용).
+ * PC 설정 화면은 헤더의 테마 스위치와 같이 보이므로, 어느 쪽을 눌러도 둘이 함께 바뀌어야 한다.
+ * 서버는 사용자의 선택을 모르므로 null이고, 브라우저에서 실제 값으로 바뀐다(하이드레이션 오류 방지).
+ */
+export function useCurrentTheme(): Theme | null {
+  return useSyncExternalStore<Theme | null>(subscribeTheme, currentTheme, () => null);
+}
+
+/** 테마를 화면(<html data-theme>)에 적용하고 선택을 저장한다. 헤더 스위치, 더보기 시트의 설정 띠, 설정 화면이 같이 쓴다. */
 export function applyTheme(next: Theme): void {
   document.documentElement.setAttribute("data-theme", next);
   try {
@@ -22,6 +41,7 @@ export function applyTheme(next: Theme): void {
   } catch {
     // 저장소를 못 쓰는 환경이어도 이번 화면에서는 바뀐다 (새로고침하면 시스템 설정으로 돌아감)
   }
+  themeListeners.forEach((listener) => listener());
 }
 
 /**
