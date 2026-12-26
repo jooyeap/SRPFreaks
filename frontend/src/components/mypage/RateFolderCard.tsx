@@ -25,10 +25,10 @@ import { EMPTY_MARK } from "@/lib/format";
 import { stagger } from "@/lib/motion";
 import { useTranslations } from "next-intl";
 
-/** 구간 앞 칩 글자. A 미만(B·C)은 합쳐서 보이고, 미플레이는 단계가 없다. */
+/** 구간 앞 칩 글자. A 미만(B·C)은 합쳐서 보이고, 미플레이는 단계가 없다. S+는 87.50 이상 95 미만이다(D83). */
 const BUCKET_CHIP: Record<RateBucketKey, string> = {
   R95: "SS",
-  R90: "S",
+  R90: "S+",
   R85: "S",
   R80: "S",
   R73: "A",
