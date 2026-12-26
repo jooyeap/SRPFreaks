@@ -5,6 +5,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
 import { ApiError } from "@/lib/api";
 import type { UserResponse } from "@/lib/api-types";
+import { HIT_SWITCH } from "@/lib/hit-area";
 import { updateMyRivalNotify } from "@/lib/users";
 import { useTranslations } from "next-intl";
 
@@ -29,9 +30,9 @@ export function RivalNotifyForm({ user }: { user: UserResponse }) {
   const message = failure instanceof ApiError ? failure.message : failure ? tc("saveFailed") : null;
 
   return (
-    <div className="flex flex-col gap-2 py-3.5">
+    <div className="flex min-h-[50px] flex-col justify-center gap-2 py-2">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="rival-notify-label" className="min-w-0 break-keep text-[15px] font-bold text-fg">
+        <h2 id="rival-notify-label" className="min-w-0 break-keep text-[15px] text-fg">
           {t("rivalNotifyLabel")}
         </h2>
         <span className="flex shrink-0 items-center gap-2">
@@ -46,7 +47,7 @@ export function RivalNotifyForm({ user }: { user: UserResponse }) {
             aria-describedby="rival-notify-help"
             disabled={mutation.isPending}
             onClick={() => mutation.mutate(!checked)}
-            className={`relative h-6 w-11 shrink-0 rounded-lg border border-ctl motion-switch-track disabled:opacity-50 ${
+            className={`${HIT_SWITCH} h-6 w-11 shrink-0 rounded-lg border border-ctl motion-switch-track disabled:opacity-50 ${
               checked ? "bg-chip-on-bg" : "bg-table-head"
             }`}
           >
@@ -57,7 +58,8 @@ export function RivalNotifyForm({ user }: { user: UserResponse }) {
           </button>
         </span>
       </div>
-      <p id="rival-notify-help" className="break-keep text-xs leading-relaxed text-fg-dim">
+      {/* 줄을 낮추려고 설명은 화면에서 뺐다. 화면 읽기 프로그램에는 스위치 설명으로 그대로 읽힌다 */}
+      <p id="rival-notify-help" className="sr-only">
         {t("rivalNotifyHelp")}
       </p>
       {/* 오류가 났을 때만 자리를 차지한다. role="alert"는 나타나는 순간 화면 읽기가 읽는다 */}
