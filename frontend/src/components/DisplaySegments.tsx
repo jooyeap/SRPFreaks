@@ -15,16 +15,17 @@ const SEGMENT_BASE =
 
 /**
  * 쓰는 곳마다 다른 겉모습.
- *  - strip: 더보기 시트의 설정 띠. 보이는 높이 34px, 눌리는 영역 38px.
- *  - card: 설정 화면의 두 칸 카드. 보이는 높이 40px, 눌리는 영역 44px.
+ *  - strip: 더보기 시트의 설정 띠. 카드 없이 버튼만 둔다. 라벨은 보이지 않고 읽는 이름으로만 남는다.
+ *  - card: 설정 화면의 두 칸 카드. 라벨이 보인다.
+ * 버튼은 둘 다 보이는 높이 40px, 눌리는 영역 44px이다.
  */
 const VARIANTS = {
   strip: {
     root: "min-w-0",
-    label: "px-0.5 pb-0.5 text-[11px] leading-4 text-fg-dim",
-    box: "flex h-[34px] rounded-lg border border-ctl",
-    segment: "text-xs font-medium before:-inset-y-0.5 first:rounded-l-[7px] last:rounded-r-[7px]",
-    idle: "text-fg-sub hover:text-fg",
+    label: null,
+    box: "flex h-10 rounded-[11px] border border-ctl",
+    segment: "text-[13px] before:-inset-y-[3px] first:rounded-l-[10px] last:rounded-r-[10px]",
+    idle: "font-medium text-fg hover:bg-table-head",
   },
   card: {
     root: "min-w-0 rounded-2xl border border-line bg-card p-3",
@@ -54,7 +55,7 @@ function Segments<T extends string>({
   const style = VARIANTS[variant];
   return (
     <div role="group" aria-label={label} className={style.root}>
-      <div className={style.label}>{label}</div>
+      {style.label ? <div className={style.label}>{label}</div> : null}
       <div className={style.box}>
         {options.map(({ value, text, lang }) => (
           <button
