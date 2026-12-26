@@ -66,7 +66,10 @@ export function GlobalSongSearch() {
         aria-haspopup="dialog"
         data-global-search=""
         // lg 미만: 터치 영역 44px 돋보기(음수 여백으로 헤더 높이는 늘리지 않는다). lg 이상: 검색창처럼 보이는 260px 버튼
-        className="-my-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-fg hover:bg-table-head lg:my-0 lg:h-10 lg:w-[260px] lg:min-w-11 lg:shrink lg:justify-start lg:gap-2 lg:border lg:border-ctl lg:px-3"
+        // 자리가 모자라면 이름보다 이 버튼이 먼저 줄어든다(shrink-[99999]).
+        // 비율이 작으면 이름도 1px 미만으로 함께 줄어, 짧은 이름까지 말줄임표가 붙는다.
+        // 돋보기는 늘 보이므로 가장 좁을 때 44px 아이콘만 남아도 쓸 수 있다.
+        className="-my-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-fg hover:bg-table-head lg:my-0 lg:h-10 lg:w-[260px] lg:min-w-11 lg:shrink-[99999] lg:justify-start lg:gap-2 lg:border lg:border-ctl lg:px-3 xl:min-w-24"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <circle cx="11" cy="11" r="7" />

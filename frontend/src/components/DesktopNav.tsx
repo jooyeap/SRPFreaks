@@ -7,7 +7,8 @@ import { AdminNavLink } from "@/components/AdminNavLink";
 import { DESKTOP_NAV_ITEMS, MY_PAGE_ITEM, SONG_PATHS, type NavLabelKey } from "@/lib/nav";
 import { useSongHomeHref } from "@/lib/song-tab";
 
-const BASE = "flex min-h-9 items-center whitespace-nowrap rounded-lg px-3 text-sm";
+// 1024~1279px은 일본어 메뉴(ADMIN은 8개)가 한 줄에 들어가게 좌우 여백을 줄인다. 1280px부터는 원래 간격이다
+const BASE = "flex min-h-9 items-center whitespace-nowrap rounded-lg px-2 text-sm xl:px-3";
 const ACTIVE = `${BASE} bg-table-head font-bold text-fg`;
 const IDLE = `${BASE} text-fg-sub hover:text-fg`;
 
@@ -31,7 +32,7 @@ export function DesktopNav() {
   const songHref = useSongHomeHref();
   const items: readonly { href: string; label: NavLabelKey; match?: readonly string[] }[] = [...DESKTOP_NAV_ITEMS, MY_PAGE_ITEM];
   return (
-    <nav aria-label={t("main")} className="hidden flex-1 items-center gap-1 lg:flex">
+    <nav aria-label={t("main")} className="hidden flex-1 items-center lg:flex xl:gap-1">
       {items.map((item) => {
         // 관리 링크는 마이페이지 바로 앞에 끼운다 (ADMIN·ROOT에게만 그려진다)
         const active = isActivePath(pathname, item.href, item.match);
