@@ -133,6 +133,23 @@ describe("세트리스트", () => {
       expect(within(rows[2]).getByRole("link").querySelector("span")).toHaveClass("truncate");
     });
 
+    it("완료 줄의 달성률 숫자는 단계 색을 이어받고, 줄 자체에는 배경 틴트·막대가 생기지 않는다", async () => {
+      listed = [
+        item(1, { done: true, mine: { rate: 93.12, fullCombo: false, stage: "S+" } }),
+        item(2, { done: true, mine: { rate: 97.4, fullCombo: true, stage: "FC" } }),
+      ];
+      renderWith(<Tab />);
+      const rows = within(await screen.findByRole("list", { name: "세트리스트" })).getAllByRole("listitem");
+
+      // .stage-text의 색은 가장 가까운 data-stage 조상이 정한다. jsdom은 색을 계산하지 못해 그 조상을 확인한다
+      expect(within(rows[0]).getByText("93.12").closest("[data-stage]")).toHaveAttribute("data-stage", "S+");
+      expect(within(rows[1]).getByText("97.40").closest("[data-stage]")).toHaveAttribute("data-stage", "FC");
+      for (const row of rows) {
+        expect(row).not.toHaveAttribute("data-stage");
+        expect(row.querySelector(".stage-tint, .stage-bar")).toBeNull();
+      }
+    });
+
     it("⋮: 미완료 줄은 `빼기`, 완료 줄은 `수정`·`빼기`가 있고 Esc로 닫으면 초점이 ⋮로 돌아간다", async () => {
       listed = [item(1, { done: true, mine: { rate: 96.5, fullCombo: false, stage: "SS" } }), item(2)];
       renderWith(<Tab />);
