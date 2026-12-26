@@ -82,7 +82,9 @@ describe("설정 화면", () => {
       const switches = card.getAllByRole("switch");
       expect(switches).toHaveLength(3);
       switches.forEach((s, i) => expect(s).toHaveAccessibleName(names[i]));
-      expect(within(screen.getByTestId("settings-jacket")).getByRole("switch", { name: "재킷 표시" })).toBeInTheDocument();
+      expect(within(screen.getByTestId("settings-jacket")).getByRole("switch", { name: "재킷 표시" })).toHaveAccessibleDescription(
+        "이 기기에만 적용됩니다.",
+      );
       // 비어 있는 오류 자리를 두지 않는다
       expect(card.queryByRole("alert")).toBeNull();
     });
@@ -194,7 +196,10 @@ describe("설정 화면", () => {
     const theme = within(await screen.findByRole("group", { name: "화면 테마" }));
     fireEvent.click(theme.getByRole("button", { name: "라이트" }));
     expect(document.documentElement).toHaveAttribute("data-theme", "light");
-    expect(theme.getByRole("button", { name: "라이트" })).toHaveAttribute("aria-pressed", "true");
+    // 막 그려진 직후에는 테마 구독이 아직 붙기 전일 수 있다. 붙을 때 값을 다시 읽으므로 그때까지 기다린다
+    await waitFor(() =>
+      expect(theme.getByRole("button", { name: "라이트" })).toHaveAttribute("aria-pressed", "true"),
+    );
 
     act(() => applyTheme("dark")); // 헤더의 ThemeToggle이 부르는 함수
     expect(theme.getByRole("button", { name: "다크" })).toHaveAttribute("aria-pressed", "true");

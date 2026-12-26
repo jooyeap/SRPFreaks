@@ -14,11 +14,16 @@ export function JacketDisplayForm() {
   const checked = useShowJacketsSetting();
   if (!enabled) return null;
   return (
-    <div className="flex min-h-[50px] flex-col gap-1 py-3">
+    <div className="flex min-h-[50px] flex-col justify-center py-2.5">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="jacket-label" className="min-w-0 break-keep text-[15px] text-fg">
-          {t("jacketLabel")}
-        </h2>
+        <div className="min-w-0">
+          <h2 id="jacket-label" className="break-keep text-[15px] text-fg">
+            {t("jacketLabel")}
+          </h2>
+          <p id="jacket-help" className="mt-0.5 break-keep text-xs leading-[18px] text-fg-sub">
+            {t("jacketHelp")}
+          </p>
+        </div>
         <span className="flex shrink-0 items-center gap-2">
           <span aria-hidden="true" className="text-xs text-fg-sub">
             {checked ? t("jacketOn") : t("jacketOff")}
@@ -39,9 +44,6 @@ export function JacketDisplayForm() {
           </button>
         </span>
       </div>
-      <p id="jacket-help" className="break-keep text-xs leading-relaxed text-fg-sub">
-        {t("jacketHelp")}
-      </p>
     </div>
   );
 }

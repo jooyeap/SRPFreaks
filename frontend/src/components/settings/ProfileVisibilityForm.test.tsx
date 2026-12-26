@@ -81,7 +81,7 @@ describe("ProfileVisibilityForm", () => {
     expect(JSON.parse(String(patchCalls()[0][1]?.body))).toEqual({ profilePublic: false });
   });
 
-  it("공개 범위는 켜기 전에도 펼쳐 볼 수 있고, `바뀐 점`은 공개 중일 때만 그 안에 있다", () => {
+  it("공개 범위는 켜기 전에도 펼쳐 볼 수 있고, `바뀐 점` 안내는 공개 중이어도 보이지 않는다", () => {
     const { unmount } = renderForm(BASE);
     const more = () => screen.getByRole("button", { name: "공개 범위 보기" });
     expect(screen.getByText("유저 목록에 내 레이팅과 기록을 공개합니다.")).toBeVisible();
@@ -95,19 +95,16 @@ describe("ProfileVisibilityForm", () => {
     unmount();
 
     renderForm({ ...BASE, profilePublic: true });
-    expect(screen.getByText(/^바뀐 점/)).not.toBeVisible();
     fireEvent.click(more());
-    expect(screen.getByText(/^바뀐 점/)).toBeVisible();
+    expect(screen.getByText(/^공개하면 다른 사용자/)).toBeVisible();
+    expect(screen.queryByText(/바뀐 점/)).toBeNull(); // 2026-12-26 사용자 확정으로 삭제
   });
 
-  it("공개 범위 설명과 `바뀐 점` 안내는 글자 그대로 남아 있다", () => {
+  it("공개 범위 설명은 글자 그대로 남아 있다", () => {
     renderForm({ ...BASE, profilePublic: true });
     expect(toggle()).toHaveAccessibleDescription(
       "공개하면 다른 사용자(로그인하지 않은 방문자 포함)에게 닉네임, 플레이어 티어, 총점이 유저 목록에 보이고, 누르면 레이팅 목록(곡명과 달성률)을 볼 수 있습니다. 이메일은 보이지 않습니다. 언제든 끌 수 있고, 끄면 바로 사라집니다. 공개하면 같은 티어 유저 통계에도 포함됩니다. 라이벌 기능이 생긴 뒤로, 로그인한 사용자는 비교 화면에서 내 곡별 기록(최고 달성률)도 볼 수 있고, 나를 라이벌로 등록할 수 있습니다.",
     );
-    expect(
-      screen.getByText("바뀐 점: 지금까지는 레이팅 목록만 공개됐습니다. 라이벌 기능이 생긴 뒤로 곡별 기록도 공개됩니다."),
-    ).toBeInTheDocument();
   });
 
   it("닉네임이 없으면 켤 수 없고 안내한다", () => {

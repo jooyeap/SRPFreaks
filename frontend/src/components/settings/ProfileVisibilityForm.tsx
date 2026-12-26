@@ -85,16 +85,10 @@ export function ProfileVisibilityForm({ user }: { user: UserResponse }) {
           </button>
         </span>
       </div>
-      <div id="visibility-details" hidden={!open} className="space-y-2">
+      <div id="visibility-details" hidden={!open}>
         <p id="visibility-help" className="break-keep text-xs leading-relaxed text-fg-sub">
           {t("Settings.visibilityHelp")} {t("Settings.visibilityRival")}
         </p>
-        {/* 라이벌(D56)로 공개 범위가 넓어졌다는 안내. 지금 공개 중인 사람에게만 보인다 */}
-        {checked ? (
-          <p className="break-keep rounded-lg border border-check-line bg-check-bg px-3 py-2 text-xs leading-relaxed text-check-fg">
-            {t("Settings.visibilityChanged")}
-          </p>
-        ) : null}
       </div>
       {blocked ? <p className="text-xs text-fg-sub">{t("Settings.needNickname")}</p> : null}
       {/* 오류가 났을 때만 자리를 차지한다. role="alert"는 나타나는 순간 화면 읽기가 읽는다 */}
