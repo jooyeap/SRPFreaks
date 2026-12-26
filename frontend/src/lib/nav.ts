@@ -1,5 +1,5 @@
 /** 메뉴 글자의 번역 키(messages의 Nav 아래). 글자 자체는 messages/ko.json, ja.json에 있다. */
-export type NavLabelKey = "home" | "songs" | "players" | "notices" | "suggestions" | "guide" | "myPage" | "myShort" | "more" | "import" | "settings";
+export type NavLabelKey = "home" | "songs" | "players" | "notices" | "suggestions" | "guide" | "myPage" | "myShort" | "more" | "import" | "settings" | "admin";
 
 /** 메뉴 아이콘 이름. 그림은 components/NavIcon.tsx가 이름으로 찾아 그린다. */
 export type NavIconName =
@@ -45,17 +45,41 @@ export const TAB_ITEMS: readonly {
   { href: "/me", label: "myShort", name: "myPage", icon: "rating" },
 ];
 
-/** 하단 탭바 `더보기` 시트의 항목. 자주 쓰지 않는 화면을 모았다. */
-export const MORE_ITEMS: readonly {
+/** `더보기` 시트의 이동 항목 하나 */
+export interface MoreItem {
   href: string;
   label: NavLabelKey;
   icon: NavIconName;
-  badge?: "importBadge";
-}[] = [
-  { href: "/import", label: "import", icon: "import", badge: "importBadge" },
+  /** ADMIN·ROOT에게만 보이는 항목. 화면 표시 조건일 뿐이고 권한은 서버가 검사한다. */
+  adminOnly?: boolean;
+}
+
+/** `더보기` 시트의 큰 버튼. 가장 자주 쓰는 기능이라 아이콘 줄과 따로 둔다. */
+export const MORE_PRIMARY_ITEM: MoreItem = { href: "/import", label: "import", icon: "import" };
+
+/** `더보기` 시트 머리줄 오른쪽의 설정 버튼 */
+export const MORE_SETTINGS_ITEM: MoreItem = { href: "/settings", label: "settings", icon: "settings" };
+
+/**
+ * `더보기` 시트의 둥근 아이콘 줄. 자주 쓰지 않는 화면을 모았다.
+ * 메뉴를 추가할 때는 여기에 한 줄만 넣으면 된다. 줄 나누기는 moreColumns가 맡는다.
+ */
+export const MORE_ITEMS: readonly MoreItem[] = [
   { href: "/notices", label: "notices", icon: "notices" },
   { href: "/players", label: "players", icon: "players" },
   { href: "/suggestions", label: "suggestions", icon: "suggestions" },
   { href: "/guide", label: "guide", icon: "guide" },
-  { href: "/settings", label: "settings", icon: "settings" },
+  { href: "/admin", label: "admin", icon: "admin", adminOnly: true },
 ];
+
+/** 아이콘 한 줄에 둘 수 있는 최대 개수. 폭 320px에서 일본어 라벨이 겹치지 않는 한계다. */
+const MORE_MAX_COLUMNS = 5;
+
+/**
+ * 아이콘 개수에 맞는 한 줄 칸 수.
+ * 5개까지는 한 줄이고, 넘으면 줄마다 고르게 나눈다(6 = 3+3, 7 = 4+3, 8 = 4+4).
+ */
+export function moreColumns(count: number): number {
+  const rows = Math.max(1, Math.ceil(count / MORE_MAX_COLUMNS));
+  return Math.max(1, Math.ceil(count / rows));
+}
