@@ -233,7 +233,9 @@ function SetlistRow({
       aside={
         <>
           {item.done ? (
-            <span className="flex shrink-0 flex-col items-end gap-1">
+            // 알약의 달성률 색(.stage-text)은 바깥의 data-stage에서 온다.
+            // 줄(li)이 아니라 이 칸에만 붙여, 줄 배경이나 막대에는 영향이 없다.
+            <span data-stage={item.mine?.stage} className="flex shrink-0 flex-col items-end gap-1">
               <StageRatePill stage={item.mine?.stage ?? null} rate={item.mine?.rate} />
               <span className="text-xs font-bold leading-4 text-done-text">{t("Setlist.doneMark")}</span>
             </span>
