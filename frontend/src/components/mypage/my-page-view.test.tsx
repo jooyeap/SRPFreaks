@@ -52,11 +52,11 @@ describe("MyPageView", () => {
   function json(body: unknown, status = 200): Response {
     return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   }
-  function renderView(tab: MyPageState["tab"], axis: MyPageState["axis"] = "level", onStateChange = vi.fn(), view: MyPageState["view"] = null) {
+  function renderView(tab: MyPageState["tab"], axis: MyPageState["axis"] = "level", onStateChange = vi.fn(), view: MyPageState["view"] = null, folder?: number) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <MyPageView userId={1} state={{ tab, axis, view }} onStateChange={onStateChange} />
+        <MyPageView userId={1} state={{ tab, axis, view, folder }} onStateChange={onStateChange} />
       </QueryClientProvider>,
     );
     return onStateChange;
@@ -519,6 +519,38 @@ describe("MyPageView", () => {
         expect(screen.queryByRole("list", { name: "폴더 목록" })).toBeNull();
       });
 
+      it("폴더를 고르면 주소에 남기도록 부모에게 알린다", async () => {
+        givenTiers(() => Promise.resolve(json({ status: "READY", tier: 5.5 })));
+        const onStateChange = renderView("stats", "tier");
+        fireEvent.click(within(await screen.findByRole("list", { name: "폴더 목록" })).getByRole("button", { name: /^5\.2/ }));
+        expect(onStateChange).toHaveBeenCalledExactlyOnceWith({ tab: "stats", axis: "tier", view: null, folder: 5.2 });
+      });
+
+      it("주소에 고른 폴더가 있으면(뒤로 가기·새로고침) 내 평균 대신 그 폴더와 그 페이지를 연다", async () => {
+        givenTiers(() => Promise.resolve(json({ status: "READY", tier: 5.5 })));
+        const onStateChange = renderView("stats", "tier", vi.fn(), null, 6.6);
+        expect(await screen.findByRole("region", { name: /6\.6 상세$/ })).toBeInTheDocument();
+        expect(pressed(screen.getByRole("list", { name: "폴더 목록" }))[0]).toHaveTextContent("6.6");
+        expect(screen.getByText("1 / 2")).toBeInTheDocument();
+        expect(onStateChange).not.toHaveBeenCalled();
+      });
+
+      it("주소의 폴더가 목록에 없으면 무시하고 내 평균 난이도 폴더를 고른다", async () => {
+        givenTiers(() => Promise.resolve(json({ status: "READY", tier: 5.5 })));
+        renderView("stats", "tier", vi.fn(), null, 9.9);
+        expect(await screen.findByRole("region", { name: /5\.5 상세$/ })).toBeInTheDocument();
+      });
+
+      it("기준을 바꾸면 고른 폴더를 지우고, 같은 기준을 다시 누르면 그대로 둔다", async () => {
+        givenTiers(() => Promise.resolve(json({ status: "READY", tier: 5.5 })));
+        const onStateChange = renderView("stats", "tier", vi.fn(), null, 6.6);
+        await screen.findByRole("list", { name: "폴더 목록" });
+        fireEvent.click(screen.getByRole("tab", { name: "난이도" }));
+        expect(onStateChange).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("tab", { name: "레벨" }));
+        expect(onStateChange).toHaveBeenLastCalledWith({ tab: "stats", axis: "level", view: null, folder: undefined });
+      });
+
       it("사용자가 고른 폴더는 페이지를 넘겨도 그대로다", async () => {
         givenTiers(() => Promise.resolve(json({ status: "READY", tier: 5.5 })));
         renderView("stats", "tier");
@@ -531,8 +563,8 @@ describe("MyPageView", () => {
     });
   });
 
-  it("모바일은 처음부터 펼치지 않고 평균 난이도도 묻지 않는다", async () => {
-    renderView("stats");
+  it.each([undefined, 9.5])("모바일은 처음부터 펼치지 않고 평균 난이도도 묻지 않는다 (주소의 폴더: %s)", async (folder) => {
+    renderView("stats", "level", vi.fn(), null, folder);
     const row = within(await screen.findByRole("region", { name: "레벨 9.50 ~ 9.99" })).getByRole("button");
     expect(row).toHaveAttribute("aria-expanded", "false");
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes("play-level"))).toBe(false);

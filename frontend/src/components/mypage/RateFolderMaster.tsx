@@ -15,6 +15,7 @@ import { useTranslations } from "next-intl";
  * 폴더를 누르면 그 폴더가 선택(윤곽선)되고 오른쪽 상세가 바뀐다.
  * 오른쪽이 비어 보이지 않게 처음부터 initialKey 폴더(없으면 첫 폴더)를 고른 상태로 연다(2026-12-25).
  * 처음 값은 화면 안의 상태일 뿐이라 주소·초점·스크롤을 바꾸지 않는다. 그 폴더가 있는 페이지부터 보인다.
+ * 사용자가 직접 고른 폴더만 주소에 남긴다(onSelect). 뒤로 오면 부모가 그 값을 initialKey로 준다(2026-12-26).
  * 선택은 폴더의 key로 기억해서, 페이지를 넘기거나 기록을 저장해 목록이 새로 와도 같은 폴더가 선택돼 있다.
  * 모바일은 이 화면을 쓰지 않고 접이식 줄(RateFolderCard)를 쓴다.
  */
@@ -23,6 +24,7 @@ export function RateFolderMaster({
   folders,
   includeZero,
   initialKey = null,
+  onSelect,
 }: {
   axis: StatsAxis;
   /** 한 개 이상(빈 목록은 부모가 안내한다) */
@@ -30,6 +32,8 @@ export function RateFolderMaster({
   includeZero: boolean;
   /** 처음 고를 폴더. 처음 그릴 때 한 번만 쓰므로, 나중에 평균이 바뀌어도 보고 있던 폴더가 바뀌지 않는다 */
   initialKey?: number | null;
+  /** 사용자가 폴더를 골랐을 때. 부모가 주소에 남긴다 */
+  onSelect: (key: number) => void;
 }) {
   const t = useTranslations();
   const [initialIndex] = useState(() => Math.max(folders.findIndex((f) => f.key === initialKey), 0));
@@ -50,7 +54,11 @@ export function RateFolderMaster({
                 <button
                   type="button"
                   aria-pressed={isSelected}
-                  onClick={() => setSelectedKey(folder.key)}
+                  onClick={() => {
+                    // 화면은 바로 바꾸고, 주소는 부모가 뒤따라 바꾼다
+                    setSelectedKey(folder.key);
+                    onSelect(folder.key);
+                  }}
                   data-stage={reached ?? undefined}
                   // 고른 줄은 안쪽 윤곽선으로 보인다(색만으로 구분하지 않는다)
                   className={`relative flex w-full text-left ${reached ? "stage-tint" : ""} ${isSelected ? "ring-2 ring-inset ring-fg" : "hover:bg-table-head"}`}

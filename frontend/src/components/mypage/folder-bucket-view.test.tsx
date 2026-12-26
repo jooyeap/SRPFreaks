@@ -52,7 +52,7 @@ describe("FolderBucketView", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("9.50 ~ 9.99");
     expect(screen.getByText(/95 ~ 100%/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "레벨곡" })).toHaveAttribute("href", "/songs/100?from=songs&chart=10");
-    expect(screen.getByRole("link", { name: "통계로" })).toHaveAttribute("href", "/me?tab=stats&axis=level");
+    expect(screen.getByRole("link", { name: "통계로" })).toHaveAttribute("href", "/me?tab=stats&axis=level&key=9.50"); // 보던 폴더로 돌아간다
   });
 
   it("서열표 난이도: 서열표를 찾아 통계 API를 부르고, 곡은 서열표 상세로 연결한다", async () => {
@@ -72,7 +72,7 @@ describe("FolderBucketView", () => {
     }
     expect(url).not.toContain("part=");
     expect(screen.getByRole("link", { name: "서열표곡" })).toHaveAttribute("href", "/songs/200?from=table&chart=20");
-    expect(screen.getByRole("link", { name: "통계로" })).toHaveAttribute("href", "/me?tab=stats");
+    expect(screen.getByRole("link", { name: "통계로" })).toHaveAttribute("href", "/me?tab=stats&key=5.80");
   });
 
   it("파트 칩과 정렬을 바꾸면 부모에게 새 상태를 알린다", async () => {

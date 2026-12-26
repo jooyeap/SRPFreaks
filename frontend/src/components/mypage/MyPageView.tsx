@@ -115,7 +115,16 @@ export function MyPageView({ userId, state, onStateChange }: { userId: number; s
         ) : tab === "rival" ? (
           <RivalTab userId={userId} />
         ) : (
-          <StatsTab userId={userId} axis={state.axis} onAxisChange={(axis) => onStateChange({ ...state, axis })} />
+          <StatsTab
+            userId={userId}
+            axis={state.axis}
+            folder={state.folder}
+            // 폴더 값은 기준마다 뜻이 달라(난이도 6.6 / 레벨 8.0) 기준을 바꾸면 지운다
+            onAxisChange={(axis) => {
+              if (axis !== state.axis) onStateChange({ ...state, axis, folder: undefined });
+            }}
+            onFolderChange={(folder) => onStateChange({ ...state, folder })}
+          />
         )}
       </div>
     </div>

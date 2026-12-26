@@ -28,6 +28,12 @@ const AXES: readonly { value: StatsAxis; labelKey: MessageKey }[] = [
   { value: "level", labelKey: "MyPage.axisLevel" },
 ];
 
+/** 주소에 있는 고른 폴더와, 새로 골랐을 때 알리는 함수. PC 좌우 분할만 쓴다. */
+interface FolderChoice {
+  folder?: number;
+  onFolderChange: (folder: number) => void;
+}
+
 function errorMessage(error: unknown, t: Translator): string {
   return error instanceof ApiError ? error.message : t("MyPage.statsFailed");
 }
@@ -38,8 +44,19 @@ function errorMessage(error: unknown, t: Translator): string {
  * 레벨 폴더는 곡 목록의 0.5 단위 폴더와 같고(모든 채보), 서열표 난이도는 서열표에 올라 있고 난이도가 정해진 채보만 센다.
  * 두 기준은 한 번에 하나만 불러온다(고른 쪽만 요청). 집계는 서버가 한다.
  * 맨 위에 전체 달성 현황을 둔다. 곡 목록의 폴더 API(/songs/chart-folders)를 합산하고 곡 목록 화면과 같은 쿼리 키라 캐시를 함께 쓴다.
+ * PC에서 고른 폴더(folder)도 기준처럼 부모(주소)가 들고 있다. 뒤로 가기나 새로고침 뒤에 같은 폴더를 다시 연다.
  */
-export function StatsTab({ userId, axis, onAxisChange }: { userId: number; axis: StatsAxis; onAxisChange: (axis: StatsAxis) => void }) {
+export function StatsTab({
+  userId,
+  axis,
+  folder,
+  onAxisChange,
+  onFolderChange,
+}: {
+  userId: number;
+  axis: StatsAxis;
+  onAxisChange: (axis: StatsAxis) => void;
+} & FolderChoice) {
   const t = useTranslations();
   const [includeZero, setIncludeZero] = useState(false); // 0% 미포함이 기본 (DESIGN-UI 3장)
   const overall = useQuery({
@@ -92,21 +109,25 @@ export function StatsTab({ userId, axis, onAxisChange }: { userId: number; axis:
           {t("MyPage.includeZero")}
         </label>
       </div>
-      {axis === "level" ? <LevelFolders userId={userId} includeZero={includeZero} /> : <TierFolders userId={userId} includeZero={includeZero} />}
+      {axis === "level" ? (
+        <LevelFolders userId={userId} includeZero={includeZero} folder={folder} onFolderChange={onFolderChange} />
+      ) : (
+        <TierFolders userId={userId} includeZero={includeZero} folder={folder} onFolderChange={onFolderChange} />
+      )}
     </div>
   );
 }
 
-function LevelFolders({ userId, includeZero }: { userId: number; includeZero: boolean }) {
+function LevelFolders({ userId, includeZero, ...choice }: { userId: number; includeZero: boolean } & FolderChoice) {
   const t = useTranslations();
   const q = useQuery({
     queryKey: statsKeys.levelFolders(userId),
     queryFn: ({ signal }) => fetchLevelRateFolders(signal),
   });
-  return <FolderList axis="level" userId={userId} query={q} includeZero={includeZero} emptyText={t("MyPage.noSongsYet")} />;
+  return <FolderList axis="level" userId={userId} query={q} includeZero={includeZero} emptyText={t("MyPage.noSongsYet")} {...choice} />;
 }
 
-function TierFolders({ userId, includeZero }: { userId: number; includeZero: boolean }) {
+function TierFolders({ userId, includeZero, ...choice }: { userId: number; includeZero: boolean } & FolderChoice) {
   const t = useTranslations();
   const tables = useQuery({
     queryKey: tableKeys.list,
@@ -129,7 +150,7 @@ function TierFolders({ userId, includeZero }: { userId: number; includeZero: boo
       </ErrorRetry>
     );
   }
-  return <FolderList axis="tier" userId={userId} query={q} includeZero={includeZero} emptyText={t("MyPage.noRatedCharts")} />;
+  return <FolderList axis="tier" userId={userId} query={q} includeZero={includeZero} emptyText={t("MyPage.noRatedCharts")} {...choice} />;
 }
 
 function FolderList({
@@ -138,13 +159,14 @@ function FolderList({
   query,
   includeZero,
   emptyText,
+  ...choice
 }: {
   axis: StatsAxis;
   userId: number;
   includeZero: boolean;
   query: { data?: RateFolderListResponse; isError: boolean; error: unknown; refetch: () => unknown; isFetching: boolean };
   emptyText: string;
-}) {
+} & FolderChoice) {
   const t = useTranslations();
   const fade = useSkeletonFade(!query.data && !query.isError);
   if (query.data) {
@@ -153,7 +175,7 @@ function FolderList({
       <p className="text-sm text-fg-sub">{emptyText}</p>
     ) : (
       <div className={`flex flex-col gap-3 ${fade}`}>
-        <PagedFolders key={axis} axis={axis} userId={userId} folders={query.data.folders} includeZero={includeZero} />
+        <PagedFolders key={axis} axis={axis} userId={userId} folders={query.data.folders} includeZero={includeZero} {...choice} />
       </div>
     );
   }
@@ -168,20 +190,34 @@ function FolderList({
 }
 
 /** 폴더가 많아서(특히 서열표 난이도) 10개씩 나눠 보여 준다. */
-function PagedFolders({ axis, userId, folders, includeZero }: { axis: StatsAxis; userId: number; folders: readonly RateFolderResponse[]; includeZero: boolean }) {
+function PagedFolders({
+  axis,
+  userId,
+  folders,
+  includeZero,
+  ...choice
+}: { axis: StatsAxis; userId: number; folders: readonly RateFolderResponse[]; includeZero: boolean } & FolderChoice) {
   // 데스크톱은 좌우 분할(좌: 폴더 목록, 우: 상세), 모바일은 그 자리에서 펼치는 줄 목록
   const desktop = useMediaQuery(DESKTOP_QUERY);
-  if (desktop) return <DesktopFolders axis={axis} userId={userId} folders={folders} includeZero={includeZero} />;
+  if (desktop) return <DesktopFolders axis={axis} userId={userId} folders={folders} includeZero={includeZero} {...choice} />;
   return <MobileFolders axis={axis} folders={folders} includeZero={includeZero} />;
 }
 
 /**
  * 데스크톱: 처음 고를 폴더를 정한 뒤에 좌우 분할을 그린다.
  * 난이도 기준은 내 평균 난이도에서 가장 가까운 폴더(서열표 첫 화면의 평균 타일과 같은 규칙), 평균이 없거나 레벨 기준이면 첫 폴더다.
+ * 주소에 고른 폴더가 있고 목록에도 있으면 그 폴더가 먼저다. 이때는 평균을 기다리지 않는다. 목록에 없는 값은 무시한다.
  * 평균은 서열표·홈과 같은 서버 값(play-level)과 캐시를 쓴다. 모바일은 처음부터 펼치지 않으므로 묻지 않는다.
  * 평균을 기다리는 동안 먼저 그리면 고른 폴더가 바뀌어 보이므로 기다린다. 한 번이라도 실패하면 더 기다리지 않고 첫 폴더로 연다.
  */
-function DesktopFolders({ axis, userId, folders, includeZero }: { axis: StatsAxis; userId: number; folders: readonly RateFolderResponse[]; includeZero: boolean }) {
+function DesktopFolders({
+  axis,
+  userId,
+  folders,
+  includeZero,
+  folder,
+  onFolderChange,
+}: { axis: StatsAxis; userId: number; folders: readonly RateFolderResponse[]; includeZero: boolean } & FolderChoice) {
   const t = useTranslations();
   const playLevel = useQuery({
     queryKey: skillKeys.playLevel(userId),
@@ -190,12 +226,13 @@ function DesktopFolders({ axis, userId, folders, includeZero }: { axis: StatsAxi
   });
   // 한 번 그린 뒤에는 평균을 다시 받아도 스켈레톤으로 돌아가지 않는다
   const [ready, setReady] = useState(false);
-  const settled = axis !== "tier" || !playLevel.isPending || playLevel.failureCount > 0;
+  const picked = folders.find((f) => f.key === folder)?.key ?? null;
+  const settled = picked !== null || axis !== "tier" || !playLevel.isPending || playLevel.failureCount > 0;
   if (settled && !ready) setReady(true);
   if (!settled && !ready) return <Skeleton label={t("MyPage.statsLoading")} className="h-72" />;
   const average = axis === "tier" && playLevel.data?.status === "READY" && playLevel.data.tier !== null ? averageTenth(playLevel.data.tier) : null;
   const initialKey = layoutTiles(folders.map((f) => ({ tier: f.key })), average, "hard").averageTier;
-  return <RateFolderMaster axis={axis} folders={folders} includeZero={includeZero} initialKey={initialKey} />;
+  return <RateFolderMaster axis={axis} folders={folders} includeZero={includeZero} initialKey={picked ?? initialKey} onSelect={onFolderChange} />;
 }
 
 function MobileFolders({ axis, folders, includeZero }: { axis: StatsAxis; folders: readonly RateFolderResponse[]; includeZero: boolean }) {
