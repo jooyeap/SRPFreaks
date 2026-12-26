@@ -4,22 +4,29 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AdminNavLink } from "@/components/AdminNavLink";
 import { useAuth } from "@/components/AuthProvider";
 import { LoginLink } from "@/components/LoginLink";
 import { isActivePath } from "@/components/DesktopNav";
 import { MoreSettingsStrip } from "@/components/MoreSettingsStrip";
 import { NavIcon } from "@/components/NavIcon";
-import { MORE_ITEMS, SONG_PATHS, TAB_ITEMS } from "@/lib/nav";
+import { canSeeAdminMenu } from "@/lib/admin";
+import { MORE_ITEMS, MORE_PRIMARY_ITEM, MORE_SETTINGS_ITEM, SONG_PATHS, TAB_ITEMS, moreColumns } from "@/lib/nav";
 import { useSongHomeHref } from "@/lib/song-tab";
 import { useHistoryClose } from "@/lib/use-history-close";
 import { EXIT_SHEET_MS, useExitPresence } from "@/lib/use-exit-presence";
 
 const TAB_CLASS = "flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px]";
 
+// 머리줄의 로그인·로그아웃. 글자는 작아도 누르는 영역은 44px이다.
+const ACCOUNT_CLASS = "flex min-h-11 min-w-11 items-center justify-center px-2 text-[13px] text-fg-sub hover:text-fg";
+
+// 시트 안에서 지금 보고 있는 화면의 표시. 색만으로 알리지 않도록 굵은 글자와 밑줄을 쓴다.
+const CURRENT_CLASS = "font-bold underline decoration-2 underline-offset-4";
+
 /**
  * lg(1024px) 미만 화면 하단에 고정되는 탭바(홈 · 곡 · 마이 · 더보기). 예전 헤더의 ☰ 메뉴는 이 `더보기`로 합쳤다. lg 이상은 헤더의 가로 메뉴(DesktopNav)가 있어 숨긴다.
- * `더보기`는 링크가 아니라 버튼이다: 누르면 자주 쓰지 않는 화면(가져오기·공지·유저·건의·설명서·설정)과 관리(ADMIN·ROOT)·로그인/로그아웃을 담은 시트가 탭바 위로 열린다.
+ * `더보기`는 링크가 아니라 버튼이다. 누르면 탭바 위로 시트가 열린다.
+ * 시트 순서: 머리줄(로그인/로그아웃, 설정) → 가져오기 큰 버튼 → 둥근 아이콘 줄(lib/nav.ts의 MORE_ITEMS) → 설정 띠 → 고지 문구.
  * 높이는 56px + 아이폰 하단 안전 영역이고, 같은 값을 CSS 변수 `--tabbar-h`(globals.css)로 두어
  * 본문 아래 여백·맨 위로 버튼·곡 검색 버튼·토스트가 탭바에 가려지지 않게 한다.
  * 현재 화면은 굵은 글자 + 진한 색 + aria-current로 알린다(색만으로 구분하지 않는다).
@@ -32,6 +39,9 @@ export function MobileTabBar() {
   const songHref = useSongHomeHref();
   const { status, user, logout } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
+  const showAdmin = status === "authenticated" && canSeeAdminMenu(user?.role);
+  const moreItems = MORE_ITEMS.filter((item) => !item.adminOnly || showAdmin);
+  const currentOf = (href: string) => (isActivePath(pathname, href) ? ("page" as const) : undefined);
   // 더보기 시트가 열려 있을 때 뒤로 가기를 누르면 시트만 닫힌다. 시트 안·탭바 링크로 이동할 때는 링크 클릭을 감지해 history를 되돌리지 않는다(lib/history-layers.ts)
   useHistoryClose(moreOpen, () => setMoreOpen(false));
   // 닫힘 모션(D82, 모션 PR 4): 시트가 아래로 내려가는 동안(240ms)만 남긴다. 닫는 중에는 눌림을 받지 않는다(pointer-events-none)
@@ -65,53 +75,77 @@ export function MobileTabBar() {
           <section
             aria-label={t("more")}
             data-closing={closingAttr}
-            className="motion-sheet absolute inset-x-0 bottom-[var(--tabbar-h)] max-h-[calc(100dvh-var(--tabbar-h)-3rem)] overflow-y-auto rounded-t-2xl border border-b-0 border-line bg-card px-4 pb-4 pt-3"
+            className="motion-sheet absolute inset-x-0 bottom-[var(--tabbar-h)] max-h-[calc(100dvh-var(--tabbar-h)-3rem)] overflow-y-auto rounded-t-2xl border border-b-0 border-line bg-card px-4 pb-4 pt-2"
           >
-            <h2 className="px-1 pb-1 text-[13px] font-bold text-fg-dim">{t("more")}</h2>
-            <ul>
-              {MORE_ITEMS.map((item) => (
-                <li key={item.href} className="border-b border-line last:border-b-0">
+            <div className="flex min-h-11 items-center justify-between">
+              <h2 className="px-1 text-[15px] font-bold text-fg">{t("more")}</h2>
+              {/* 로그아웃과 설정은 잘못 누르지 않게 12px 띄운다 */}
+              <div className="flex items-center gap-3">
+                {status === "authenticated" && user ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      void logout();
+                    }}
+                    className={ACCOUNT_CLASS}
+                  >
+                    {t("logout")}
+                  </button>
+                ) : status === "anonymous" ? (
+                  <LoginLink onClick={() => setMoreOpen(false)} className={ACCOUNT_CLASS}>
+                    {t("login")}
+                  </LoginLink>
+                ) : null}
+                <Link
+                  href={MORE_SETTINGS_ITEM.href}
+                  aria-current={currentOf(MORE_SETTINGS_ITEM.href)}
+                  onClick={() => setMoreOpen(false)}
+                  className="motion-press flex min-h-11 items-center gap-1.5 rounded-[11px] border border-ctl px-3 text-[13px] font-semibold text-fg"
+                >
+                  <NavIcon name={MORE_SETTINGS_ITEM.icon} className="h-[17px] w-[17px] shrink-0" />
+                  <span className={currentOf(MORE_SETTINGS_ITEM.href) && CURRENT_CLASS}>{t(MORE_SETTINGS_ITEM.label)}</span>
+                </Link>
+              </div>
+            </div>
+            <Link
+              href={MORE_PRIMARY_ITEM.href}
+              aria-current={currentOf(MORE_PRIMARY_ITEM.href)}
+              onClick={() => setMoreOpen(false)}
+              className="motion-press mt-3 flex min-h-[52px] items-center gap-2.5 rounded-[14px] bg-chip-on-bg px-4 text-[15px] font-bold text-chip-on-fg"
+            >
+              <NavIcon name={MORE_PRIMARY_ITEM.icon} className="h-5 w-5 shrink-0" />
+              <span className="flex-1">
+                <span className={currentOf(MORE_PRIMARY_ITEM.href) && CURRENT_CLASS}>{t(MORE_PRIMARY_ITEM.label)}</span>
+              </span>
+              <span aria-hidden="true" className="text-lg leading-none">
+                ›
+              </span>
+            </Link>
+            {/* 칸 전체(원 + 글자)가 링크다. 좌우를 6px씩 넓혀 320px의 일본어 라벨 자리를 만든다 */}
+            <ul
+              className="-mx-1.5 my-4 grid gap-x-1 gap-y-3"
+              style={{ gridTemplateColumns: `repeat(${moreColumns(moreItems.length)}, minmax(0, 1fr))` }}
+            >
+              {moreItems.map((item) => (
+                <li key={item.href}>
                   <Link
                     href={item.href}
+                    aria-current={currentOf(item.href)}
                     onClick={() => setMoreOpen(false)}
-                    className="motion-press flex min-h-[52px] items-center gap-3 px-1 text-[15px] text-fg"
+                    className="motion-press flex flex-col items-center gap-2 whitespace-nowrap text-[13px] font-semibold leading-[18px] text-fg"
                   >
-                    <NavIcon name={item.icon} className="h-5 w-5 shrink-0 text-fg-sub" />
-                    <span className="flex-1">{t(item.label)}</span>
-                    {item.badge ? (
-                      <span className="rounded bg-chip-on-bg px-2 py-0.5 font-num text-[11px] font-bold text-chip-on-fg">{t(item.badge)}</span>
-                    ) : null}
+                    <span className="flex h-[54px] w-[54px] items-center justify-center rounded-full border border-line bg-table-head">
+                      <NavIcon name={item.icon} className="h-[23px] w-[23px]" />
+                    </span>
+                    <span className={currentOf(item.href) && CURRENT_CLASS}>{t(item.label)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
-            {/* 관리(ADMIN·ROOT만)와 계정 줄: 예전 ☰ 메뉴에 있던 것을 이 시트로 합쳤다. 시트 안 링크는 눌러서 이동하면 닫힌다 */}
-            <div className="border-t border-line">
-              <AdminNavLink
-                onClick={() => setMoreOpen(false)}
-                showIcon
-                className="flex min-h-[52px] items-center gap-3 border-b border-line px-1 text-[15px] text-fg"
-              />
-              {status === "authenticated" && user ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    void logout();
-                  }}
-                  className="flex min-h-[52px] w-full items-center px-1 text-left text-[15px] text-fg-sub"
-                >
-                  {t("logout")}
-                </button>
-              ) : status === "anonymous" ? (
-                <LoginLink onClick={() => setMoreOpen(false)} className="flex min-h-[52px] items-center px-1 text-[15px] text-fg">
-                  {t("login")}
-                </LoginLink>
-              ) : null}
-            </div>
             {/* 화면 테마·언어 설정 띠: 이동 메뉴와 섞이지 않게 맨 아래(문구 바로 위)에 둔다. 로그인 전에도 쓴다 */}
             <MoreSettingsStrip />
-            <p className="mt-2 text-center text-[11px] text-fg-dim">
+            <p className="mt-3 text-center text-[11px] text-fg-dim">
               <strong>{tc("unofficial")}</strong> · {t("notKonami")}
             </p>
           </section>

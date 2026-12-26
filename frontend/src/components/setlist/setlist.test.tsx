@@ -325,7 +325,7 @@ describe("세트리스트", () => {
       expect(within(results).getAllByRole("listitem")).toHaveLength(2);
       expect(String(searchCalls()[0][0])).toContain("q=%ED%85%8C%EC%8A%A4%ED%8A%B8"); // 검색어 "테스트"
 
-      fireEvent.click(within(results).getByRole("button", { name: "테스트곡 Bass EXT 8.35 세트리스트에 담기" }));
+      fireEvent.click(within(results).getByRole("button", { name: "테스트곡 Bass EXT 8.35 세트리스트에 담기, 기록 없음" }));
       await waitFor(() => expect(calls("POST")).toHaveLength(1));
       expect(JSON.parse(String(calls("POST")[0][1]?.body))).toEqual({ songDifficultyId: 56 });
       expect(await screen.findByText("세트리스트에 담았습니다.")).toHaveAttribute("role", "status");
@@ -338,10 +338,45 @@ describe("세트리스트", () => {
       renderWith(<Tab />);
       await openSheet();
       search("테스트");
-      const button = await screen.findByRole("button", { name: "테스트곡 Guitar MAS 9.50 세트리스트에 담김" });
+      const button = await screen.findByRole("button", { name: "테스트곡 Guitar MAS 9.50 세트리스트에 담김, 기록 없음" });
       expect(button).toHaveAttribute("aria-disabled", "true");
       fireEvent.click(button);
       expect(calls("POST")).toHaveLength(0);
+    });
+
+    it("채보마다 기준 난이도·속성·내 기록을 보여 주고, 버튼 이름에도 같은 값을 넣는다", async () => {
+      listed = [item(5, { songDifficultyId: 55, title: "테스트곡" })];
+      found = [
+        { ...chartRow(55, "테스트곡"), songId: 9, tier: 6.8, patternType: "이중", mine: { rate: 88.5, fullCombo: false, stage: "S+" } },
+        { ...chartRow(56, "테스트곡"), songId: 9, part: "BASS", tier: 5, patternType: "복합(단일)", mine: { rate: 100, fullCombo: true, stage: "EXC" } },
+        { ...chartRow(57, "테스트곡"), songId: 9, difficulty: "EXTREME", level: 8.6, tier: 5.2, patternType: "단일" },
+      ];
+      renderWith(<Tab />);
+      await openSheet();
+      search("테스트");
+      const buttons = within(await screen.findByRole("list", { name: "검색 결과" })).getAllByRole("button");
+      expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+        "테스트곡 Guitar MAS 9.50 세트리스트에 담김, 레이팅 상수 난이도 6.8, 속성 이중, 내 최고 기록 S+ 88.50",
+        "테스트곡 Bass MAS 9.50 세트리스트에 담기, 레이팅 상수 난이도 5.0, 속성 복합(단일), 내 최고 기록 EXC MAX",
+        "테스트곡 Guitar EXT 8.60 세트리스트에 담기, 레이팅 상수 난이도 5.2, 속성 단일, 기록 없음",
+      ]);
+      expect(buttons.map((b) => b.textContent)).toEqual(["GuitarMAS 9.506.8이중S+88.50", "BassMAS 9.505.0복합(단일)EXCMAX", "GuitarEXT 8.605.2단일기록 없음"]);
+      // 담긴 채보도 값은 그대로 보이고, 초록 테두리와 ✓만 달라진다
+      expect(buttons[0]).toHaveAttribute("aria-disabled", "true");
+      expect(buttons[0]).toHaveClass("border-done");
+      expect(buttons[1]).not.toHaveClass("border-done");
+    });
+
+    it("기준 난이도가 없으면 `미정`, 속성이 없으면 `–`로 보여 준다. 값이 아예 없는 옛 응답은 그 칸을 그리지 않는다", async () => {
+      found = [{ ...chartRow(55, "테스트곡"), tier: null, patternType: null }, chartRow(56, "옛응답곡")];
+      renderWith(<Tab />);
+      await openSheet();
+      search("곡");
+      const [none, old] = within(await screen.findByRole("list", { name: "검색 결과" })).getAllByRole("button");
+      expect(none).toHaveTextContent("GuitarMAS 9.50미정–기록 없음");
+      expect(none).toHaveAccessibleName("테스트곡 Guitar MAS 9.50 세트리스트에 담기, 레이팅 상수 난이도 미정, 속성 없음, 기록 없음");
+      expect(old).toHaveTextContent("GuitarMAS 9.50기록 없음");
+      expect(old).toHaveAccessibleName("옛응답곡 Guitar MAS 9.50 세트리스트에 담기, 기록 없음");
     });
 
     it("30곡이 차 있으면 담기를 모두 막고 안내한다", async () => {
