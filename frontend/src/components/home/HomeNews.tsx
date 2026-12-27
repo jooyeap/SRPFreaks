@@ -6,17 +6,10 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { NewBadge } from "@/components/NewBadge";
 import { Skeleton } from "@/components/Skeleton";
-import { SongJacket } from "@/components/SongJacket";
-import { tableDetailHref } from "@/components/song/TableContext";
-import { ChartBadge } from "@/components/table/Badges";
-import type { TierChangeResponse } from "@/lib/api-types";
-import { patternLabel, recommendLabel } from "@/lib/chart-labels";
-import { EMPTY_MARK, formatPlayedDate } from "@/lib/format";
-import { useJackets } from "@/lib/jackets";
+import { TierChangeRow } from "@/components/TierChangeRow";
+import { formatPlayedDate } from "@/lib/format";
 import { fetchNotices, noticeKeys } from "@/lib/notices";
-import { ratingConstant } from "@/lib/rating-guide";
-import { fetchTierChanges, latestMergedChanges, recentMergedChanges, RECENT_CHANGES_FETCH_SIZE, tierChangeKeys, type MergedTierChange } from "@/lib/tier-changes";
-import type { Translator } from "@/i18n/translator";
+import { fetchTierChanges, latestMergedChanges, recentMergedChanges, RECENT_CHANGES_FETCH_SIZE, tierChangeKeys } from "@/lib/tier-changes";
 
 /** 홈에서 한 번에 펼쳐 보여 주는 줄 수 */
 export const NEWS_SHOWN = 3;
@@ -34,56 +27,6 @@ export function isNewNotice(createdAt: string, now: number = Date.now()): boolea
 
 type NewsTab = "notices" | "changes";
 
-/** 화면 점수의 바탕이 되는 레이팅상수(R). 서버가 변경 이력에 주지 않으므로 기준 난이도에서 같은 공식(rating-guide)으로 구한다 */
-function constantText(tier: number | null): string {
-  return tier === null ? EMPTY_MARK : ratingConstant(Math.round(tier * 10)).toFixed(2);
-}
-
-/**
- * 한 줄(같은 날 같은 채보를 묶은 것)이 말하는 변경 내용(시안 개선 B): `기준 5.8 → 5.7`, `상수 13.00 → 12.00`, `속성 단일 → 복합(단일)`.
- * 흐름이 둘 이상인 항목만 `전 → 후`로 쓰고(그날 여러 번 바뀌면 `5.1 → 5.2 → 5.1`), 추가된 채보는 `기준 5.7`, `속성 복합`처럼 값만 쓴다
- * (추가에는 상수·추천을 따로 쓰지 않는다: 추천은 위쪽 `속성 | 추천` 줄에 이미 있다).
- * 사용자 본인의 기록(랭크·달성률)은 넣지 않는다.
- */
-export function newsChangeTexts(item: MergedTierChange, t: Translator): string[] {
-  const flow = <T,>(chain: readonly T[], label: (v: T) => string) => chain.map(label).join("\u00A0→\u00A0");
-  const tier = (v: number | null) => (v === null ? EMPTY_MARK : v.toFixed(1));
-  const pattern = (v: string | null) => (v === null ? EMPTY_MARK : patternLabel(v, t));
-  const recommend = (v: string | null) => (v === null ? EMPTY_MARK : recommendLabel(v, t));
-  const texts: string[] = [];
-  if (item.created) {
-    const lastTier = item.tiers[item.tiers.length - 1];
-    const lastPattern = item.patterns[item.patterns.length - 1];
-    if (lastTier !== null) {
-      texts.push(t("Home.newsTierValue", { value: tier(lastTier) }));
-    }
-    if (lastPattern !== null) {
-      texts.push(t("Home.newsPatternValue", { value: pattern(lastPattern) }));
-    }
-    return texts;
-  }
-  if (item.tiers.length > 1) {
-    texts.push(t("Home.newsTierChange", { change: flow(item.tiers, tier) }));
-    texts.push(t("Home.newsConstantChange", { change: flow(item.tiers, constantText) }));
-  }
-  if (item.patterns.length > 1) {
-    texts.push(t("Home.newsPatternChange", { change: flow(item.patterns, pattern) }));
-  }
-  if (item.recommends.length > 1) {
-    texts.push(t("Home.newsRecommendChange", { change: flow(item.recommends, recommend) }));
-  }
-  return texts;
-}
-
-/** 줄 위쪽의 `속성 | 추천 상`(바뀐 뒤의 값). 값이 없으면 그 칸은 쓰지 않는다 */
-function metaText(row: TierChangeResponse, t: Translator): string | null {
-  const parts = [
-    row.afterPattern ? patternLabel(row.afterPattern, t) : null,
-    row.afterRecommend ? t("TierHistory.recommendValue", { value: recommendLabel(row.afterRecommend, t) }) : null,
-  ].filter((part): part is string => part !== null);
-  return parts.length > 0 ? parts.join(" | ") : null;
-}
-
 /** 서울 날짜 `YYYY-MM-DD`에서 `MM-DD`만 */
 function monthDay(iso: string): string {
   return formatPlayedDate(iso).slice(5);
@@ -99,7 +42,6 @@ function monthDay(iso: string): string {
  */
 export function HomeNews({ viewerId }: { viewerId: number }) {
   const t = useTranslations();
-  const jackets = useJackets();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<NewsTab | null>(null);
   const notices = useQuery({
@@ -229,39 +171,11 @@ export function HomeNews({ viewerId }: { viewerId: number }) {
               <p className="py-2 text-sm text-fg-sub">{t("Home.newsChangesNone")}</p>
             ) : (
               <ul>
-                {shownChanges.map((item) => {
-                  const row = item.latest;
-                  const meta = metaText(row, t);
-                  return (
-                    <li key={row.songDifficultyId + ":" + row.changedAt} className="border-t border-row-line first:border-t-0">
-                      <Link href={tableDetailHref(row)} className="motion-press flex items-start gap-2.5 py-2 hover:bg-table-head">
-                        <SongJacket url={jackets.visible ? jackets.urlOf(row.songId) : null} title={row.title} className="size-12 rounded-[10px]" />
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          {meta ? <span className="truncate text-[10px] font-bold text-fg-dim">{meta}</span> : null}
-                          <span className="truncate text-sm text-fg">{row.title}</span>
-                          <span>
-                            <ChartBadge part={row.part} difficulty={row.difficulty} level={row.level} compact />
-                          </span>
-                        </span>
-                        <span className="flex max-w-[50%] shrink-0 flex-col items-end gap-0.5 text-right">
-                          <span className="flex items-center gap-1.5">
-                            <span className="rounded border border-ctl px-1 text-[10px] font-bold leading-4 text-fg-sub">
-                              {item.created ? t("Home.newsKindAdded") : t("Home.newsKindChanged")}
-                            </span>
-                            <time dateTime={row.changedAt} className="font-num text-[11px] text-fg-dim">
-                              {monthDay(row.changedAt)}
-                            </time>
-                          </span>
-                          {newsChangeTexts(item, t).map((text) => (
-                            <span key={text} className="text-[11px] leading-snug text-fg">
-                              {text}
-                            </span>
-                          ))}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
+                {shownChanges.map((item) => (
+                  <li key={item.latest.songDifficultyId + ":" + item.latest.changedAt} className="border-t border-row-line first:border-t-0">
+                    <TierChangeRow item={item} showDate />
+                  </li>
+                ))}
               </ul>
             )}
           </div>
