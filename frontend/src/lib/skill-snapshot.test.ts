@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { koT as t } from "@/i18n/ko-translator";
-import { blockReasonText, createSnapshot, fetchSnapshots, formatChange, formatTrendChange, shortSnapshotDate, snapshotButtonText, snapshotKeys } from "@/lib/skill-snapshot";
+import { blockReasonText, createSnapshot, fetchSnapshots, formatChange, shortSnapshotDate, snapshotButtonText, snapshotKeys } from "@/lib/skill-snapshot";
 
 describe("formatChange", () => {
-  it("오르면 ▲ +, 내리면 ▼ -, 같으면 ±0.00이고 첫 기록은 –", () => {
+  it("오르면 ▲ +, 내리면 ▼ −, 같으면 ±0.00이고 첫 기록은 –", () => {
     expect(formatChange(35.2)).toEqual({ text: "▲ +35.20", direction: "up" });
-    expect(formatChange(-12)).toEqual({ text: "▼ -12.00", direction: "down" });
+    expect(formatChange(-12)).toEqual({ text: "▼ −12.00", direction: "down" });
     expect(formatChange(0)).toEqual({ text: "±0.00", direction: "flat" });
     expect(formatChange(null)).toEqual({ text: "–", direction: "none" });
   });
@@ -24,10 +24,9 @@ describe("blockReasonText", () => {
 });
 
 describe("저장 내역 탭의 표기", () => {
-  it("내려간 값은 빼기 기호(−)를 쓰고, 다른 화면이 쓰는 formatChange는 그대로다", () => {
-    expect(formatTrendChange(-3.58)).toEqual({ text: "▼ −3.58", direction: "down" });
-    expect(formatTrendChange(21.7).text).toBe("▲ +21.70");
-    expect(formatChange(-3.58).text).toBe("▼ -3.58");
+  it("내려간 값은 레이팅 탭·홈과 같은 빼기 기호(−)를 쓴다", () => {
+    expect(formatChange(-3.58)).toEqual({ text: "▼ −3.58", direction: "down" });
+    expect(formatChange(21.7).text).toBe("▲ +21.70");
   });
 
   it("올해 날짜는 월-일만, 다른 해는 연도까지", () => {

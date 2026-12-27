@@ -2145,7 +2145,7 @@
     "groupSingle": "単色",
     "groupOther": "その他",
     "emptyRating": "レーティング一覧が空です。",
-    "noRecord": "なし",
+    "noRecord": "記録なし",
     "rateGapTitle": "達成率の差",
     "rateGapOrder": "差が小さい順",
     "rateGapSummary": "{nickname}より達成率が低い曲のうち、差{near}%以内 {count}曲 · 平均 {average} 不足",

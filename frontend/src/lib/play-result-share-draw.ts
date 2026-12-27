@@ -26,12 +26,12 @@ import { tierChipOf, tierChipWidth } from "@/lib/tier-chip";
 /**
  * 플레이 결산 공유 이미지(D130)를 캔버스에 그린다. 위치·문구·색은 모델(lib/play-result-share.ts)이 정했고 여기서는 그리기만 한다.
  * D44와 같이 다크 고정이고, 바탕·글자색·티어 칩은 rating-card-draw.ts의 것을 그대로 쓴다.
- * 점수 글자에 빛·그림자·반짝임 효과는 쓰지 않는다(D119). 늘어남은 `▲ +`, 줄어듦은 `▼ -` 글자로도 전한다.
+ * 점수 글자에 빛·그림자·반짝임 효과는 쓰지 않는다(D119). 늘어남은 `▲ +`, 줄어듦은 `▼ −` 글자로도 전한다.
  */
 
 /** 늘어남 글자색: globals.css 다크 테마의 `--done-text`와 같다(테스트가 비교). */
 export const SHARE_GAIN = "#86efac";
-/** 줄어듦 글자색: 다크 테마의 `--stage-sp-text`(연한 빨강)와 같은 계열. 글자 `▼ -`가 같이 있다 */
+/** 줄어듦 글자색: 다크 테마의 `--stage-sp-text`(연한 빨강)와 같은 계열. 글자 `▼ −`가 같이 있다 */
 export const SHARE_LOSS = "#fca5a5";
 
 type Ctx = CanvasRenderingContext2D;
@@ -68,8 +68,8 @@ export async function loadShareFonts(model: ShareModel, fonts: CardFonts): Promi
     await Promise.all([
       document.fonts.load(`500 20px ${fonts.sans}`, sample),
       document.fonts.load(`700 20px ${fonts.sans}`, sample),
-      document.fonts.load(`700 20px ${fonts.num}`, "0123456789.·+-▲▼±%→"),
-      document.fonts.load(`600 20px ${fonts.num}`, "0123456789.·+-▲▼±%→"),
+      document.fonts.load(`700 20px ${fonts.num}`, "0123456789.·+−▲▼±%→"),
+      document.fonts.load(`600 20px ${fonts.num}`, "0123456789.·+−▲▼±%→"),
     ]);
   } catch {
     // 글꼴을 못 받아도 기본 글꼴로 그린다

@@ -8,10 +8,10 @@ import { SearchFocusButton } from "@/components/SearchFocusButton";
 import { SongRequestLink } from "@/components/songs/SongRequestLink";
 import { SongSuggestions } from "@/components/songs/SongSuggestions";
 import { ChartBadge } from "@/components/table/Badges";
-import { StageBadge } from "@/components/table/StageBadge";
+import { StageRatePill } from "@/components/table/StageRatePill";
 import { ApiError } from "@/lib/api";
 import type { TierGroupResponse } from "@/lib/api-types";
-import { EMPTY_MARK, formatRate, formatTier } from "@/lib/format";
+import { formatTier } from "@/lib/format";
 import {
   matchTableCharts,
   normalizeQuery,
@@ -116,16 +116,7 @@ export function TableSearch({
                   </span>
                 </span>
               </span>
-              <span className="shrink-0 text-right">
-                {entry.mine ? (
-                  <>
-                    <StageBadge stage={entry.mine.stage} />
-                    <span className="mt-0.5 block font-num text-xs text-fg-sub">{formatRate(entry.mine.rate)}</span>
-                  </>
-                ) : (
-                  <span className="text-xs text-fg-faint">{EMPTY_MARK}</span>
-                )}
-              </span>
+              <StageRatePill stage={entry.mine?.stage ?? null} rate={entry.mine?.rate} />
             </Link>
           </li>
         ))}

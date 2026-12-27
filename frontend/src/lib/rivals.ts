@@ -13,6 +13,7 @@ import type {
   RivalResult,
   RivalStatusResponse,
 } from "@/lib/api-types";
+import { MINUS } from "@/lib/format";
 
 /**
  * 라이벌(D56) 쿼리 키. 앞부분 "rivals"로 한꺼번에 무효화한다(등록·해제하면 목록·상태·곡 상세 기록이 모두 달라진다).
@@ -246,10 +247,10 @@ export function catchUpRows(rows: readonly RivalRatingRow[], limit: number = CAT
   return behind.slice(0, limit).map((x) => x.row);
 }
 
-/** 부호를 붙인 차이(`+0.30`, `-1.62`, `0.00`). 곡 상세·라이벌 목록용. */
+/** 부호를 붙인 차이(`+0.30`, `−1.62`, `0.00`). 곡 상세·라이벌 목록용. */
 export function signed(value: number): string {
   const text = Math.abs(value).toFixed(2);
-  return value > 0 ? `+${text}` : value < 0 ? `-${text}` : text;
+  return value > 0 ? `+${text}` : value < 0 ? `${MINUS}${text}` : text;
 }
 
 /** "몇 분 전" 같은 상대 시각. 1분 미만은 `방금`. 하루 넘으면 n일 전. */

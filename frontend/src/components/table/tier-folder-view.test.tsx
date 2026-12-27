@@ -137,8 +137,8 @@ describe("TierFolderView", () => {
     renderView("5.8", ANONYMOUS_VIEWER_ID);
     await screen.findByText("기록 0/2");
     expect(screen.getAllByText("가곡").length).toBeGreaterThan(0); // 곡 목록은 그대로
-    // 달성률 칸 없음: `[– | –]` 알약이 없고, 머리 행에 `랭크 · 달성률`·`점수` 칸이 없으며, 기록 입력 버튼도 없다
-    expect(document.body.textContent).not.toContain("––");
+    // 달성률 칸 없음: `기록 없음` 글자가 없고, 머리 행에 `랭크 · 달성률`·`점수` 칸이 없으며, 기록 입력 버튼도 없다
+    expect(document.body.textContent).not.toContain("기록 없음");
     expect(document.body.textContent).not.toContain("랭크 · 달성률");
     expect(screen.queryByRole("button", { name: /기록 입력/ })).toBeNull();
     // 새 안내 줄·로그인 버튼은 없다: 로그인 안내는 페이지 맨 위 배너(LoginBanner, page.tsx) 하나뿐이라 이 컴포넌트에는 없다

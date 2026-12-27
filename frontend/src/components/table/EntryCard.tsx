@@ -43,8 +43,8 @@ export function EntryCard({
 /**
  * 서열표 모바일 줄의 실제 모양. 세트리스트 줄과 같은 공통 줄(ChartLine, D64)을 쓴다. 줄 높이 68px.
  *   왼쪽: `단일 | 추천 상` 작은 글자 / 곡명 / 난이도 알약 `MAS 9.50` + 파트 글자 `Guitar`
- *   오른쪽: `[S | 92.93]` 랭크·달성률 알약 / 레이팅 점수(소수는 작게). 기록이 없어도 점수 자리(18px)를 비워 둬서
- *   `[– | –]`가 기록 있는 줄의 알약과 같은 높이에 온다(위아래 줄끼리 오른쪽이 가지런함). 맨 오른쪽에 `+` 버튼.
+ *   오른쪽: `[S | 92.93]` 랭크·달성률 알약 / 레이팅 점수(소수는 작게). 기록이 없으면 `기록 없음` 글자만
+ *   줄의 세로 가운데에 둔다(2026-12-27). 오른쪽 끝은 기록 있는 줄의 알약과 같다. 맨 오른쪽에 `+` 버튼.
  * 서열 난이도 숫자는 줄마다 두지 않는다(묶음 머리에 이미 있다). 속성·추천은 곡명 위 글자라 알약 줄에는 알약과 파트 글자만 남는다.
  */
 function EntryLine({
@@ -83,7 +83,12 @@ function EntryLine({
         showRecord ? (
           <div className="flex w-[72px] shrink-0 flex-col items-end gap-1">
             <StageRatePill stage={stage} rate={entry.mine?.rate} />
-            <span className="flex h-[18px]">{stage ? <RatedScore entry={entry} tier={tier} onRecord={onRecord} smallDecimal /> : null}</span>
+            {/* 기록이 없으면 점수 자리도 두지 않는다. 그래야 `기록 없음`이 줄의 세로 가운데에 온다 */}
+            {stage ? (
+              <span className="flex h-[18px]">
+                <RatedScore entry={entry} tier={tier} onRecord={onRecord} smallDecimal />
+              </span>
+            ) : null}
           </div>
         ) : null
       }

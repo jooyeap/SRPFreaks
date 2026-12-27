@@ -239,8 +239,6 @@ function ChartAddButton({ chart, added, disabled, onAdd }: { chart: ChartRowResp
   return (
     <button
       type="button"
-      // 알약의 달성률 글자색(.stage-text)이 이 값을 물려받는다
-      data-stage={mine?.stage}
       // 누른 버튼이 disabled가 되면 초점이 사라져서, 담긴 뒤에는 aria-disabled로만 막는다
       disabled={disabled}
       aria-disabled={added || undefined}
@@ -257,7 +255,7 @@ function ChartAddButton({ chart, added, disabled, onAdd }: { chart: ChartRowResp
           {patternType === undefined ? null : <span>{patternType ? patternLabel(patternType, t) : EMPTY_MARK}</span>}
         </span>
       </span>
-      {mine ? <StageRatePill stage={mine.stage} rate={mine.rate} /> : <span className="shrink-0 text-xs text-fg-dim">{t("Progress.noRecord")}</span>}
+      <StageRatePill stage={mine?.stage ?? null} rate={mine?.rate} />
       <svg
         aria-hidden="true"
         viewBox="0 0 24 24"

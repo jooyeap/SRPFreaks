@@ -9,7 +9,7 @@ import { flushSync } from "react-dom";
 import { ApiError } from "@/lib/api";
 import { playerTierKey } from "@/lib/chart-tier";
 import { formatPlayedDate, formatScore } from "@/lib/format";
-import { createSnapshot, fetchSnapshotStatus, fetchSnapshots, formatTrendChange, shortSnapshotDate, snapshotKeys } from "@/lib/skill-snapshot";
+import { createSnapshot, fetchSnapshotStatus, fetchSnapshots, formatChange, shortSnapshotDate, snapshotKeys } from "@/lib/skill-snapshot";
 import type { SkillSnapshotResponse, SnapshotBlockReason } from "@/lib/api-types";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { useTranslations } from "next-intl";
@@ -83,7 +83,7 @@ function SnapshotDate({ date, today }: { date: string; today: string }) {
 
 /** 증감. 부호 글자(▲ + / ▼ −)가 있어서 색은 보조다 */
 function Change({ value, className = "" }: { value: number; className?: string }) {
-  const change = formatTrendChange(value);
+  const change = formatChange(value);
   return (
     <span data-direction={change.direction} className={`whitespace-nowrap font-num ${change.direction === "up" ? "text-done-text" : "text-fg-sub"} ${className}`}>
       {change.text}

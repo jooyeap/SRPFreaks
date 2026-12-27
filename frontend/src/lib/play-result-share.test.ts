@@ -203,7 +203,7 @@ describe("머리글", () => {
 
   it("총점 변화는 기호와 숫자를 한 글자열로 만든다", () => {
     expect(deltaText(12.4)).toBe("▲ +12.40");
-    expect(deltaText(-1.25)).toBe("▼ -1.25");
+    expect(deltaText(-1.25)).toBe("▼ −1.25");
     expect(deltaText(0)).toBe("± 0.00");
   });
 

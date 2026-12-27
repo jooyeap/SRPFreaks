@@ -2145,7 +2145,7 @@
     "groupSingle": "단일",
     "groupOther": "그 외",
     "emptyRating": "레이팅 목록이 비어 있습니다.",
-    "noRecord": "없음",
+    "noRecord": "기록 없음",
     "rateGapTitle": "달성률 격차",
     "rateGapOrder": "차이가 작은 순",
     "rateGapSummary": "{nickname}보다 달성률이 낮은 곡 중 격차 {near}% 이내 {count}곡 · 평균 {average} 부족",

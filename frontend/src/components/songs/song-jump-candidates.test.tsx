@@ -103,10 +103,11 @@ describe("검색 결과 줄 (D106, 카드 B)", () => {
     expect(row.getByText("BPM 미기입")).toBeInTheDocument();
   });
 
-  it("기록이 없으면 단계·달성률 알약이 `–`로 비어 있다", async () => {
+  it("기록이 없으면 알약 자리에 `기록 없음` 글자다", async () => {
     const row = await renderRow({ mine: null, tier: null });
-    // 알약의 `–` 2개 + 상수·속성 칸의 `–` 2개
-    expect(row.getAllByText("–").length).toBe(4);
+    expect(row.getByText("기록 없음")).toBeInTheDocument();
+    // 상수·속성 칸의 `–` 2개만 남는다
+    expect(row.getAllByText("–").length).toBe(2);
   });
 
   it("내 기록이 있으면 단계 글자와 달성률을 알약에 보인다 (색만으로 전달하지 않는다)", async () => {

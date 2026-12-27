@@ -324,7 +324,7 @@ describe("표기 함수", () => {
     expect(formatTotalScore(9876.54)).toBe("9,876.54");
     expect(formatTotalScore(304)).toBe("304.00");
     expect(formatSigned(12.4)).toBe("+12.40");
-    expect(formatSigned(-1.25)).toBe("-1.25");
+    expect(formatSigned(-1.25)).toBe("−1.25");
     expect(formatSigned(0)).toBe("0.00");
   });
 });

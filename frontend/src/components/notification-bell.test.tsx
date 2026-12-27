@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NotificationBell } from "@/components/NotificationBell";
+import { formatScoreDiff, NotificationBell } from "@/components/NotificationBell";
 import { resetHistoryLayersForTest } from "@/lib/history-layers";
 import type { NotificationResponse, RivalNotificationResponse, TierNotificationResponse } from "@/lib/api-types";
 
@@ -416,5 +416,13 @@ describe("NotificationBell", () => {
       // 누르는 영역은 44px 이상
       expect(unread).toHaveClass("min-h-11");
     });
+  });
+});
+
+describe("서열표 알림의 점수 차이 표기", () => {
+  it("오르면 +, 내리면 빼기 기호(−, U+2212)를 쓴다", () => {
+    expect(formatScoreDiff(40)).toBe("+40.00");
+    expect(formatScoreDiff(-11.3)).toBe("\u221211.30");
+    expect(formatScoreDiff(0)).toBe("+0.00");
   });
 });

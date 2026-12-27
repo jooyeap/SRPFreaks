@@ -53,7 +53,7 @@ describe("라이벌 표시 도우미", () => {
 
   it("부호를 붙인 차이", () => {
     expect(signed(0.3)).toBe("+0.30");
-    expect(signed(-1.62)).toBe("-1.62");
+    expect(signed(-1.62)).toBe("−1.62");
     expect(signed(0)).toBe("0.00");
   });
 

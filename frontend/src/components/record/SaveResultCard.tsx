@@ -6,7 +6,7 @@ import { ratePercent } from "@/components/record/RecordList";
 import { StageProgress } from "@/components/song/MyRecordCard";
 import { StageBadge } from "@/components/table/StageBadge";
 import { chartTierAttrs, previewScore } from "@/lib/chart-tier";
-import { formatRate, formatScore } from "@/lib/format";
+import { formatRate, formatScore, MINUS } from "@/lib/format";
 import { notBestText, ratingChangeText, type RatingChange } from "@/lib/records";
 import type { EntryGroup } from "@/lib/rating-preview";
 import type { RatingSheetData } from "@/lib/rating-sheet";
@@ -135,7 +135,7 @@ export function SaveResultCard({
               </span>
               {scoreDiff !== null && scoreDiff !== 0 ? (
                 <span className="motion-delta text-xs text-done-text">
-                  {scoreDiff > 0 ? "+" : "-"}
+                  {scoreDiff > 0 ? "+" : MINUS}
                   {formatScore(Math.abs(scoreDiff))}
                 </span>
               ) : null}
@@ -151,7 +151,7 @@ export function SaveResultCard({
               ) : (
                 <b className={`motion-delta text-lg leading-tight ${total.change > 0 ? "text-done-text" : "text-danger"}`}>
                   <span aria-hidden="true">{total.change > 0 ? "▲ " : "▼ "}</span>
-                  <span>{`${total.change > 0 ? "+" : "-"}${formatScore(Math.abs(total.change))}`}</span>
+                  <span>{`${total.change > 0 ? "+" : MINUS}${formatScore(Math.abs(total.change))}`}</span>
                 </b>
               )}
               <span className="text-xs text-fg-dim">

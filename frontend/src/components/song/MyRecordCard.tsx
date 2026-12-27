@@ -161,7 +161,7 @@ export function StageProgress({ rate, keepEmpty = false }: { rate: number | null
 
 /**
  * 알림에 있던 내 점수 전 → 후. 미정(기준 난이도 없음)이면 `미정`으로 쓰고 차이는 둘 다 있을 때만.
- * 오르내림은 색과 함께 `+`/`-` 글자로도 보인다(색만으로 전달하지 않는다).
+ * 오르내림은 색과 함께 `+`/`−` 글자로도 보인다(색만으로 전달하지 않는다).
  */
 function ArrivalScore({ before, after }: { before: number | null; after: number | null }) {
   const t = useTranslations();

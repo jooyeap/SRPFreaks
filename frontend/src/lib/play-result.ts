@@ -1,4 +1,5 @@
 import type { PlayerTierResponse, SkillEntryResponse, SkillResponse } from "@/lib/api-types";
+import { MINUS } from "@/lib/format";
 import { playDayKey } from "@/lib/play-day";
 import type { DifficultyType, InstrumentPart } from "@/lib/types";
 
@@ -319,11 +320,11 @@ export function formatTotalScore(score: number): string {
   return score.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** 증감 표기: `+12.40` / `-1.25` / `0.00`. 부호는 글자로 쓴다(색만으로 전달하지 않는다). */
+/** 증감 표기: `+12.40` / `−1.25` / `0.00`. 부호는 글자로 쓴다(색만으로 전달하지 않는다). */
 export function formatSigned(value: number): string {
   const text = Math.abs(value).toFixed(2);
   if (value > 0) return `+${text}`;
-  if (value < 0) return `-${text}`;
+  if (value < 0) return `${MINUS}${text}`;
   return text;
 }
 

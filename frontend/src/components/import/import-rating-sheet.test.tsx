@@ -183,7 +183,7 @@ describe("가져오기 저장 직후 레이팅 변화 시트", () => {
     responses = [AFTER_TIER_UP, BEFORE];
     await saveAll();
     expect(panel()).toBeNull();
-    expect(screen.getByText(/^레이팅 -850\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/^레이팅 −850\.00/)).toBeInTheDocument();
   });
 
   it("저장 전후 값을 못 만들면(조회 실패·빈 응답) 시트 없이 완료 문구만 보인다", async () => {

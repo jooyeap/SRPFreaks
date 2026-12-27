@@ -6,10 +6,11 @@ import { useId, useState } from "react";
 import { Pager, usePaged } from "@/components/Pager";
 import { ChartBadge } from "@/components/table/Badges";
 import { StageBadge } from "@/components/table/StageBadge";
+import { NoRecordText } from "@/components/table/StageRatePill";
 import { ApiError } from "@/lib/api";
 import { chartTierAttrs } from "@/lib/chart-tier";
 import { allGroupsKey, fetchAllTierGroups, fetchDifficultyTables, pickRatingTable, tableKeys } from "@/lib/difficulty-table";
-import { EMPTY_MARK, formatRate, formatScore, formatTier } from "@/lib/format";
+import { formatRate, formatScore, formatTier } from "@/lib/format";
 import { averageTier, PLAN_VISIBLE_ROWS, planRows, planTargets, visibleWindow, type PlanKind, type PlanRow, type PlanTarget } from "@/lib/rating-target";
 import { tableSearchHref } from "@/lib/table-search";
 import type { SkillResponse, TierGroupResponse } from "@/lib/api-types";
@@ -218,7 +219,7 @@ function TierEntryList({ id, label, entries }: { id: string; label: string; entr
                     <span className="mt-0.5 block font-num text-xs text-fg-sub">{formatRate(entry.mine.rate)}</span>
                   </>
                 ) : (
-                  <span className="text-xs text-fg-faint">{EMPTY_MARK}</span>
+                  <NoRecordText />
                 )}
               </span>
             </Link>

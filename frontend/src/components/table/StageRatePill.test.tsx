@@ -17,11 +17,10 @@ describe("StageRatePill 세로 맞춤", () => {
     expect(screen.getByLabelText("달성 단계 SS")).toHaveClass("leading-[18px]");
   });
 
-  it("기록이 없을 때 빈 표시 두 칸도 줄 높이 18px", () => {
+  it("기록이 없으면 빈 알약 대신 `기록 없음` 글자를 오른쪽 정렬로 둔다", () => {
     const { container } = render(<StageRatePill stage={null} rate={null} />);
-    const cells = Array.from(container.firstElementChild!.children).filter((c) => c.textContent === "–");
-    expect(cells).toHaveLength(2);
-    cells.forEach((c) => expect(c).toHaveClass("leading-[18px]"));
+    expect(container).toHaveTextContent(/^기록 없음$/);
+    expect(screen.getByText("기록 없음")).toHaveClass("text-right", "whitespace-nowrap", "text-fg-dim");
   });
 });
 
@@ -44,8 +43,26 @@ describe("StageRatePill size", () => {
     expect(screen.getByLabelText("달성 단계 FC")).toHaveClass("min-w-8", "px-[5px]");
   });
 
-  it("기록이 없으면 compact도 빈 칸 두 개를 남긴다", () => {
+  it("기록이 없으면 compact도 `기록 없음` 글자다", () => {
     const { container } = render(<StageRatePill stage={null} rate={null} size="compact" />);
-    expect(container.firstElementChild!.textContent).toBe("––");
+    expect(container.firstElementChild!.textContent).toBe("기록 없음");
+  });
+});
+
+// 바깥 줄에 data-stage가 없는 화면(곡 상세 다른 곡, 검색 결과)에서 숫자가 흰색으로 남던 것을 알약에서 고쳤다(2026-12-27).
+describe("StageRatePill 달성률 색", () => {
+  it.each(["C", "B", "A", "S", "S+", "SS", "FC", "EXC"] as const)("%s: 숫자 칸이 스스로 단계 색을 정한다", (stage) => {
+    render(<StageRatePill stage={stage} rate={90.12} />);
+    expect(screen.getByText("90.12")).toHaveClass("stage-text");
+    expect(screen.getByText("90.12")).toHaveAttribute("data-stage", stage);
+  });
+
+  it("바깥 줄의 단계가 달라도 알약의 단계를 따른다", () => {
+    render(
+      <div data-stage="C">
+        <StageRatePill stage="SS" rate={96} />
+      </div>,
+    );
+    expect(screen.getByText("96.00").closest("[data-stage]")).toHaveAttribute("data-stage", "SS");
   });
 });

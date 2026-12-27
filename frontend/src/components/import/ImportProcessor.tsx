@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { StageBadge } from "@/components/table/StageBadge";
 import { ApiError } from "@/lib/api";
-import { formatRate, formatScore } from "@/lib/format";
+import { formatRate, formatScore, MINUS } from "@/lib/format";
 import { clearHandoff, MAX_PAGES, pagesReceived, removePlays, useHandoff } from "@/lib/import-handoff";
 import type { ReadPlay } from "@/lib/import-bookmarklet";
 import { fetchMySkill, skillKeys } from "@/lib/rating";
@@ -117,7 +117,7 @@ export function ratingLine(done: DoneInfo, t: Translator): string | null {
   if (done.before === null || done.after === null) return null;
   const diff = Math.round((done.after - done.before) * 100) / 100;
   if (diff === 0) return t("Record.ratingSame");
-  return t("Record.ratingChange", { sign: diff > 0 ? "+" : "-", change: formatScore(Math.abs(diff)), before: formatScore(done.before), after: formatScore(done.after) });
+  return t("Record.ratingChange", { sign: diff > 0 ? "+" : MINUS, change: formatScore(Math.abs(diff)), before: formatScore(done.before), after: formatScore(done.after) });
 }
 
 /**

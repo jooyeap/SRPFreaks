@@ -54,14 +54,14 @@ describe("SaveResultCard", () => {
     expect(within(renderCard({ ...base, before: null }).card).queryByText("첫 기록")).toBeNull();
   });
 
-  it("100.00은 MAX로 보이고, 레이팅이 내려가면 ▼와 - 부호를 쓴다", () => {
+  it("100.00은 MAX로 보이고, 레이팅이 내려가면 ▼와 − 부호를 쓴다", () => {
     const { card } = renderCard({
       ...base,
       after: { rate: 100, fullCombo: true },
       ratingChange: { totalBefore: 110, totalAfter: 100, change: -10, entered: false, inList: true },
     });
     expect(within(card).getByText("MAX")).toBeInTheDocument();
-    expect(within(card).getByText("-10.00").parentElement).toHaveTextContent("▼ -10.00");
+    expect(within(card).getByText("−10.00").parentElement).toHaveTextContent("▼ −10.00");
   });
 
   it("단계가 같으면 단계 변화를 그리지 않는다", () => {

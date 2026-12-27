@@ -246,7 +246,7 @@ describe("SkillSnapshotPanel", () => {
       expect(within(updated).getAllByText("NEW")).toHaveLength(1);
       // 점수는 티어 색을 위해 각각 span이라 줄 전체 글자로 확인한다
       expect(rows[1]).toHaveTextContent(/30\.00 → 35\.50 \(\+5\.50\)/);
-      expect(within(screen.getByRole("region", { name: "점수가 내려간 곡" })).getByRole("listitem")).toHaveTextContent(/\(-2\.00\)/);
+      expect(within(screen.getByRole("region", { name: "점수가 내려간 곡" })).getByRole("listitem")).toHaveTextContent(/\(−2\.00\)/);
       expect(within(screen.getByRole("region", { name: "후보곡" })).getByRole("listitem")).toHaveTextContent(/목록 밖/);
     });
 

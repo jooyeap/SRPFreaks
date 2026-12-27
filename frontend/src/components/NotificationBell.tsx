@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import type { NotificationResponse, RivalNotificationResponse, TierNotificationResponse } from "@/lib/api-types";
-import { formatRate, formatScore, formatTier } from "@/lib/format";
+import { formatRate, formatScore, formatTier, MINUS } from "@/lib/format";
 import {
   NOTIFICATION_POLL_MS,
   badgeText,
@@ -239,9 +239,9 @@ export function notificationHref(item: NotificationResponse): string {
   return `/players/${item.actorUserId}/compare?view=charts`;
 }
 
-/** 점수 차이 표기: 둘째 자리, 오르면 `+`를 붙인다(내리면 숫자에 `-`가 붙는다). */
+/** 점수 차이 표기: 둘째 자리, 오르면 `+`, 내리면 `−`를 붙인다. */
 export function formatScoreDiff(diff: number): string {
-  return `${diff >= 0 ? "+" : ""}${diff.toFixed(2)}`;
+  return `${diff >= 0 ? "+" : MINUS}${Math.abs(diff).toFixed(2)}`;
 }
 
 /**

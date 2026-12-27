@@ -103,11 +103,11 @@ describe("공통 줄 ChartLine (D64 줄 통일)", () => {
     expect(off).toHaveTextContent("속성 복합(단일)|기준 5.4");
   });
 
-  it("기록이 없으면 오른쪽은 `[– | –]` 알약이고 `기록 없음` 글자는 없다", () => {
+  it("기록이 없으면 오른쪽은 `기록 없음` 글자이고 빈 알약은 없다", () => {
     render(line());
     const row = screen.getByRole("listitem");
-    expect(row).toHaveTextContent("––");
-    expect(row).not.toHaveTextContent("기록 없음");
+    expect(row).toHaveTextContent("기록 없음");
+    expect(row).not.toHaveTextContent("––");
   });
 
   it("서열 난이도가 없으면 `미정`, 속성이 없으면 `–`", () => {

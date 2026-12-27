@@ -6,7 +6,7 @@ import { NewBadge } from "@/components/NewBadge";
 import { ApiError } from "@/lib/api";
 import { chartTierAttrs } from "@/lib/chart-tier";
 import type { SnapshotCompareChange, SnapshotCompareResponse } from "@/lib/api-types";
-import { difficultyLabel, formatRate, formatScore, partLabel } from "@/lib/format";
+import { difficultyLabel, formatRate, formatScore, MINUS, partLabel } from "@/lib/format";
 import { compareReasonText, fetchSnapshotCompare, snapshotKeys } from "@/lib/skill-snapshot";
 import { useTranslations } from "next-intl";
 
@@ -105,7 +105,7 @@ function Score({ value }: { value: number | null }) {
 
 /**
  * `30.00 → 35.50 (+5.50) · 95.00%` / 새로 들어옴 `35.50 · 95.00%` / 밀려남 `30.00 → 목록 밖`.
- * 이전·이후 점수는 각각 자기 티어 색이라, 티어가 바뀐 곡은 색 변화로도 보인다. 증감은 부호 글자(+/-)로 쓴다.
+ * 이전·이후 점수는 각각 자기 티어 색이라, 티어가 바뀐 곡은 색 변화로도 보인다. 증감은 부호 글자(+/−)로 쓴다.
  */
 function ScoreText({ item, kind }: { item: SnapshotCompareChange; kind: Kind }) {
   const t = useTranslations();
@@ -121,7 +121,7 @@ function ScoreText({ item, kind }: { item: SnapshotCompareChange; kind: Kind }) 
     );
   } else {
     const delta = (item.scoreAfter ?? 0) - (item.scoreBefore ?? 0);
-    const sign = delta >= 0 ? "+" : "-";
+    const sign = delta >= 0 ? "+" : MINUS;
     body = (
       <>
         <Score value={item.scoreBefore} /> → <Score value={item.scoreAfter} /> ({sign}

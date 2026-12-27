@@ -119,6 +119,7 @@ describe("TableSearch", () => {
     type("gamma");
     const item = await screen.findByRole("link", { name: /Gamma/ });
     expect(item).toHaveTextContent("기준 미정");
+    expect(item).toHaveTextContent("기록 없음");
   });
 
   it("서열표에서 찾지 못하면 안내와 곡 목록 검색 링크를 보여 준다", async () => {

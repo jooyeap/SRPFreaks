@@ -207,8 +207,8 @@ describe("ratingChangeText", () => {
     expect(ratingChangeText(base, t)).toBe("레이팅 +3.40 (10638.13 → 10641.53)");
   });
 
-  it("내려가면 - 부호를 쓴다 (기록을 낮춰 고친 경우)", () => {
-    expect(ratingChangeText({ ...base, totalAfter: 10636.93, change: -1.2 }, t)).toBe("레이팅 -1.20 (10638.13 → 10636.93)");
+  it("내려가면 − 부호를 쓴다 (기록을 낮춰 고친 경우)", () => {
+    expect(ratingChangeText({ ...base, totalAfter: 10636.93, change: -1.2 }, t)).toBe("레이팅 −1.20 (10638.13 → 10636.93)");
   });
 
   it("목록에 새로 들어가면 NEW 문구를 덧붙인다", () => {
