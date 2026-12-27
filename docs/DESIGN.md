@@ -196,7 +196,7 @@
 | API 경로 | `/api/auth/**` | `/api/v1/auth/**` |
 | 의존성 | JPA, Security, Validation, Flyway, JJWT, Lombok | MyBatis, springdoc, Testcontainers 추가 (**Boot 4.1.1과 호환되는 버전 확인 후**) |
 | 설정 | access 토큰 360000ms(6분), `show-sql` + SQL debug 로그 중복 | access 토큰 900000ms(15분)으로 변경(적용됨, D20), 로그는 한쪽만 |
-| `docs/table.sql` | V1보다 오래됨 | **폐기**. 스키마의 기준은 Flyway 마이그레이션 파일 |
+| `docs/table.sql` | V1보다 오래됨 | **폐기**(2026-12-28 파일 삭제). 스키마의 기준은 Flyway 마이그레이션 파일 |
 | 줄바꿈 | 작업 트리에 CRLF 차이로 보이는 수정 다수 | 루트 `.gitattributes`(`* text=auto eol=lf`)로 정리 |
 
 > **마이그레이션 원칙 (2026-10-02 개정)**: 첫 배포 전까지는 `V1__init_schema.sql` 한 파일을 직접 고치고, 로컬 DB를 비운 뒤(`docker compose down -v`) 다시 적용한다. **첫 배포 이후부터** 적용된 파일은 수정하지 않고 `V2__...sql`부터 추가한다.
