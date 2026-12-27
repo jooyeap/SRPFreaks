@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { StageBadge } from "@/components/table/StageBadge";
-import { formatPlayedDate, formatRate, toHundredths } from "@/lib/format";
+import { formatPlayedDate, formatRate, MINUS, toHundredths } from "@/lib/format";
 import { bestRecordOf, isEdited, recordOriginText, type RecordResponse } from "@/lib/records";
 import { useTranslations } from "next-intl";
 
@@ -54,7 +54,7 @@ export function RecordList({
           {diff !== 0 ? (
             <b className={`font-num ${diff > 0 ? "text-done-text" : "text-danger"}`}>
               <span aria-hidden="true">{diff > 0 ? "▲ " : "▼ "}</span>
-              <span>{`${diff > 0 ? "+" : "-"}${(Math.abs(diff) / 100).toFixed(2)}`}</span>
+              <span>{`${diff > 0 ? "+" : MINUS}${(Math.abs(diff) / 100).toFixed(2)}`}</span>
             </b>
           ) : null}
           {records.length > 1 ? <span>{t("Record.moreRecords", { count: records.length - 1 })}</span> : null}

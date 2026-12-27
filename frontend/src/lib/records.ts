@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import type { PageResponse } from "@/lib/api-types";
-import { formatPlayedDate, formatRate, formatScore, rateFromInput, rateToInput } from "@/lib/format";
+import { formatPlayedDate, formatRate, formatScore, MINUS, rateFromInput, rateToInput } from "@/lib/format";
 import type { RecordFormValues } from "@/lib/record-schema";
 import type { DifficultyType, InstrumentPart, NoteOption, AchievementStage } from "@/lib/types";
 import type { Translator } from "@/i18n/translator";
@@ -93,7 +93,7 @@ export function ratingChangeText(change: RatingChange | null | undefined, t: Tra
     // 서버가 `최고 기록 아님`을 알려 주면 이유까지 말한다(`레이팅은 그대로입니다.`를 대체). 없으면 기존 문구
     return (savedRate === undefined ? null : notBestText(change, savedRate, t)) ?? t("Record.ratingSame");
   }
-  const sign = change.change > 0 ? "+" : "-";
+  const sign = change.change > 0 ? "+" : MINUS;
   return t(change.entered ? "Record.ratingChangeNew" : "Record.ratingChange", {
     sign,
     change: formatScore(Math.abs(change.change)),

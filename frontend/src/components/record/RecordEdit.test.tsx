@@ -129,7 +129,7 @@ describe("기록 수정 / 삭제", () => {
     fireEvent.change(screen.getByLabelText("달성률"), { target: { value: "9365" } });
     expect(row).toHaveTextContent("▲ +2.40");
     fireEvent.change(screen.getByLabelText("달성률"), { target: { value: "9000" } });
-    expect(row).toHaveTextContent("▼ -1.25");
+    expect(row).toHaveTextContent("▼ −1.25");
   });
 
   it("`내 기록`에서 `수정`을 고르면 그 기록의 수정 화면이 되고 폼이 기록 값으로 채워진다", async () => {

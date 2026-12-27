@@ -8,6 +8,7 @@ import type {
   SnapshotCompareReason,
   SnapshotCompareResponse,
 } from "@/lib/api-types";
+import { MINUS } from "@/lib/format";
 
 /**
  * 레이팅 스냅샷 (D32) 쿼리 키. 앞부분을 skillKeys.me와 같은 ["skill", userId]로 시작해서,
@@ -84,7 +85,7 @@ export function blockReasonText(reason: SnapshotBlockReason, t: Translator): str
 }
 
 /**
- * 증감 표기. 부호를 글자로 같이 쓴다(색만으로 구분하지 않는다): `▲ +35.20` / `▼ -12.00` / `±0.00`. 첫 기록(null)은 `–`.
+ * 증감 표기. 부호를 글자로 같이 쓴다(색만으로 구분하지 않는다): `▲ +35.20` / `▼ −12.00` / `±0.00`. 첫 기록(null)은 `–`.
  * 서버가 소수 둘째 자리 점수끼리 뺀 값이라 부동소수 잡음(0.1+0.2류)은 toFixed로 정리한다.
  */
 export function formatChange(change: number | null): { text: string; direction: "up" | "down" | "flat" | "none" } {
@@ -95,16 +96,7 @@ export function formatChange(change: number | null): { text: string; direction: 
   if (Number(fixed) === 0) {
     return { text: "±0.00", direction: "flat" };
   }
-  return change > 0 ? { text: `▲ +${fixed}`, direction: "up" } : { text: `▼ -${fixed}`, direction: "down" };
-}
-
-/**
- * 저장 내역 탭의 증감 표기. 내려간 값은 숫자 앞에 빼기 기호(U+2212)를 쓴다: `▼ −3.58`.
- * 레이팅 탭·홈의 표기(formatChange)는 바꾸지 않으려고 따로 둔다.
- */
-export function formatTrendChange(change: number | null): ReturnType<typeof formatChange> {
-  const result = formatChange(change);
-  return { ...result, text: result.text.replace("-", "−") };
+  return change > 0 ? { text: `▲ +${fixed}`, direction: "up" } : { text: `▼ ${MINUS}${fixed}`, direction: "down" };
 }
 
 /** 저장 날짜(YYYY-MM-DD)를 짧게: 올해면 `12-23`, 다른 해면 연도까지 */

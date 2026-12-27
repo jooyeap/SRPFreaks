@@ -275,7 +275,7 @@ describe("RivalCompareView", () => {
 });
 
 describe("RivalRecordsCard", () => {
-  it("라이벌 기록과 차이를 승/패 글자와 함께 보이고 기록 없는 라이벌은 `없음`이다", async () => {
+  it("라이벌 기록과 차이를 승/패 글자와 함께 보이고 기록 없는 라이벌은 `기록 없음`이다", async () => {
     fetchMock.mockResolvedValue(json([
       { userId: 7, nickname: "Rumi", rate: 96.1, diff: 0.3, stage: "SS" },
       { userId: 8, nickname: "KJY", rate: 98.02, diff: -1.62, stage: "FC" },
@@ -291,9 +291,9 @@ describe("RivalRecordsCard", () => {
     expect(within(items[0]).getByText("SS")).toBeInTheDocument();
     expect(within(items[1]).getByText("FC")).toBeInTheDocument();
     expect(within(items[2]).queryByText(/^(C|B|A|S|SS|FC|EXC)$/)).toBeNull();
-    expect(items[1]).toHaveTextContent("-1.62");
+    expect(items[1]).toHaveTextContent("−1.62");
     expect(items[1]).toHaveTextContent("패");
-    expect(items[2]).toHaveTextContent("없음");
+    expect(items[2]).toHaveTextContent("기록 없음");
     // 줄마다 칩 폭이 같아 달성률·차이 열이 맞는다
     expect(within(items[0]).getByText("SS")).toHaveClass("w-8");
     expect(within(items[1]).getByText("FC")).toHaveClass("w-8");

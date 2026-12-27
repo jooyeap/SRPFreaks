@@ -203,8 +203,12 @@ describe("MyPageView", () => {
     expect(r90.chip).toHaveTextContent(/^S\+$/);
     expect(r90.chip).toHaveAttribute("data-stage", "S+");
     expect(r90.bar).toHaveAttribute("data-stage", "S+");
-    // 85 ~ 89.99%는 S와 S+가 섞인 구간이라 그대로 S다
-    expect(chipOf("85 ~ 89.99%").chip).toHaveTextContent(/^S$/);
+    // 85 ~ 89.99%는 87.50을 경계로 S와 S+가 섞인 구간이라 한 칩에 두 칸이다. 막대 색은 S 그대로다
+    const mixed = within(within(card).getByRole("link", { name: /^85 ~ 89\.99%/ })).getByRole("img", { name: "S, S+" });
+    const halves = Array.from(mixed.children);
+    expect(halves.map((el) => el.textContent)).toEqual(["S", "S+"]);
+    expect(halves.map((el) => el.getAttribute("data-stage"))).toEqual(["S", "S+"]);
+    halves.forEach((el) => expect(el).toHaveClass("stage-chip"));
     expect(chipOf("80 ~ 84.99%").chip).toHaveTextContent(/^S$/);
   });
 

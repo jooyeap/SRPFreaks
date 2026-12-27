@@ -78,7 +78,7 @@ describe("TodaySongCard", () => {
     renderCard();
     expect(await screen.findByRole("heading", { name: "오늘의 노래 · 미플레이" })).toBeInTheDocument();
     expect(screen.getByText("MAS 9.10")).toBeInTheDocument();
-    expect(screen.getByText("5.7")).toHaveTextContent("기준 난이도 5.7");
+    expect(screen.getByText("5.7")).toHaveTextContent("기준 5.7");
     expect(screen.getByRole("button", { name: "+ 기록" })).toBeInTheDocument();
     expect(screen.queryByText(/Sample Artist/)).toBeNull();
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/songs/5"))).toBe(false);

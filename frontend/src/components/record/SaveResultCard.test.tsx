@@ -54,14 +54,14 @@ describe("SaveResultCard", () => {
     expect(within(renderCard({ ...base, before: null }).card).queryByText("첫 기록")).toBeNull();
   });
 
-  it("100.00은 MAX로 보이고, 레이팅이 내려가면 ▼와 - 부호를 쓴다", () => {
+  it("100.00은 MAX로 보이고, 레이팅이 내려가면 ▼와 − 부호를 쓴다", () => {
     const { card } = renderCard({
       ...base,
       after: { rate: 100, fullCombo: true },
       ratingChange: { totalBefore: 110, totalAfter: 100, change: -10, entered: false, inList: true },
     });
     expect(within(card).getByText("MAX")).toBeInTheDocument();
-    expect(within(card).getByText("-10.00").parentElement).toHaveTextContent("▼ -10.00");
+    expect(within(card).getByText("−10.00").parentElement).toHaveTextContent("▼ −10.00");
   });
 
   it("단계가 같으면 단계 변화를 그리지 않는다", () => {
@@ -125,12 +125,12 @@ describe("SaveResultCard", () => {
     const { card } = renderCard({ ...base, tier: null, entry: null });
     expect(within(card).queryByText("곡 점수")).toBeNull();
     expect(within(card).queryByText("레이팅 목록")).toBeNull();
-    expect(within(card).getByText("기준 난이도가 정해지지 않아 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
+    expect(within(card).getByText("레이팅 상수 난이도가 정해지지 않아 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
   });
 
   it("기준 난이도가 있으면 미정 안내는 없다", () => {
     const { card } = renderCard();
-    expect(within(card).queryByText(/기준 난이도가 정해지지 않아/)).toBeNull();
+    expect(within(card).queryByText(/레이팅 상수 난이도가 정해지지 않아/)).toBeNull();
   });
 
   it("내 레이팅 보기 링크는 카드에 없다", () => {
@@ -204,7 +204,7 @@ describe("SaveResultCard", () => {
 
     it("서버가 기준 난이도 미정이라고 하면 1단계의 미정 안내를 쓴다", () => {
       const { card } = renderCard({ ...base, ratingChange: server({ notRatedReason: "TIER_UNDECIDED" }) });
-      expect(within(card).getByText("기준 난이도가 정해지지 않아 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
+      expect(within(card).getByText("레이팅 상수 난이도가 정해지지 않아 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
     });
 
     it("곡 점수는 서버 값의 전→후(+차이)가 이기고, 등록 때도 전이 있으면 보인다", () => {

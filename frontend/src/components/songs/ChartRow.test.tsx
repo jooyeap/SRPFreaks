@@ -33,10 +33,10 @@ describe("ChartRow 모바일 알약", () => {
     expect(screen.getByLabelText("달성 단계 EXC")).toBeInTheDocument();
   });
 
-  it("기록이 없어도 알약 자리가 있다(– | –)", () => {
+  it("기록이 없으면 알약 자리에 `기록 없음` 글자가 있다", () => {
     renderRow(base);
     const pill = screen.getByRole("listitem").lastElementChild!.firstElementChild!;
-    expect(pill.textContent).toBe("––");
+    expect(pill.textContent).toBe("기록 없음");
     expect(screen.queryByLabelText(/달성 단계/)).toBeNull();
   });
 

@@ -234,7 +234,7 @@ describe("ChartStatsListTab (곡 목록, D122)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "같은 속성" }));
     // 선택지는 서열표 폴더(폴더 분포 응답)의 0.5 단위 구간에서 만든다
-    const select = await screen.findByRole("combobox", { name: "기준 난이도 구간" });
+    const select = await screen.findByRole("combobox", { name: "레이팅 상수 난이도 구간" });
     await waitFor(() => expect(within(select).getAllByRole("option").length).toBeGreaterThan(1));
     expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["전체", "6.0~6.4", "6.5~6.9", "8.0~8.4"]);
     fireEvent.change(select, { target: { value: "6.5" } });
@@ -256,7 +256,7 @@ describe("ChartStatsListTab (곡 목록, D122)", () => {
     await rows();
     fireEvent.click(screen.getByRole("button", { name: /^필터/ }));
 
-    const select = await screen.findByRole("combobox", { name: "기준 난이도 구간" });
+    const select = await screen.findByRole("combobox", { name: "레이팅 상수 난이도 구간" });
     expect(select).toHaveValue("custom");
     expect(within(select).getByRole("option", { name: "기준 6.5~" })).toBeInTheDocument();
     expect(query).toBe("tierMin=6.5");
@@ -457,7 +457,7 @@ describe("ChartStatsView 곡 목록 연결 (D122)", () => {
     fireEvent.click(screen.getByRole("button", { name: "읽는 법 보기" }));
 
     const sheet = await screen.findByRole("region", { name: "읽는 법" });
-    expect(sheet).toHaveTextContent("이 채보의 평균 달성률에서 같은 기준 난이도 폴더의 평균을 뺀 값입니다. 막대가 ›로 끝나면 ±10을 넘은 값입니다.");
+    expect(sheet).toHaveTextContent("이 채보의 평균 달성률에서 같은 레이팅 상수 난이도 폴더의 평균을 뺀 값입니다. 막대가 ›로 끝나면 ±10을 넘은 값입니다.");
     expect(sheet).toHaveTextContent("n은 이 채보를 친 공개 프로필 플레이어 수(유저별 최고 1개, 3명 미만은 미표시)입니다.");
     expect(sheet).toHaveTextContent("5명 미만이라 값이 쉽게 흔들립니다.");
     expect(sheet).toHaveTextContent("서열표를 바꿀지는 운영자가 판단합니다.");

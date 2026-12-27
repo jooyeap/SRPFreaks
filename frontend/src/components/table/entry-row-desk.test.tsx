@@ -38,11 +38,11 @@ describe("데스크톱 서열표 줄 (2026-11-01)", () => {
     expect(within(row).getByRole("button", { name: "MIND ERUPTION 기록 입력" })).toHaveTextContent("+");
   });
 
-  it("기록이 없으면 막대 없이 [– | –]", () => {
+  it("기록이 없으면 막대 없이 `기록 없음`", () => {
     renderRow({ ...base, mine: null });
     const row = screen.getByRole("listitem");
     expect(row.querySelector(".stage-bar")).toBeNull();
-    expect(row).toHaveTextContent("––");
+    expect(row).toHaveTextContent("기록 없음");
   });
 });
 
@@ -95,8 +95,8 @@ describe("내 기록 칸이 없는 줄·머리 (비로그인 폴더, 2026-11-12)
     expect(row.className).not.toContain("72px_64px_32px");
   });
 
-  it("기록이 없는 줄도 `– –` 알약을 그리지 않는다", () => {
+  it("기록이 없는 줄도 `기록 없음`을 그리지 않는다", () => {
     renderRow({ ...base, mine: null }, undefined, false);
-    expect(screen.getByRole("listitem")).not.toHaveTextContent("––");
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("기록 없음");
   });
 });

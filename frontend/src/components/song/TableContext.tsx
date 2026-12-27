@@ -77,11 +77,8 @@ export function OtherCharts({ charts }: { charts: readonly OtherChart[] }) {
           <li key={c.id} className="-mx-4 border-t border-row-line first:border-t-0">
             <Link replace href={c.href} aria-label={chartName(c)} className="flex min-h-[46px] items-center justify-between gap-3 px-4 hover:bg-table-head">
               <ChartBadge part={c.part} difficulty={c.difficulty} level={c.level} />
-              {c.mine ? (
-                <StageRatePill stage={c.mine.stage} rate={c.mine.rate} />
-              ) : c.mine === null ? (
-                <span className="text-xs text-fg-dim">{t("noRecord")}</span>
-              ) : null}
+              {/* 기록을 알 수 없으면(undefined) 비워 둔다 */}
+              {c.mine === undefined ? null : <StageRatePill stage={c.mine?.stage ?? null} rate={c.mine?.rate} />}
             </Link>
           </li>
         ))}
@@ -180,7 +177,7 @@ function GroupSongItem({
             <ChartBadge part={entry.part} difficulty={entry.difficulty} level={entry.level} />
           </span>
         </span>
-        {/* 랭크·달성률(2026-11-01): 서열표 줄과 같은 `[S | 92.93]` 알약. 기록이 없으면 `[– | –]` */}
+        {/* 랭크·달성률(2026-11-01): 서열표 줄과 같은 `[S | 92.93]` 알약. 기록이 없으면 `기록 없음` */}
         <StageRatePill stage={entry.mine?.stage ?? null} rate={entry.mine?.rate} />
       </Link>
     </li>

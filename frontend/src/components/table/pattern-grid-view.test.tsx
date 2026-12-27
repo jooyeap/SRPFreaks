@@ -59,7 +59,7 @@ describe("PatternGridView (속성별 화면)", () => {
     expect(screen.getByRole("heading", { name: "폴더 × 속성" })).toBeInTheDocument();
     expect(screen.getByText("칸을 누르면 그 폴더로 이동")).toBeInTheDocument();
     const heads = screen.getAllByRole("columnheader").map((h) => h.textContent);
-    expect(heads).toEqual(["기준 난이도", "단일4", "복합1", "이중1", "삼중0"]);
+    expect(heads).toEqual(["레이팅 상수 난이도", "단일4", "복합1", "이중1", "삼중0"]);
     expect(screen.getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["5.9", "5.8"]); // 어려운 순
   });
 

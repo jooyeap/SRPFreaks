@@ -23,7 +23,7 @@ export function ChartList({
   /** 곡 상세 주소를 바꿀 때 */
   hrefOf?: (row: ChartRowResponse) => string;
   /** 기록 없는 줄의 오른쪽 칸 (ChartRow) */
-  noRecord?: "pill" | "text" | "hidden";
+  noRecord?: "text" | "hidden";
   /** 주면 목록 아래 줄에 `20개씩` 선택과 `지금/전체` 개수를 같이 둔다(곡 목록, 2026-12-25) */
   paging?: { total: number; size: number; onSizeChange: (size: number) => void };
 }) {

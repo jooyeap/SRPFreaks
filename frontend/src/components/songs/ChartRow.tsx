@@ -7,7 +7,6 @@ import { SongJacket } from "@/components/SongJacket";
 import { STAGE_EDGE_CLIP, StageEdgeBar } from "@/components/StageEdgeBar";
 import { useJackets } from "@/lib/jackets";
 import { stagger } from "@/lib/motion";
-import { useTranslations } from "next-intl";
 
 /**
  * 데스크톱 열(2026-11-01, 서열표 표와 같은 규칙): 곡명(재킷 40px) · 채보 알약 190 · `[랭크 | 달성률]` 알약 72.
@@ -21,7 +20,7 @@ const ROW_GRID = `md:grid ${ROW_COLUMNS} md:items-center md:gap-x-3`;
  * 모바일: 왼쪽에 곡명 / `Guitar | MAS 9.99` 알약, 오른쪽에 `[단계 | 달성률]` 알약 하나(서열표 줄과 같은 모양, 2026-12-20).
  * 데스크톱: 곡명 · 채보 · `[단계 | 달성률]` 알약이 한 줄에 정렬된다. 버전은 행에 보이지 않고 필터로만 쓴다.
  * 알약은 모바일·데스크톱이 같은 요소 하나다(`size="compactBelowMd"`: 모바일만 24px·12px·600·최소 84px로 키우고 md 이상은 지금 모양).
- * 두 번 그리지 않으므로 화면 읽기에서 달성 단계가 중복되지 않는다. 알약은 기록이 없어도 `[– | –]`로 자리를 남겨 알약 위치가 줄마다 같다.
+ * 두 번 그리지 않으므로 화면 읽기에서 달성 단계가 중복되지 않는다. 기록이 없으면 알약 자리에 `기록 없음` 글자다.
  * 알약의 파트 칸은 최소 폭이 있어 Guitar/Bass가 섞여도 오른쪽 칸 시작 위치가 같다(ChartBadge).
  * href: 곡 상세 주소를 바꿀 때 쓴다(기본은 곡 목록에서 들어간 상세). 마이페이지 서열표 난이도 목록은 서열표 상세로 보낸다.
  * 전체 곡 목록에는 속성을 보이지 않는다 (DESIGN-UI 9장). 기록이 있으면 서열표와 같은 왼쪽 막대·배경 틴트를 준다.
@@ -31,20 +30,19 @@ const ROW_GRID = `md:grid ${ROW_COLUMNS} md:items-center md:gap-x-3`;
  */
 /**
  * index: 목록 안 번호(0부터). 처음 8줄만 차례로 나타난다(lib/motion.ts)
- * noRecord: 기록 없는 줄의 오른쪽 칸. `pill`은 `– | –` 알약, `text`는 `기록 없음` 글자(곡 목록), `hidden`은 비움(비로그인 곡 목록).
+ * noRecord: 기록 없는 줄의 오른쪽 칸. `text`는 `기록 없음` 글자, `hidden`은 비움(비로그인 곡 목록).
  */
 export function ChartRow({
   row,
   href,
   index,
-  noRecord = "pill",
+  noRecord = "text",
 }: {
   row: ChartRowResponse;
   href?: string;
   index?: number;
-  noRecord?: "pill" | "text" | "hidden";
+  noRecord?: "text" | "hidden";
 }) {
-  const t = useTranslations();
   const s = stagger(index);
   const stage = row.mine?.stage ?? null;
   const jackets = useJackets();
@@ -77,11 +75,7 @@ export function ChartRow({
       </div>
       {/* 줄 오른쪽 `[단계 | 달성률]` 알약. shrink-0이라 곡명이 길어도 곡명만 줄어든다(truncate) */}
       <span className="shrink-0 md:order-3">
-        {stage || noRecord === "pill" ? (
-          <StageRatePill stage={stage} rate={row.mine?.rate} size="compactBelowMd" />
-        ) : noRecord === "text" ? (
-          <span className="block text-right text-xs text-fg-dim">{t("Progress.noRecord")}</span>
-        ) : null}
+        {stage || noRecord === "text" ? <StageRatePill stage={stage} rate={row.mine?.rate} size="compactBelowMd" /> : null}
       </span>
     </li>
   );

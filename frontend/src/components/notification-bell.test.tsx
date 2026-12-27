@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NotificationBell } from "@/components/NotificationBell";
+import { formatScoreDiff, NotificationBell } from "@/components/NotificationBell";
 import { resetHistoryLayersForTest } from "@/lib/history-layers";
 import type { NotificationResponse, RivalNotificationResponse, TierNotificationResponse } from "@/lib/api-types";
 
@@ -110,7 +110,7 @@ describe("NotificationBell", () => {
     expect(dialog).toHaveTextContent("라이벌");
     // 서열표 알림이 이어지는 곳에는 소제목이 한 번 붙는다(라이벌과 구역을 나눈다)
     expect(screen.getAllByRole("heading", { name: "서열표" })).toHaveLength(2);
-    expect(dialog).toHaveTextContent("6채보의 기준 난이도가 바뀌었습니다");
+    expect(dialog).toHaveTextContent("6채보의 레이팅 상수 난이도가 바뀌었습니다");
     expect(dialog).toHaveTextContent("Bundle Song 외 5채보");
     expect(dialog).toHaveTextContent("Undecided Song");
     expect(dialog).toHaveTextContent("기준 미정 → 7.0");
@@ -416,5 +416,13 @@ describe("NotificationBell", () => {
       // 누르는 영역은 44px 이상
       expect(unread).toHaveClass("min-h-11");
     });
+  });
+});
+
+describe("서열표 알림의 점수 차이 표기", () => {
+  it("오르면 +, 내리면 빼기 기호(−, U+2212)를 쓴다", () => {
+    expect(formatScoreDiff(40)).toBe("+40.00");
+    expect(formatScoreDiff(-11.3)).toBe("\u221211.30");
+    expect(formatScoreDiff(0)).toBe("+0.00");
   });
 });

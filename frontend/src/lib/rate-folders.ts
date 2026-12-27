@@ -53,7 +53,7 @@ export function bucketStage(key: RateBucketKey): "SS" | "S+" | "S" | "A" | "C" |
       return "SS";
     case "R90":
       return "S+";
-    // 85~89.99는 87.50을 기준으로 S와 S+가 섞인다. 구간만으로는 나눌 수 없어 낮은 쪽(S)으로 둔다
+    // 85~89.99는 87.50을 기준으로 S와 S+가 섞인다. 구간만으로는 나눌 수 없어 막대는 낮은 쪽(S)으로 둔다(칩은 두 단계를 나란히 보인다)
     case "R85":
     case "R80":
       return "S";

@@ -23,13 +23,16 @@ import {
 } from "@/lib/rate-folders";
 import { EMPTY_MARK } from "@/lib/format";
 import { stagger } from "@/lib/motion";
+import type { AchievementStage } from "@/lib/types";
 import { useTranslations } from "next-intl";
 
-/** 구간 앞 칩 글자. A 미만(B·C)은 합쳐서 보이고, 미플레이는 단계가 없다. S+는 87.50 이상 95 미만이다(D83). */
-const BUCKET_CHIP: Record<RateBucketKey, string> = {
+/**
+ * 구간 앞 칩 글자. A 미만(B·C)은 합쳐서 보이고, 미플레이는 단계가 없다.
+ * 85 ~ 89.99%는 S+의 시작점(87.50, D83)이 가운데라 두 단계가 섞인다. 그래서 여기 없고 MixedStageChip이 그린다.
+ */
+const BUCKET_CHIP: Record<Exclude<RateBucketKey, "R85">, string> = {
   R95: "SS",
   R90: "S+",
-  R85: "S",
   R80: "S",
   R73: "A",
   BELOW: "B·C",
@@ -175,12 +178,16 @@ export function BucketList({ axis, folder, className = "flex flex-col gap-1.5 p-
             >
               <span className="flex items-center gap-2">
                 {/* 단계 글자를 채운 칩으로 같이 보인다(색만으로 구분하지 않는다) */}
-                <span
-                  data-stage={stage ?? undefined}
-                  className={`inline-flex min-w-9 justify-center rounded px-1.5 py-px font-num text-[11px] font-bold ${stage ? "stage-chip" : "border border-ctl text-fg-dim"}`}
-                >
-                  {BUCKET_CHIP[key]}
-                </span>
+                {key === "R85" ? (
+                  <MixedStageChip stages={["S", "S+"]} />
+                ) : (
+                  <span
+                    data-stage={stage ?? undefined}
+                    className={`inline-flex min-w-9 justify-center rounded px-1.5 py-px font-num text-[11px] font-bold ${stage ? "stage-chip" : "border border-ctl text-fg-dim"}`}
+                  >
+                    {BUCKET_CHIP[key]}
+                  </span>
+                )}
                 <span className="text-sm text-fg">{label}</span>
                 <span className="ml-auto flex items-baseline gap-1 text-sm text-fg">
                   <span className="font-num font-semibold">{count}</span>
@@ -215,5 +222,18 @@ export function BucketList({ axis, folder, className = "flex flex-col gap-1.5 p-
         );
       })}
     </ul>
+  );
+}
+
+/** 두 단계가 섞인 구간의 칩: 한 칩을 나눠 칸마다 자기 단계 색을 쓴다. 읽는 이름은 `S, S+`처럼 한 번에 읽는다. */
+function MixedStageChip({ stages }: { stages: readonly AchievementStage[] }) {
+  return (
+    <span role="img" aria-label={stages.join(", ")} className="inline-flex overflow-hidden rounded font-num text-[11px] font-bold">
+      {stages.map((stage) => (
+        <span key={stage} data-stage={stage} className="stage-chip px-1.5 py-px">
+          {stage}
+        </span>
+      ))}
+    </span>
   );
 }

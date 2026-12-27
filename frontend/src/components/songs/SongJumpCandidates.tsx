@@ -80,7 +80,7 @@ export function SongJumpCandidates({ userId, query, className = "" }: { userId: 
   );
 }
 
-/** 서열표 정보 칸(기준 난이도·레이팅상수·속성). 값이 없어도 칸은 그대로 두고 `미정`/`–`로 채워 세 칸의 폭과 줄 맞춤을 지킨다. text = 글자 값(숫자 폰트 대신 본문 글꼴) */
+/** 서열표 정보 칸(기준·상수·속성). 값이 없어도 칸은 그대로 두고 `미정`/`–`로 채워 세 칸의 폭과 줄 맞춤을 지킨다. text = 글자 값(숫자 폰트 대신 본문 글꼴) */
 function InfoCell({ label, value, text = false }: { label: string; value: string; text?: boolean }) {
   return (
     <span className="min-w-0 rounded-lg border border-row-line bg-card px-2 py-1">

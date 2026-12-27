@@ -77,11 +77,11 @@ describe("서열표 변경 이력", () => {
     const items = await within(region).findAllByRole("listitem");
     expect(items[0]).toHaveTextContent("2026-10-23");
     expect(items[0]).toHaveTextContent("Guitar MAS");
-    expect(items[0]).toHaveTextContent("기준 난이도 9.5 → 9.6");
+    expect(items[0]).toHaveTextContent("기준 9.5 → 9.6");
     expect(items[0]).not.toHaveTextContent("속성");
     expect(items[1]).toHaveTextContent("Bass EXT");
     expect(items[1]).toHaveTextContent("속성 단일 → 복합");
-    expect(items[1]).not.toHaveTextContent("기준 난이도");
+    expect(items[1]).not.toHaveTextContent("기준 ");
   });
 
   it("추천만 바뀐 줄은 `추천 중 → 상`만 보여 준다", async () => {
@@ -92,7 +92,7 @@ describe("서열표 변경 이력", () => {
 
     const item = (await screen.findAllByRole("listitem"))[0];
     expect(item).toHaveTextContent("추천 중 → 상");
-    expect(item).not.toHaveTextContent("기준 난이도");
+    expect(item).not.toHaveTextContent("기준 ");
   });
 
   it("값이 사라지면 미정, 속성이 없으면 –로 보여 준다", async () => {
@@ -102,7 +102,7 @@ describe("서열표 변경 이력", () => {
     renderSection();
 
     const item = (await screen.findAllByRole("listitem"))[0];
-    expect(item).toHaveTextContent("기준 난이도 9.5 → 미정");
+    expect(item).toHaveTextContent("기준 9.5 → 미정");
     expect(item).toHaveTextContent("속성 단일 → –");
   });
 
@@ -113,10 +113,37 @@ describe("서열표 변경 이력", () => {
     renderSection();
 
     const item = (await screen.findAllByRole("listitem"))[0];
-    expect(item).toHaveTextContent("서열표에 추가");
-    expect(item).toHaveTextContent("기준 난이도 9.5");
+    expect(item).toHaveTextContent("추가");
+    expect(item).toHaveTextContent("기준 9.5");
     expect(item).toHaveTextContent("속성 복합");
     expect(item).toHaveTextContent("추천 중");
+  });
+
+  it("세 항목이 모두 바뀌면 기준 → 속성 → 추천 순서로 한 줄에 하나씩 쓰고 `·`로 잇지 않는다", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(json(page([row({ afterPattern: "복합(단일)", afterRecommend: "상" })]))),
+    );
+    renderSection();
+
+    const item = (await screen.findAllByRole("listitem"))[0];
+    const lines = Array.from(item.querySelectorAll("p"));
+    expect(lines.map((p) => p.textContent)).toEqual(["기준 9.5 → 9.6", "속성 단일 → 복합(단일)", "추천 중 → 상"]);
+    lines.forEach((p) => expect(p).toHaveClass("whitespace-nowrap"));
+    expect(item).not.toHaveTextContent("·");
+  });
+
+  it("추가된 줄은 한 줄로 잇고 줄바꿈은 `·` 뒤에서만 생긴다", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(json(page([row({ created: true, beforeTier: null, afterTier: 6.2, beforePattern: null, beforeRecommend: null })]))),
+    );
+    renderSection();
+
+    const item = (await screen.findAllByRole("listitem"))[0];
+    const lines = Array.from(item.querySelectorAll("p"));
+    expect(lines.map((p) => p.textContent)).toEqual(["기준 6.2 · 속성 단일 · 추천 중"]);
+    const parts = Array.from(lines[0].querySelectorAll("span"));
+    expect(parts.map((el) => el.textContent)).toEqual(["기준 6.2 ·", "속성 단일 ·", "추천 중"]);
+    parts.forEach((el) => expect(el).toHaveClass("whitespace-nowrap"));
   });
 
   it("더 보기를 누르면 다음 페이지를 이어 붙인다", async () => {
@@ -131,7 +158,7 @@ describe("서열표 변경 이력", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "더 보기" }));
 
-    expect(await screen.findByText("기준 난이도 8.9 → 9.0")).toBeInTheDocument();
+    expect(await screen.findByText("기준 8.9 → 9.0")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "더 보기" })).toBeNull();
   });

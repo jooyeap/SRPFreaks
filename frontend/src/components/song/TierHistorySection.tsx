@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { Fragment } from "react";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import type { TierHistoryResponse } from "@/lib/api-types";
@@ -10,7 +11,7 @@ import { difficultyLabel, EMPTY_MARK, formatPlayedDate, formatTier, partLabel } 
 import { fetchTierHistory, patternChanged, recommendChanged, tierChanged, tierHistoryKeys } from "@/lib/tier-history";
 import type { Translator } from "@/i18n/translator";
 
-/** 한 줄이 말하는 변경 내용(예: `기준 난이도 9.5 → 9.6`, `속성 단일 → 복합`). 바뀐 항목만 나온다. */
+/** 이력 한 건의 변경 내용(예: `기준 9.5 → 9.6`, `속성 단일 → 복합`). 바뀐 항목만 기준 → 속성 → 추천 순서로 나온다. */
 function changeTexts(row: TierHistoryResponse, t: Translator): string[] {
   const pattern = (value: string | null) => (value === null ? EMPTY_MARK : patternLabel(value, t));
   const recommend = (value: string | null) => (value === null ? EMPTY_MARK : recommendLabel(value, t));
@@ -36,7 +37,38 @@ function changeTexts(row: TierHistoryResponse, t: Translator): string[] {
 }
 
 /**
- * 곡 상세 `서열표`(곡 목록에서 왔으면 `정보`) 탭의 "서열표 변경 이력" (D45). 한 건이 한 줄이고(2026-12-25) 길면 바뀐 내용만 다음 줄로 내려간다. 서열표의 기준 난이도·속성·추천(2026-11-01부터)을 운영자가 고친 기록을 최신순으로 보여 준다.
+ * 이력 한 건의 오른쪽 글자(2026-12-27).
+ * 예전에는 모두 한 문장으로 이어 `추천 중 → / 상`처럼 값 하나만 다음 줄로 떨어졌다.
+ * 바뀐 항목은 한 줄에 하나씩 쓴다. 문단이 나뉘어 화면 읽기도 항목마다 끊어 읽는다.
+ * 새로 추가된 채보는 값이 짧아 한 줄로 잇고, 자리가 모자라면 `·` 뒤에서만 줄을 바꾼다.
+ */
+function ChangeLines({ row }: { row: TierHistoryResponse }) {
+  const t = useTranslations();
+  const texts = changeTexts(row, t);
+  return (
+    <div className="ml-auto text-right font-semibold leading-5 text-fg">
+      {row.created ? (
+        <p>
+          {texts.map((text, i) => (
+            <Fragment key={text}>
+              {i > 0 ? " " : null}
+              <span className="whitespace-nowrap">{i < texts.length - 1 ? `${text} ·` : text}</span>
+            </Fragment>
+          ))}
+        </p>
+      ) : (
+        texts.map((text) => (
+          <p key={text} className="whitespace-nowrap">
+            {text}
+          </p>
+        ))
+      )}
+    </div>
+  );
+}
+
+/**
+ * 곡 상세 `서열표`(곡 목록에서 왔으면 `정보`) 탭의 "서열표 변경 이력" (D45). 왼쪽은 날짜·채보, 오른쪽은 바뀐 항목마다 한 줄이고(2026-12-27) 옆에 자리가 없으면 바뀐 내용 전체가 아래로 내려간다. 서열표의 기준 난이도·속성·추천(2026-11-01부터)을 운영자가 고친 기록을 최신순으로 보여 준다.
  * 누가 바꿨는지는 서버가 내려 주지 않는다. 로그인 없이 보이는 화면이라 비로그인 방문자도 부른다(공개 읽기 경로).
  * 이력을 못 받아도 곡 상세의 나머지는 그대로 쓸 수 있도록 이 구역 안에서만 오류를 보여 준다.
  */
@@ -69,8 +101,8 @@ export function TierHistorySection({ songId }: { songId: number }) {
         <>
           <ul className="flex flex-col divide-y divide-row-line">
             {rows.map((row, index) => (
-              <li key={`${row.changedAt}-${row.songDifficultyId}-${index}`} className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5 text-[13px]">
-                <div className="flex flex-wrap items-center gap-x-2 text-xs text-fg-sub">
+              <li key={`${row.changedAt}-${row.songDifficultyId}-${index}`} className="flex min-h-9 flex-wrap content-center items-start justify-between gap-x-3 gap-y-1 py-1.5 text-[13px]">
+                <div className="flex min-h-5 flex-wrap items-center gap-x-2 text-xs text-fg-sub">
                   <time dateTime={row.changedAt} className="font-num">
                     {formatPlayedDate(row.changedAt)}
                   </time>
@@ -79,7 +111,7 @@ export function TierHistorySection({ songId }: { songId: number }) {
                   </span>
                   {row.created ? <span className="rounded-md border border-ctl px-1.5">{t("TierHistory.added")}</span> : null}
                 </div>
-                <p className="ml-auto text-right font-semibold text-fg">{changeTexts(row, t).join(" · ")}</p>
+                <ChangeLines row={row} />
               </li>
             ))}
           </ul>

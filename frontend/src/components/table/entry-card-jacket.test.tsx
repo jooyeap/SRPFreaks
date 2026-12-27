@@ -32,12 +32,15 @@ describe("서열표 모바일 줄 (B+D 안)", () => {
     expect(within(row).getAllByRole("button", { name: /MIND ERUPTION/ }).length).toBeGreaterThan(0);
   });
 
-  it("기록이 없으면 알약은 [– | –], 줄 높이는 같다", () => {
+  it("기록이 없으면 `기록 없음`만 세로 가운데에 있고, 줄 높이는 같다", () => {
     render(<ul><EntryCard entry={{ ...base, mine: null }} tier={5.0} /></ul>);
     const row = screen.getByRole("listitem");
     expect(row.className).toContain("h-[68px]");
     expect(within(row).queryByLabelText(/달성 단계/)).toBeNull();
-    expect(row).toHaveTextContent("––");
+    const text = within(row).getByText("기록 없음");
+    // 아래에 빈 점수 자리가 남으면 글자가 위로 치우친다. 오른쪽 칸에는 이 글자 하나뿐이어야 한다
+    expect(text.parentElement!.children).toHaveLength(1);
+    expect(row).toHaveClass("items-center");
   });
 
   it("속성·추천이 없으면 곡명 위 줄은 `–`", () => {
