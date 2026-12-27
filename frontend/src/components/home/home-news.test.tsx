@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HomeNews, NEW_NOTICE_DAYS, isNewNotice, newsChangeTexts } from "@/components/home/HomeNews";
+import { HomeNews, NEW_NOTICE_DAYS, isNewNotice } from "@/components/home/HomeNews";
 import type { TierChangeResponse } from "@/lib/api-types";
 import { koT } from "@/i18n/ko-translator";
+import { newsChangeTexts } from "@/lib/tier-change-texts";
 import { mergeSameChart } from "@/lib/tier-changes";
 
 function json(body: unknown, status = 200): Response {
