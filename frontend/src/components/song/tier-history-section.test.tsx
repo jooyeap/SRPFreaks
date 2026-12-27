@@ -119,6 +119,33 @@ describe("서열표 변경 이력", () => {
     expect(item).toHaveTextContent("추천 중");
   });
 
+  it("세 항목이 모두 바뀌면 기준 → 속성 → 추천 순서로 한 줄에 하나씩 쓰고 `·`로 잇지 않는다", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(json(page([row({ afterPattern: "복합(단일)", afterRecommend: "상" })]))),
+    );
+    renderSection();
+
+    const item = (await screen.findAllByRole("listitem"))[0];
+    const lines = Array.from(item.querySelectorAll("p"));
+    expect(lines.map((p) => p.textContent)).toEqual(["기준 9.5 → 9.6", "속성 단일 → 복합(단일)", "추천 중 → 상"]);
+    lines.forEach((p) => expect(p).toHaveClass("whitespace-nowrap"));
+    expect(item).not.toHaveTextContent("·");
+  });
+
+  it("추가된 줄은 한 줄로 잇고 줄바꿈은 `·` 뒤에서만 생긴다", async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(json(page([row({ created: true, beforeTier: null, afterTier: 6.2, beforePattern: null, beforeRecommend: null })]))),
+    );
+    renderSection();
+
+    const item = (await screen.findAllByRole("listitem"))[0];
+    const lines = Array.from(item.querySelectorAll("p"));
+    expect(lines.map((p) => p.textContent)).toEqual(["기준 6.2 · 속성 단일 · 추천 중"]);
+    const parts = Array.from(lines[0].querySelectorAll("span"));
+    expect(parts.map((el) => el.textContent)).toEqual(["기준 6.2 ·", "속성 단일 ·", "추천 중"]);
+    parts.forEach((el) => expect(el).toHaveClass("whitespace-nowrap"));
+  });
+
   it("더 보기를 누르면 다음 페이지를 이어 붙인다", async () => {
     fetchMock.mockImplementation((input) =>
       Promise.resolve(
