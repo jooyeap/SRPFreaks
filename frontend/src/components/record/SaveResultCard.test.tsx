@@ -125,12 +125,12 @@ describe("SaveResultCard", () => {
     const { card } = renderCard({ ...base, tier: null, entry: null });
     expect(within(card).queryByText("곡 점수")).toBeNull();
     expect(within(card).queryByText("레이팅 목록")).toBeNull();
-    expect(within(card).getByText("기준 난이도가 정해지지 않아 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
+    expect(within(card).getByText("레이팅 상수 난이도가 정해지지 않아 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
   });
 
   it("기준 난이도가 있으면 미정 안내는 없다", () => {
     const { card } = renderCard();
-    expect(within(card).queryByText(/기준 난이도가 정해지지 않아/)).toBeNull();
+    expect(within(card).queryByText(/레이팅 상수 난이도가 정해지지 않아/)).toBeNull();
   });
 
   it("내 레이팅 보기 링크는 카드에 없다", () => {
@@ -204,7 +204,7 @@ describe("SaveResultCard", () => {
 
     it("서버가 기준 난이도 미정이라고 하면 1단계의 미정 안내를 쓴다", () => {
       const { card } = renderCard({ ...base, ratingChange: server({ notRatedReason: "TIER_UNDECIDED" }) });
-      expect(within(card).getByText("기준 난이도가 정해지지 않아 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
+      expect(within(card).getByText("레이팅 상수 난이도가 정해지지 않아 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
     });
 
     it("곡 점수는 서버 값의 전→후(+차이)가 이기고, 등록 때도 전이 있으면 보인다", () => {

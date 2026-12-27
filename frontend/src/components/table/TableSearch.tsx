@@ -112,7 +112,7 @@ export function TableSearch({
                 <span className="mt-1 flex flex-wrap items-center gap-1.5">
                   <ChartBadge part={entry.part} difficulty={entry.difficulty} level={entry.level} />
                   <span className="text-xs text-fg-dim">
-                    {t("Song.ratingConstant")} <span className="font-num">{formatTier(tier, t)}</span>
+                    {t("Song.summaryTier")} <span className="font-num">{formatTier(tier, t)}</span>
                   </span>
                 </span>
               </span>

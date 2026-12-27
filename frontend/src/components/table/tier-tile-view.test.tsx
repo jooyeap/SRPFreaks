@@ -344,7 +344,7 @@ describe("서열표 첫 화면 (타일 격자)", () => {
     renderView();
     fireEvent.click(await screen.findByRole("button", { name: "내 평균 난이도와 막대 설명 보기" }));
     const box = screen.getByRole("dialog");
-    expect(box).toHaveTextContent("내 레이팅 목록에 들어 있는 곡들의 서열표 기준 난이도를 평균낸 값입니다.");
+    expect(box).toHaveTextContent("내 레이팅 목록에 들어 있는 곡들의 서열표 레이팅 상수 난이도를 평균낸 값입니다.");
     expect(box).toHaveTextContent("막대는 단계별 기록 비율입니다. 타일을 누르면 해당 난이도 폴더로 이동합니다.");
   });
 

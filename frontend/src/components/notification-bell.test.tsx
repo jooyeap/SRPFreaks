@@ -110,7 +110,7 @@ describe("NotificationBell", () => {
     expect(dialog).toHaveTextContent("라이벌");
     // 서열표 알림이 이어지는 곳에는 소제목이 한 번 붙는다(라이벌과 구역을 나눈다)
     expect(screen.getAllByRole("heading", { name: "서열표" })).toHaveLength(2);
-    expect(dialog).toHaveTextContent("6채보의 기준 난이도가 바뀌었습니다");
+    expect(dialog).toHaveTextContent("6채보의 레이팅 상수 난이도가 바뀌었습니다");
     expect(dialog).toHaveTextContent("Bundle Song 외 5채보");
     expect(dialog).toHaveTextContent("Undecided Song");
     expect(dialog).toHaveTextContent("기준 미정 → 7.0");

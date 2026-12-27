@@ -96,7 +96,7 @@ describe("TableSearch", () => {
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(1); // 서열표에 없는 채보는 빠진다
     expect(items[0]).toHaveTextContent("Alpha");
-    expect(items[0]).toHaveTextContent("레이팅 상수 난이도 6.0");
+    expect(items[0]).toHaveTextContent("기준 6.0");
     expect(items[0]).toHaveTextContent("96.50");
     expect(within(items[0]).getByLabelText("달성 단계 SS")).toBeInTheDocument();
     // 곡 목록 검색 API를 검색어와 함께 한 번만 부른다 (입력 직후가 아니라 멈춘 뒤)
@@ -118,7 +118,7 @@ describe("TableSearch", () => {
     renderSearch();
     type("gamma");
     const item = await screen.findByRole("link", { name: /Gamma/ });
-    expect(item).toHaveTextContent("레이팅 상수 난이도 미정");
+    expect(item).toHaveTextContent("기준 미정");
   });
 
   it("서열표에서 찾지 못하면 안내와 곡 목록 검색 링크를 보여 준다", async () => {

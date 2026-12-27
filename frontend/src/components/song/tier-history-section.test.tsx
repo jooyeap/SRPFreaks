@@ -77,11 +77,11 @@ describe("서열표 변경 이력", () => {
     const items = await within(region).findAllByRole("listitem");
     expect(items[0]).toHaveTextContent("2026-10-23");
     expect(items[0]).toHaveTextContent("Guitar MAS");
-    expect(items[0]).toHaveTextContent("기준 난이도 9.5 → 9.6");
+    expect(items[0]).toHaveTextContent("기준 9.5 → 9.6");
     expect(items[0]).not.toHaveTextContent("속성");
     expect(items[1]).toHaveTextContent("Bass EXT");
     expect(items[1]).toHaveTextContent("속성 단일 → 복합");
-    expect(items[1]).not.toHaveTextContent("기준 난이도");
+    expect(items[1]).not.toHaveTextContent("기준 ");
   });
 
   it("추천만 바뀐 줄은 `추천 중 → 상`만 보여 준다", async () => {
@@ -92,7 +92,7 @@ describe("서열표 변경 이력", () => {
 
     const item = (await screen.findAllByRole("listitem"))[0];
     expect(item).toHaveTextContent("추천 중 → 상");
-    expect(item).not.toHaveTextContent("기준 난이도");
+    expect(item).not.toHaveTextContent("기준 ");
   });
 
   it("값이 사라지면 미정, 속성이 없으면 –로 보여 준다", async () => {
@@ -102,7 +102,7 @@ describe("서열표 변경 이력", () => {
     renderSection();
 
     const item = (await screen.findAllByRole("listitem"))[0];
-    expect(item).toHaveTextContent("기준 난이도 9.5 → 미정");
+    expect(item).toHaveTextContent("기준 9.5 → 미정");
     expect(item).toHaveTextContent("속성 단일 → –");
   });
 
@@ -113,8 +113,8 @@ describe("서열표 변경 이력", () => {
     renderSection();
 
     const item = (await screen.findAllByRole("listitem"))[0];
-    expect(item).toHaveTextContent("서열표에 추가");
-    expect(item).toHaveTextContent("기준 난이도 9.5");
+    expect(item).toHaveTextContent("추가");
+    expect(item).toHaveTextContent("기준 9.5");
     expect(item).toHaveTextContent("속성 복합");
     expect(item).toHaveTextContent("추천 중");
   });
@@ -131,7 +131,7 @@ describe("서열표 변경 이력", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "더 보기" }));
 
-    expect(await screen.findByText("기준 난이도 8.9 → 9.0")).toBeInTheDocument();
+    expect(await screen.findByText("기준 8.9 → 9.0")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "더 보기" })).toBeNull();
   });

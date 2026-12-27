@@ -40,13 +40,13 @@ describe("서열표 변경 탭 (D58)", () => {
     const links = within(day).getAllByRole("link");
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute("href", "/songs/5?from=table&chart=50");
-    expect(links[0]).toHaveTextContent("기준 난이도 5.6 → 5.7");
+    expect(links[0]).toHaveTextContent("기준 5.6 → 5.7");
     expect(links[0]).not.toHaveTextContent("추천");
     expect(links[1]).toHaveTextContent("추천 중 → 상");
-    expect(links[1]).not.toHaveTextContent("기준 난이도");
+    expect(links[1]).not.toHaveTextContent("기준 ");
     const before = screen.getByRole("region", { name: "2026-10-31" });
-    expect(before).toHaveTextContent("서열표에 추가");
-    expect(before).toHaveTextContent("기준 난이도 5.7 · 속성 단일 · 추천 상");
+    expect(before).toHaveTextContent("추가");
+    expect(before).toHaveTextContent("기준 5.7 · 속성 단일 · 추천 상");
   });
 
   it("같은 날 같은 채보가 여러 번 바뀌면 한 줄로 흐름을 보여 준다", async () => {
@@ -58,8 +58,8 @@ describe("서열표 변경 탭 (D58)", () => {
     const day = await screen.findByRole("region", { name: "2026-11-01" });
     const links = within(day).getAllByRole("link");
     expect(links).toHaveLength(1);
-    expect(links[0]).toHaveTextContent("서열표에 추가");
-    expect(links[0]).toHaveTextContent("기준 난이도 5.1 → 5.2 → 5.1 · 속성 단일 · 추천 중");
+    expect(links[0]).toHaveTextContent("추가");
+    expect(links[0]).toHaveTextContent("기준 5.1 → 5.2 → 5.1 · 속성 단일 · 추천 중");
   });
 
   it("변경이 없으면 안내 문구", async () => {

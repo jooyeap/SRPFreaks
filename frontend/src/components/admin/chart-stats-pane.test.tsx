@@ -160,7 +160,7 @@ describe("서열표 분석 PC 목록+상세 (D125)", () => {
     await waitFor(() => expect(urls().some((u) => u.includes("part=bass"))).toBe(true));
     expect(screen.getByTestId("result-count")).toHaveTextContent("57개 채보");
     // 기준 난이도 구간은 같은 선택 상자(폴더에서 만든 선택지)
-    const select = await screen.findByRole("combobox", { name: "기준 난이도 구간" });
+    const select = await screen.findByRole("combobox", { name: "레이팅 상수 난이도 구간" });
     await waitFor(() => expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["전체", "6.0~6.4", "6.5~6.9"]));
   });
 

@@ -310,7 +310,7 @@ describe("서열표 분석 · 곡 상세", () => {
     expect(peers).toHaveTextContent("최소6.2");
     expect(peers).toHaveTextContent("중앙6.5");
     expect(peers).toHaveTextContent("최대6.9");
-    expect(peers).toHaveTextContent("사실 정보입니다. 이 곡의 기준 난이도를 추천하지 않습니다.");
+    expect(peers).toHaveTextContent("사실 정보입니다. 이 곡의 레이팅 상수 난이도를 추천하지 않습니다.");
     expect(screen.getByRole("link", { name: /서열표에서 정하기/ })).toHaveAttribute("href", "/songs/1?chart=10");
   });
 

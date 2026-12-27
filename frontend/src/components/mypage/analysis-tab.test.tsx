@@ -177,7 +177,7 @@ describe("분석 탭 · 약점 분석 (D72)", () => {
     expect(items[1]).toHaveTextContent("약점");
     expect(items[1]).toHaveTextContent(`${MINUS}15.00%`);
     expect(items[1]).toHaveAttribute("data-weak", "true");
-    expect(screen.getByText("서열표 기준 난이도 0.5 단위로 묶었고, 내 곡이 3곡 이상인 난이도대만 약점 후보입니다.")).toBeInTheDocument();
+    expect(screen.getByText("서열표 레이팅 상수 난이도 0.5 단위로 묶었고, 내 곡이 3곡 이상인 난이도대만 약점 후보입니다.")).toBeInTheDocument();
   });
 
   it("약점 난이도대 아래에 올리기 쉬운 곡 3개: 현재 → 목표, 예상 점수 증가, 곡마다 담기 버튼 하나(한꺼번에 담기 없음)", async () => {

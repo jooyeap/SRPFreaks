@@ -5,7 +5,7 @@ import ko from "../../messages/ko.json";
 import { AverageLevelHelp, HelpTip } from "@/components/HelpTip";
 
 const BODY =
-  "내 레이팅 목록에 들어 있는 곡들의 서열표 기준 난이도를 평균낸 값입니다. 이 값 근처의 폴더가 지금 내 실력에 가장 가까운 구간입니다. 기록이 아직 적으면 표시되지 않습니다.";
+  "내 레이팅 목록에 들어 있는 곡들의 서열표 레이팅 상수 난이도를 평균낸 값입니다. 이 값 근처의 폴더가 지금 내 실력에 가장 가까운 구간입니다. 기록이 아직 적으면 표시되지 않습니다.";
 
 describe("내 평균 난이도 ? 설명 (AverageLevelHelp)", () => {
   it("처음에는 ? 버튼만 있고, 누르면 제목·본문·닫기가 든 설명 상자가 열린다(확정 문구 그대로)", () => {
@@ -163,10 +163,10 @@ describe("메시지", () => {
     expect(koHelp.title).toBe("내 평균 난이도");
   });
 
-  it("ja 문구는 앱의 일본어 용어(難易度表·基準難易度·フォルダ)를 쓰고 `序列表`는 쓰지 않는다", () => {
+  it("ja 문구는 앱의 일본어 용어(難易度表·レーティング定数難易度·フォルダ)를 쓰고 `序列表`는 쓰지 않는다", () => {
     const jaHelp = (ja as unknown as Dict).AverageHelp as Record<string, string>;
     expect(jaHelp.body).toContain("難易度表");
-    expect(jaHelp.body).toContain("基準難易度");
+    expect(jaHelp.body).toContain("レーティング定数難易度");
     expect(jaHelp.body).toContain("フォルダ");
     expect(jaHelp.body).not.toContain("序列表");
     expect(jaHelp.title).toBe("自分の平均難易度");

@@ -173,7 +173,7 @@ describe("RatingCutlineCard", () => {
     givenServer(response({ status: "NOT_RATED", notRatedReason: "TIER_UNDECIDED", group: null, cutline: null }));
     renderCard();
 
-    expect(await screen.findByText("서열표 기준 난이도가 정해지지 않은 채보라 레이팅에 반영되지 않습니다.")).toBeInTheDocument();
+    expect(await screen.findByText("서열표 레이팅 상수 난이도가 정해지지 않은 채보라 레이팅에 반영되지 않습니다.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "레이팅 보더 · 목표 달성률" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("목표 달성률")).not.toBeInTheDocument();
   });

@@ -37,7 +37,7 @@ export function InfoCards({ song }: { song: SongDetailResponse }) {
 const LEVEL_GRID = "grid grid-cols-[116px_1fr_auto] items-center gap-x-3 px-4";
 
 /**
- * 레벨 정보 표: 채보(파트 · 난이도 · 레벨 알약) · 기준 난이도(서열표 값) · 추천. 곡의 모든 채보를 보여 주고,
+ * 레벨 정보 표: 채보(파트 · 난이도 · 레벨 알약) · 기준(서열표 값) · 추천. 곡의 모든 채보를 보여 주고,
  * 선택된 채보는 왼쪽 막대와 배경으로 강조한다 (강조는 aria-current로도 알린다). 속성은 표시하지 않는다 (DESIGN-UI 6장).
  * 서열표 정보가 아직 없거나 서열표에 없는 채보는 `–`로 둔다.
  */
@@ -57,7 +57,7 @@ export function LevelTable({
       <h2 className={`px-4 pb-2.5 pt-3.5 ${SONG_CARD_TITLE}`}>{t("Song.levelInfo")}</h2>
       <div className={`${LEVEL_GRID} bg-table-head py-2 text-xs text-fg-dim`} aria-hidden="true">
         <span>{t("Song.chart")}</span>
-        <span>{t("Song.ratingConstant")}</span>
+        <span>{t("Song.summaryTier")}</span>
         <span>{t("Song.recommend")}</span>
       </div>
       <ul>

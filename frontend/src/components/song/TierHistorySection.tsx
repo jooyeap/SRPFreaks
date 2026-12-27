@@ -10,7 +10,7 @@ import { difficultyLabel, EMPTY_MARK, formatPlayedDate, formatTier, partLabel } 
 import { fetchTierHistory, patternChanged, recommendChanged, tierChanged, tierHistoryKeys } from "@/lib/tier-history";
 import type { Translator } from "@/i18n/translator";
 
-/** 한 줄이 말하는 변경 내용(예: `기준 난이도 9.5 → 9.6`, `속성 단일 → 복합`). 바뀐 항목만 나온다. */
+/** 한 줄이 말하는 변경 내용(예: `기준 9.5 → 9.6`, `속성 단일 → 복합`). 바뀐 항목만 나온다. */
 function changeTexts(row: TierHistoryResponse, t: Translator): string[] {
   const pattern = (value: string | null) => (value === null ? EMPTY_MARK : patternLabel(value, t));
   const recommend = (value: string | null) => (value === null ? EMPTY_MARK : recommendLabel(value, t));
