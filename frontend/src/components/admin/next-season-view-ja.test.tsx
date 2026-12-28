@@ -41,7 +41,7 @@ it("다음 시즌 미리보기가 일본어로 나온다", async () => {
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }))));
   const { container } = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <NextSeasonView viewerId={9} group="SINGLE" onGroupChange={() => {}} />
+      <NextSeasonView viewerId={9} tab="single" onTabChange={() => {}} />
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole("button", { name: "サンプル曲" }));
@@ -51,7 +51,7 @@ it("다음 시즌 미리보기가 일본어로 나온다", async () => {
   expect(screen.getByText("80%まで (定数 16.5 × 12.8 × 72.47/80)")).toBeInTheDocument();
   expect(screen.getByText("ランク報酬 (A未満 −6)")).toBeInTheDocument();
   expect(screen.getByText("差")).toHaveTextContent("差 −6.00");
-  expect(screen.getByText("19曲分の空きあり")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "複合(単色) 5" })).toBeInTheDocument();
+  expect(screen.getByText("単色 19曲分の空きあり")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "単色・複合(単色) 25" })).toBeInTheDocument();
   expect(container.textContent).not.toMatch(/[가-힣]/);
 });

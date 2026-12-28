@@ -12,19 +12,22 @@ import { SongJacket } from "@/components/SongJacket";
 import { ChartBadge } from "@/components/table/Badges";
 import { StageRatePill } from "@/components/table/StageRatePill";
 import { ApiError } from "@/lib/api";
+import { patternLabel } from "@/lib/chart-labels";
 import { formatScore, formatTier } from "@/lib/format";
 import { useJackets } from "@/lib/jackets";
 import {
   fetchNextSeasonRating,
-  NEXT_SEASON_GROUPS,
+  mergeItems,
+  NEXT_SEASON_GROUP_LABELS,
+  NEXT_SEASON_TABS,
   nextSeasonKeys,
   rewardText,
   type NextSeasonGroup,
-  type NextSeasonGroupKey,
   type NextSeasonItem,
   type NextSeasonRatingResponse,
   type NextSeasonRules,
   type NextSeasonSummary,
+  type NextSeasonTab,
 } from "@/lib/next-season";
 import { formatSigned, formatTotalScore } from "@/lib/play-result";
 
@@ -39,12 +42,12 @@ const num = (chunks: ReactNode) => <span className="font-num">{chunks}</span>;
  */
 export function NextSeasonView({
   viewerId,
-  group,
-  onGroupChange,
+  tab,
+  onTabChange,
 }: {
   viewerId: number;
-  group: NextSeasonGroupKey;
-  onGroupChange: (group: NextSeasonGroupKey) => void;
+  tab: NextSeasonTab;
+  onTabChange: (tab: NextSeasonTab) => void;
 }) {
   const t = useTranslations("NextSeason");
   const query = useQuery({
@@ -60,7 +63,7 @@ export function NextSeasonView({
         <p className="break-keep text-xs text-fg-sub">{t("lead")}</p>
       </div>
       {query.data ? (
-        <Body data={query.data} group={group} onGroupChange={onGroupChange} />
+        <Body data={query.data} tab={tab} onTabChange={onTabChange} />
       ) : query.isError ? (
         <ErrorRetry onRetry={() => void query.refetch()} retrying={query.isFetching}>
           {query.error instanceof ApiError ? query.error.message : t("loadFailed")}
@@ -72,13 +75,12 @@ export function NextSeasonView({
   );
 }
 
-function Body({ data, group, onGroupChange }: { data: NextSeasonRatingResponse; group: NextSeasonGroupKey; onGroupChange: (group: NextSeasonGroupKey) => void }) {
+function Body({ data, tab, onTabChange }: { data: NextSeasonRatingResponse; tab: NextSeasonTab; onTabChange: (tab: NextSeasonTab) => void }) {
   const t = useTranslations("NextSeason");
   const tAll = useTranslations();
-  const selected = data.groups.find((g) => g.key === group);
-  const labelOf = (key: NextSeasonGroupKey) => {
-    const found = NEXT_SEASON_GROUPS.find((g) => g.key === key);
-    return found ? tAll(found.labelKey) : key;
+  const groupsOf = (param: NextSeasonTab) => {
+    const keys = NEXT_SEASON_TABS.find((x) => x.param === param)?.groups ?? [];
+    return data.groups.filter((g) => keys.includes(g.key));
   };
 
   return (
@@ -87,49 +89,72 @@ function Body({ data, group, onGroupChange }: { data: NextSeasonRatingResponse; 
         <section aria-label={t("summaryAria")} className={`${CARD} p-4`}>
           <div className="grid grid-cols-2 gap-3">
             <Total label={t.rich("currentLabel", { n: num, count: data.current.chartCount })} summary={data.current} />
-            <Total label={t.rich("nextLabel", { n: num, count: data.next.chartCount, limit: data.next.limit })} summary={data.next} />
+            <Total label={t("nextLabel")} summary={data.next} />
           </div>
           <p className="mt-3 flex items-baseline justify-between gap-3 border-t border-row-line pt-2.5 text-[13px] text-fg-sub">
             <span>{t("totalDiff")}</span>
             <span className="font-num font-bold text-fg">
-              {/* 화살표는 장식이다. 늘고 줆은 숫자의 부호가 전한다 */}
+              {/* 화살표는 장식이다. 늘고 줄은 숫자의 부호가 전한다 */}
               {data.totalDiff !== 0 ? <span aria-hidden="true">{data.totalDiff > 0 ? "▲ " : "▼ "}</span> : null}
               {formatSigned(data.totalDiff)}
             </span>
           </p>
         </section>
 
-        <section aria-label={t("groupsAria")} className={`${CARD} grid grid-cols-3 items-center py-3`}>
-          {data.groups.map((g, i) => (
-            <div key={g.key} className={`min-w-0 px-3 max-[359px]:px-2 ${i > 0 ? "border-l border-row-line" : "pl-4 max-[359px]:pl-3"}`}>
-              <p className="whitespace-nowrap text-xs text-fg-sub">{labelOf(g.key)}</p>
-              <p className="font-num text-[15px] font-bold text-fg">{formatTotalScore(g.score)}</p>
-              <p className="text-xs text-fg-sub">{t.rich("groupCount", { n: num, count: g.chartCount, limit: g.limit })}</p>
-            </div>
-          ))}
+        {/* 현황: 어느 그룹을 덜 채웠는지 먼저 보이게 한다. 막대는 장식이고 곡 수와 `n곡 부족` 글자가 뜻을 전한다 */}
+        <section aria-label={t("status")} className={`${CARD} px-4 py-3`}>
+          <div className="flex items-baseline justify-between text-[13px] font-bold text-fg">
+            <h2>{t("status")}</h2>
+            <p>{t.rich("groupCount", { n: num, count: data.next.chartCount, limit: data.next.limit })}</p>
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-3.5 max-[359px]:gap-2.5">
+            {data.groups.map((g) => (
+              <GroupStatus key={g.key} group={g} label={tAll(NEXT_SEASON_GROUP_LABELS[g.key])} />
+            ))}
+          </div>
         </section>
       </div>
 
       <div role="group" aria-label={t("groupSelectAria")} className="flex gap-0.5 rounded-xl border border-line bg-table-head p-1">
-        {data.groups.map((g) => {
-          const on = g.key === group;
+        {NEXT_SEASON_TABS.map((x) => {
+          const on = x.param === tab;
           return (
             <button
-              key={g.key}
+              key={x.param}
               type="button"
               aria-pressed={on}
-              onClick={() => onGroupChange(g.key)}
-              className={`min-h-11 flex-auto whitespace-nowrap rounded-lg px-1 text-[13px] ${on ? "bg-chip-on-bg font-bold text-chip-on-fg" : "text-fg-sub hover:text-fg"}`}
+              onClick={() => onTabChange(x.param)}
+              className={`min-h-11 flex-1 whitespace-nowrap rounded-lg px-1 text-[13px] ${on ? "bg-chip-on-bg font-bold text-chip-on-fg" : "text-fg-sub hover:text-fg"}`}
             >
-              {labelOf(g.key)} <span className="font-num">{g.limit}</span>
+              {tAll(x.labelKey)} <span className="font-num">{groupsOf(x.param).reduce((sum, g) => sum + g.limit, 0)}</span>
             </button>
           );
         })}
       </div>
 
       <p className="break-keep text-xs text-fg-sub">{t("diffNote", { percent: data.rules.comparePercent })}</p>
-      {selected ? <GroupList key={selected.key} group={selected} label={labelOf(selected.key)} rules={data.rules} /> : null}
+      <TabList key={tab} groups={groupsOf(tab)} label={tAll(NEXT_SEASON_TABS.find((x) => x.param === tab)!.labelKey)} rules={data.rules} />
     </>
+  );
+}
+
+/** 현황의 한 칸: 채운 곡 / 정원, 막대, 부족한 곡 수, 합계 점수. */
+function GroupStatus({ group, label }: { group: NextSeasonGroup; label: string }) {
+  const t = useTranslations("NextSeason");
+  const lack = group.limit - group.chartCount;
+  return (
+    <div className="min-w-0">
+      <p className="whitespace-nowrap text-xs text-fg-sub">{label}</p>
+      <p className="font-num text-lg font-bold leading-6 text-fg">
+        {group.chartCount}
+        <span className="text-[13px] font-medium text-fg-sub">/{group.limit}</span>
+      </p>
+      <div className="mb-1 mt-1 h-[5px] overflow-hidden rounded-full bg-row-line" aria-hidden="true">
+        <div className="h-full rounded-full bg-chip-on-bg" style={{ width: `${(group.chartCount / group.limit) * 100}%` }} />
+      </div>
+      <p className={`text-xs ${lack > 0 ? "font-bold text-fg" : "text-fg-sub"}`}>{lack > 0 ? t("lack", { count: lack }) : t("filled")}</p>
+      <p className="font-num text-xs text-fg-sub">{formatTotalScore(group.score)}</p>
+    </div>
   );
 }
 
@@ -143,23 +168,30 @@ function Total({ label, summary }: { label: ReactNode; summary: NextSeasonSummar
   );
 }
 
-/** 고른 그룹의 목록. 모자란 칸 수는 목록 아래 한 줄로 알린다(빈 줄을 그리지 않는다). */
-function GroupList({ group, label, rules }: { group: NextSeasonGroup; label: string; rules: NextSeasonRules }) {
+/** 고른 탭의 목록. 순위는 탭 안에서 다시 매긴다. 모자란 칸은 그룹마다 한 줄로 알린다(빈 줄을 그리지 않는다). */
+function TabList({ groups, label, rules }: { groups: NextSeasonGroup[]; label: string; rules: NextSeasonRules }) {
   const t = useTranslations("NextSeason");
-  const emptySlots = group.limit - group.chartCount;
+  const tAll = useTranslations();
+  const items = mergeItems(groups);
   return (
     <>
-      {group.items.length > 0 ? (
+      {items.length > 0 ? (
         // items-start: PC 2열에서 한 줄을 펼쳐도 옆 줄의 카드가 같이 늘어나지 않게 한다
         <ul aria-label={t("listAria", { group: label })} className="grid gap-3 lg:grid-cols-2 lg:items-start">
-          {group.items.map((item) => (
-            <Row key={item.songDifficultyId} item={item} rules={rules} />
+          {items.map((item, i) => (
+            <Row key={item.songDifficultyId} item={item} rank={i + 1} rules={rules} />
           ))}
         </ul>
       ) : (
         <p className="text-sm text-fg-sub">{t("empty")}</p>
       )}
-      {emptySlots > 0 ? <p className="text-xs text-fg-sub">{t("emptySlots", { count: emptySlots })}</p> : null}
+      {groups
+        .filter((g) => g.limit > g.chartCount)
+        .map((g) => (
+          <p key={g.key} className="text-xs text-fg-sub">
+            {t("emptySlots", { group: tAll(NEXT_SEASON_GROUP_LABELS[g.key]), count: g.limit - g.chartCount })}
+          </p>
+        ))}
     </>
   );
 }
@@ -171,24 +203,42 @@ function GroupList({ group, label, rules }: { group: NextSeasonGroup; label: str
  * 360px 미만에서는 재킷을 줄이고 화살표를 순위 아래로 옮긴다.
  * 그래야 채보 칩(약 114px)이 점수 칸과 겹치지 않는다.
  */
-function Row({ item, rules }: { item: NextSeasonItem; rules: NextSeasonRules }) {
+function Row({ item, rank, rules }: { item: NextSeasonItem; rank: number; rules: NextSeasonRules }) {
   const t = useTranslations("NextSeason");
   const tAll = useTranslations();
   const jackets = useJackets();
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const patternText = item.pattern ? patternLabel(item.pattern, tAll) : null;
   return (
     <li className={`${CARD} min-w-0`}>
       <div className="relative flex items-center gap-2 px-3 py-2 max-[359px]:gap-1.5 max-[359px]:px-2">
         <span className="flex w-[18px] shrink-0 flex-col items-center gap-1 max-[359px]:w-4">
           <span className="font-num text-xs text-fg-sub">
-            <span aria-hidden="true">{item.rank}</span>
-            <span className="sr-only">{t("rankAria", { rank: item.rank })}</span>
+            <span aria-hidden="true">{rank}</span>
+            <span className="sr-only">{t("rankAria", { rank })}</span>
           </span>
           <Chevron open={open} className="min-[360px]:hidden" />
         </span>
         {jackets.visible ? (
-          <SongJacket url={jackets.urlOf(item.songId)} title={item.title} className="size-11 rounded-lg max-[359px]:size-9" />
+          <SongJacket
+            url={jackets.urlOf(item.songId)}
+            title={item.title}
+            className="size-12 rounded-lg max-[359px]:size-9"
+            badge={
+              // 속성은 레이팅 목록 카드와 같은 모양으로 재킷 왼쪽 위 모서리에 붙인다(RatingEntryCard).
+              // 360px 미만은 재킷이 작아 가장 긴 `복합(단일)`이 곡명을 가린다. 그 폭에서만 칩을 줄이고 왼쪽으로 옮긴다
+              patternText ? (
+                <span
+                  title={patternText}
+                  data-testid="pattern-chip"
+                  className="absolute -left-1.5 -top-[5px] z-[1] max-w-[84px] truncate whitespace-nowrap rounded-[7px] border border-ctl bg-page px-[5px] text-[10px] font-semibold leading-[15px] text-fg shadow-sm max-[359px]:-left-2.5 max-[359px]:px-[3px] max-[359px]:text-[9px]"
+                >
+                  {patternText}
+                </span>
+              ) : undefined
+            }
+          />
         ) : null}
         <div className="min-w-0 flex-1">
           <button
@@ -206,6 +256,8 @@ function Row({ item, rules }: { item: NextSeasonItem; rules: NextSeasonRules }) 
               <span className="shrink-0 rounded-md border border-ctl px-1.5 text-[10px] font-semibold leading-4 text-fg">{t("newlyIncluded")}</span>
             )}
           </div>
+          {/* 재킷을 끄면 칩을 붙일 곳이 없어 속성을 글자로 보여 준다 */}
+          {!jackets.visible && patternText ? <p className="mt-1 text-xs text-fg-sub">{patternText}</p> : null}
           <p className="mt-1 whitespace-nowrap text-xs text-fg-sub">
             {t.rich("basis", { n: num, tier: formatTier(item.tier, tAll), constant: item.ratingConstant.toFixed(1) })}
           </p>

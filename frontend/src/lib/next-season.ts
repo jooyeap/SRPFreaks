@@ -70,16 +70,32 @@ export function fetchNextSeasonRating(signal?: AbortSignal): Promise<NextSeasonR
   return apiFetch<NextSeasonRatingResponse>("/admin/next-season-rating", { signal });
 }
 
-/** 주소에 쓰는 그룹 값(`?group=`). 곡 상세를 보고 뒤로 와도 고른 그룹이 남는다. */
-export const NEXT_SEASON_GROUPS: readonly { key: NextSeasonGroupKey; param: string; labelKey: MessageKey }[] = [
-  { key: "SINGLE", param: "single", labelKey: "NextSeason.groupSingle" },
-  { key: "COMPOSITE_SINGLE", param: "composite", labelKey: "NextSeason.groupCompositeSingle" },
-  { key: "OTHER", param: "other", labelKey: "NextSeason.groupOther" },
+/** 그룹의 화면 이름. 정원과 부족한 곡 수는 이 세 그룹으로 따로 센다. */
+export const NEXT_SEASON_GROUP_LABELS: Record<NextSeasonGroupKey, MessageKey> = {
+  SINGLE: "NextSeason.groupSingle",
+  COMPOSITE_SINGLE: "NextSeason.groupCompositeSingle",
+  OTHER: "NextSeason.groupOther",
+};
+
+export type NextSeasonTab = "single" | "other";
+
+/**
+ * 목록 탭. 단일과 복합(단일)은 계산은 따로 하지만 화면에서는 한 목록으로 묶는다.
+ * param 값은 주소(`?group=`)에 남아 곡 상세를 보고 뒤로 와도 고른 탭이 유지된다.
+ */
+export const NEXT_SEASON_TABS: readonly { param: NextSeasonTab; labelKey: MessageKey; groups: readonly NextSeasonGroupKey[] }[] = [
+  { param: "single", labelKey: "NextSeason.tabSingle", groups: ["SINGLE", "COMPOSITE_SINGLE"] },
+  { param: "other", labelKey: "NextSeason.groupOther", groups: ["OTHER"] },
 ];
 
-/** 주소 값 → 그룹. 모르는 값이면 첫 그룹(단일)이다. */
-export function groupFromParam(param: string | null): NextSeasonGroupKey {
-  return NEXT_SEASON_GROUPS.find((g) => g.param === param)?.key ?? "SINGLE";
+/** 주소 값 → 탭. 모르는 값이면 첫 탭이다. */
+export function tabFromParam(param: string | null): NextSeasonTab {
+  return NEXT_SEASON_TABS.find((tab) => tab.param === param)?.param ?? "single";
+}
+
+/** 탭에 든 그룹들의 채보를 점수 높은 순 한 목록으로 합친다. 같은 점수는 서버와 같이 채보 id가 작은 쪽이 먼저다. */
+export function mergeItems(groups: readonly NextSeasonGroup[]): NextSeasonItem[] {
+  return groups.flatMap((g) => g.items).sort((a, b) => b.score - a.score || a.songDifficultyId - b.songDifficultyId);
 }
 
 /** 보상 한 줄의 글자(`S+ 3`, `A 미만 −6`). 단계 이름은 두 언어가 같아 번역하지 않는다. */
