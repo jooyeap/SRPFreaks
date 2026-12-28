@@ -15,6 +15,8 @@ export interface UserResponse {
   rivalNotify: boolean;
   /** `서열표 변경 알림`(D61). 기본 켜짐 */
   tierNotify: boolean;
+  /** 시험 기능을 쓸 수 있게 지정된 유저인지(D132). 메뉴를 보일지 정하는 데만 쓰고 권한은 서버가 검사한다. */
+  tester?: boolean;
   createdAt: string; // ISO 8601, UTC
 }
 
@@ -389,6 +391,8 @@ export interface AdminUserResponse {
   nickname: string | null;
   role: Role;
   status: "ACTIVE" | "BLOCKED";
+  /** 테스터로 지정됐는지(D132). 역할과 별개다. */
+  tester?: boolean;
   createdAt: string;
 }
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { AdminNavLink } from "@/components/AdminNavLink";
+import { TestFeaturesMenu } from "@/components/TestFeaturesMenu";
 import { DESKTOP_NAV_ITEMS, MY_PAGE_ITEM, SONG_PATHS, type NavLabelKey } from "@/lib/nav";
 import { useSongHomeHref } from "@/lib/song-tab";
 
@@ -34,11 +35,16 @@ export function DesktopNav() {
   return (
     <nav aria-label={t("main")} className="hidden flex-1 items-center lg:flex xl:gap-1">
       {items.map((item) => {
-        // 관리 링크는 마이페이지 바로 앞에 끼운다 (ADMIN·ROOT에게만 그려진다)
+        // 관리 링크는 마이페이지 바로 앞에 끼운다 (ADMIN·ROOT에게만 그려진다). 테스터에게는 같은 자리에 시험 기능이 보인다
         const active = isActivePath(pathname, item.href, item.match);
         return (
           <span key={item.href} className="contents">
-            {item.href === MY_PAGE_ITEM.href ? <AdminNavLink className={IDLE} /> : null}
+            {item.href === MY_PAGE_ITEM.href ? (
+              <>
+                <AdminNavLink className={IDLE} />
+                <TestFeaturesMenu idleClass={IDLE} activeClass={ACTIVE} />
+              </>
+            ) : null}
             <Link href={item.match === SONG_PATHS ? songHref : item.href} className={active ? ACTIVE : IDLE} aria-current={active ? "page" : undefined}>
               {t(item.label)}
             </Link>

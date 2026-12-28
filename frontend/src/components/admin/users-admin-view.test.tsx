@@ -186,6 +186,47 @@ describe("사용자 관리 화면 (폰: 압축 행)", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ status: "ACTIVE" });
   });
 
+  it("테스터 지정은 확인 창을 거쳐 PATCH /admin/users/{id}/tester로 보낸다 (D132)", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(page(rows)))
+      .mockResolvedValueOnce(json(user(2, { tester: true })))
+      .mockResolvedValue(json(page([user(2, { tester: true })])));
+    renderView();
+    await expand("ユーザー2");
+    expect(screen.queryByText("테스터")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "ユーザー2 테스터 지정" }));
+    expect(screen.getByText(/테스터로 지정할까요\?/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1); // 확인 전에는 요청을 보내지 않는다
+    fireEvent.click(screen.getByRole("button", { name: "테스터 지정" }));
+
+    expect(await screen.findByText("테스터")).toBeInTheDocument(); // 저장 뒤 줄에 글자 칩이 생긴다
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("/admin/users/2/tester");
+    expect(fetchMock.mock.calls[1]?.[1]?.method).toBe("PATCH");
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ tester: true });
+    expect(screen.getByRole("button", { name: "ユーザー2 테스터 해제" })).toBeInTheDocument();
+  });
+
+  it("테스터 해제는 false로 보내고, ADMIN·차단된 유저에게는 지정 버튼이 없다 (D132)", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(page([user(2, { tester: true }), user(3, { role: "ADMIN" }), user(4, { status: "BLOCKED" }), user(5, { status: "BLOCKED", tester: true })])))
+      .mockResolvedValueOnce(json(user(2)))
+      .mockResolvedValue(json(page([user(2)])));
+    renderView();
+    await expand("ユーザー3");
+    expect(screen.queryByRole("button", { name: "ユーザー3 테스터 지정" })).toBeNull();
+    fireEvent.click(head("ユーザー4") as HTMLElement);
+    expect(screen.queryByRole("button", { name: "ユーザー4 테스터 지정" })).toBeNull();
+    // 이미 지정된 뒤 차단된 유저는 해제할 수 있다
+    fireEvent.click(head("ユーザー5") as HTMLElement);
+    expect(screen.getByRole("button", { name: "ユーザー5 테스터 해제" })).toBeInTheDocument();
+
+    fireEvent.click(head("ユーザー2") as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "ユーザー2 테스터 해제" }));
+    fireEvent.click(screen.getByRole("button", { name: "테스터 해제" }));
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2));
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ tester: false });
+  });
+
   it("처음에는 10명 크기로 검색어 없이 불러온다", async () => {
     fetchMock.mockResolvedValueOnce(json(page(rows)));
     renderView();
@@ -314,5 +355,15 @@ describe("사용자 관리 화면 (데스크톱 1024px 이상: 표)", () => {
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2));
     expect(String(fetchMock.mock.calls[1]?.[0])).toContain("/admin/users/2/status");
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ status: "BLOCKED" });
+  });
+
+  it("표에서는 역할 칸에 테스터 칩이 보이고 관리 칸에서 해제한다 (D132)", async () => {
+    fetchMock.mockResolvedValueOnce(json(page([user(2, { tester: true })])));
+    renderView();
+    const table = await screen.findByRole("table", { name: "사용자 목록" });
+    expect(within(table).getByText("테스터")).toBeInTheDocument();
+    fireEvent.click(within(table).getByRole("button", { name: "ユーザー2 테스터 해제" }));
+    expect(screen.getByText(/테스터 지정을 해제할까요\?/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

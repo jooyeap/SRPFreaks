@@ -57,18 +57,31 @@ afterEach(() => {
   resetShowJacketsForTest();
 });
 
-function Harness() {
+function Harness({ isAdmin }: { isAdmin?: boolean }) {
   const [tab, setTab] = useState<NextSeasonTab>("single");
-  return <NextSeasonView viewerId={9} tab={tab} onTabChange={setTab} />;
+  return <NextSeasonView viewerId={9} isAdmin={isAdmin} tab={tab} onTabChange={setTab} />;
 }
-const tree = () => (
+const tree = (isAdmin?: boolean) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <Harness />
+    <Harness isAdmin={isAdmin} />
   </QueryClientProvider>
 );
 const row = (title: string) => within(screen.getByRole("button", { name: title }).closest("li")!);
 
 describe("NextSeasonView (D131)", () => {
+  it("뒤로 버튼은 ADMIN 이상에게만 `관리`이고 테스터에게는 관리로 가는 길이 없다 (D132)", async () => {
+    fetchMock.mockResolvedValue(json(response()));
+    const { unmount } = render(tree(true));
+    expect(screen.getByRole("link", { name: "관리로" })).toHaveAttribute("href", "/admin");
+    unmount();
+
+    fetchMock.mockResolvedValue(json(response()));
+    render(tree());
+    expect(screen.getByRole("link", { name: "뒤로" })).toHaveAttribute("href", "/");
+    expect(screen.queryByText("관리")).toBeNull();
+    await screen.findByText("10,815.22");
+  });
+
   it("요약·그룹 합계·목록을 서버 값 그대로 보여 준다", async () => {
     fetchMock.mockResolvedValue(json(response()));
     render(tree());
@@ -79,7 +92,7 @@ describe("NextSeasonView (D131)", () => {
     expect(summary.getByText("Mutant")).toBeInTheDocument();
     expect(summary.getByText("6 Fingers")).toBeInTheDocument();
     expect(summary.getByText(/−640\.25/)).toHaveTextContent("▼ −640.25");
-    expect(screen.getByText("ROOT·ADMIN만 볼 수 있습니다. 지금 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
+    expect(screen.getByText("테스터에게만 보이는 시험 화면입니다. 지금 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
     expect(screen.getByText("차이: 지금 점수의 80%와 비교한 값입니다.")).toBeInTheDocument();
     const status = screen.getByRole("region", { name: "현황" });
     expect(status).toHaveTextContent("48/50곡");
@@ -91,7 +104,7 @@ describe("NextSeasonView (D131)", () => {
     expect(first.getByText("245.70")).toBeInTheDocument();
     expect(first.getByText(/^차이/)).toHaveTextContent("차이 +2.07");
     expect(first.getByText(/^기준/)).toHaveTextContent("기준 6.3 · 상수 16.5");
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/admin\/next-season-rating$/); // 유저 id를 보내지 않는다
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/v1\/next-season-rating$/); // 유저 id를 보내지 않는다
   });
 
   it("지금 목록에 없던 채보에만 `새로 포함`이 붙고 음수는 − 기호다", async () => {
