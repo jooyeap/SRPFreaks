@@ -87,13 +87,19 @@ public class UserProfileService {
      *  - option_records, refresh_tokens, skill_snapshots, rivals, rival_notifications: ON DELETE CASCADE라 같이 지워진다(기록·토큰이 남지 않는다).
      *  - audit_logs.actor_id, songs.created_by, app_settings.updated_by: ON DELETE SET NULL이라 행은 남고 사용자 식별만 사라진다.
      * 그래서 대부분은 여기서 일일이 지우지 않는다(코드로 지우면 빠뜨릴 수 있고, FK가 이미 같은 규칙을 보장한다).
-     * 예외: 닉네임 변경 로그는 닉네임 글자(detail)가 남으므로 직접 지운다(D48). 나머지 감사 로그에는 사용자 id·역할 같은 값만 있다.
+     * 예외는 감사 로그가 "대상"으로 들고 있는 값이다. FK가 아니라 글자라서 DB가 지워 주지 않는다(2026-12-28 개정).
+     *  - 닉네임 변경 로그: 닉네임 글자가 있어 줄째로 지운다(D48).
+     *  - 역할 변경·차단·테스터·기록 삭제 로그: 줄은 남기고 사용자 번호만 지운다.
+     * 사용자 행을 먼저 잠근다: 같은 순간 ROOT가 역할을 바꾸면 번호가 든 로그가 뒤늦게 남을 수 있어서다.
      * 대상은 토큰에서 나온 userId뿐이라 남의 계정은 지울 수 없다.
      */
     @Transactional
     public void withdraw(Long userId) {
-        User user = userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
-        auditLogRepository.deleteByActionAndTargetTypeAndTargetId(ACTION_NICKNAME_CHANGE, "USER", String.valueOf(userId));
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+        String target = String.valueOf(userId);
+        auditLogRepository.deleteByActionAndTargetTypeAndTargetId(ACTION_NICKNAME_CHANGE, "USER", target);
+        auditLogRepository.clearUserTarget(target);
+        auditLogRepository.clearRecordOwner(target);
         userRepository.delete(user);
     }
 }

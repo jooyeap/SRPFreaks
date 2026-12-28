@@ -168,9 +168,16 @@ class UserProfileServiceTest {
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
     }
 
+    private User withdrawingUser(String nickname) {
+        User user = User.create("sub-1", "a@example.com", nickname);
+        ReflectionTestUtils.setField(user, "id", 1L);
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+        return user;
+    }
+
     @Test
     void 탈퇴하면_본인_사용자_행을_삭제한다() {
-        User user = existingUser(null);
+        User user = withdrawingUser(null);
 
         service.withdraw(1L);
 
@@ -179,21 +186,25 @@ class UserProfileServiceTest {
 
     @Test
     void 탈퇴하면_본인의_닉네임_변경_로그도_지운다() {
-        existingUser("たろう");
+        withdrawingUser("たろう");
 
         service.withdraw(1L);
 
-        // 닉네임 글자가 로그에 남으면 "완전 삭제"(D20)가 아니다. 다른 감사 로그는 사용자 id만 있어 FK(SET NULL)에 맡긴다
+        // 닉네임 글자가 로그에 남으면 "완전 삭제"(D20)가 아니다. 다른 로그는 줄을 남기고 번호만 지운다
         verify(auditLogRepository).deleteByActionAndTargetTypeAndTargetId("NICKNAME_CHANGE", "USER", "1");
+        verify(auditLogRepository).clearUserTarget("1");
+        verify(auditLogRepository).clearRecordOwner("1");
     }
 
     @Test
     void 없는_사용자의_탈퇴는_인증_오류이고_아무것도_지우지_않는다() {
-        when(userRepository.findById(9L)).thenReturn(Optional.empty());
+        when(userRepository.findByIdForUpdate(9L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.withdraw(9L))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
         verify(userRepository, never()).delete(org.mockito.ArgumentMatchers.any(User.class));
         verify(auditLogRepository, never()).deleteByActionAndTargetTypeAndTargetId(any(), any(), any());
+        verify(auditLogRepository, never()).clearUserTarget(any());
+        verify(auditLogRepository, never()).clearRecordOwner(any());
     }
 }

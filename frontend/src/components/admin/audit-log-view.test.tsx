@@ -64,6 +64,16 @@ describe("감사 로그 화면", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/admin/audit-logs");
   });
 
+  it("대상 유저가 탈퇴해 번호가 지워진 로그도 그대로 보인다", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(page([log(1, { action: "RECORD_ADMIN_DELETE", targetType: "RECORD", targetId: null, detail: { songDifficultyId: 55, deletedCount: 2 } })])),
+    );
+    renderView();
+    const list = await inList();
+    expect(list.getByText(/RECORD/)).toHaveTextContent(/· RECORD$/); // `#null`이 보이지 않는다
+    expect(list.getByText(/55/)).toBeInTheDocument();
+  });
+
   it("기록이 없으면 안내 문구, 서버 오류면 오류 문구", async () => {
     fetchMock.mockResolvedValueOnce(json(page([])));
     const { unmount } = renderView();
