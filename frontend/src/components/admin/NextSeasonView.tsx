@@ -1,14 +1,16 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { NextSeasonTesters } from "@/components/admin/NextSeasonTesters";
 import { BACK_BUTTON_CLASS, BackArrow } from "@/components/BackArrow";
 import { BackLink } from "@/components/BackLink";
 import { Collapse } from "@/components/Collapse";
 import { ErrorRetry } from "@/components/ErrorRetry";
+import { Pager } from "@/components/Pager";
 import { Skeleton } from "@/components/Skeleton";
 import { SongJacket } from "@/components/SongJacket";
 import { ChartBadge } from "@/components/table/Badges";
@@ -19,13 +21,17 @@ import { formatScore, formatTier } from "@/lib/format";
 import { useJackets } from "@/lib/jackets";
 import {
   fetchNextSeasonRating,
+  fetchNextSeasonTester,
+  fetchNextSeasonTesters,
   mergeItems,
   NEXT_SEASON_GROUP_LABELS,
   NEXT_SEASON_TABS,
+  nextSeasonHref,
   nextSeasonKeys,
   rewardText,
   type NextSeasonGroup,
   type NextSeasonItem,
+  type NextSeasonPlace,
   type NextSeasonRatingResponse,
   type NextSeasonRules,
   type NextSeasonSummary,
@@ -36,31 +42,37 @@ import { formatSigned, formatTotalScore } from "@/lib/play-result";
 const CARD = "rounded-2xl border border-line bg-card";
 const num = (chunks: ReactNode) => <span className="font-num">{chunks}</span>;
 
+/** 화면 안에서 자리를 옮길 때 부르는 함수들. 주소를 바꾸는 일은 page.tsx가 한다. */
+export interface NextSeasonMoves {
+  onTabChange: (tab: NextSeasonTab) => void;
+  onPageChange: (page: number) => void;
+  /** 목록에서 한 사람(또는 나)을 눌렀다 */
+  onOpenTester: () => void;
+  /** 상세에서 목록으로 돌아간다 */
+  onBackToList: () => void;
+}
+
 /**
- * 다음 시즌 레이팅 미리보기 (D131, 테스터와 ADMIN 이상, 시안 season-3 C안).
+ * 다음 시즌 레이팅 미리보기 (D131, 테스터와 ADMIN 이상, 시안 season-3 C안·tester-share A안).
  *
  * 지금 레이팅에는 영향이 없는 시험 화면이다. 점수와 차이는 서버 값을 그대로 보여 준다.
  * 새 점수에는 플레이어 티어 색을 입히지 않는다. 티어 색 기준은 지금 점수에 맞춘 값이라 뜻이 달라진다.
+ * 탭은 `내 점수`와 `테스터`이고, 테스터 상세는 내 점수와 같은 본문(Body)을 쓴다.
  */
 export function NextSeasonView({
   viewerId,
   isAdmin = false,
-  tab,
-  onTabChange,
+  place,
+  moves,
 }: {
   viewerId: number;
   /** ADMIN 이상이면 `‹ 관리`, 테스터면 들어온 곳으로 돌아가는 뒤로 버튼을 보인다. */
   isAdmin?: boolean;
-  tab: NextSeasonTab;
-  onTabChange: (tab: NextSeasonTab) => void;
+  place: NextSeasonPlace;
+  moves: NextSeasonMoves;
 }) {
   const t = useTranslations("NextSeason");
   const tSong = useTranslations("Song");
-  const query = useQuery({
-    queryKey: nextSeasonKeys.preview(viewerId),
-    queryFn: ({ signal }) => fetchNextSeasonRating(signal),
-  });
-
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
@@ -72,18 +84,122 @@ export function NextSeasonView({
           </BackLink>
         )}
         <h1 className="text-xl font-semibold text-fg">{t("title")}</h1>
-        <p className="break-keep text-xs text-fg-sub">{t("lead")}</p>
+        {/* 서로 보인다는 사실은 어느 탭에서나 보이게 한다 */}
+        <p className="break-keep text-xs text-fg-sub">
+          {t("lead")} {t("shareNote")}
+        </p>
+      </div>
+      {place.view === "testers" && place.userId !== null ? (
+        <TesterDetail key={place.userId} viewerId={viewerId} userId={place.userId} tab={place.tab} moves={moves} />
+      ) : (
+        <Overview viewerId={viewerId} place={place} moves={moves} />
+      )}
+    </div>
+  );
+}
+
+/** `내 점수 | 테스터 n` 탭과 그 본문. 테스터 수는 목록 응답의 전체 수라서 받기 전에는 글자만 보인다. */
+function Overview({ viewerId, place, moves }: { viewerId: number; place: NextSeasonPlace; moves: NextSeasonMoves }) {
+  const t = useTranslations("NextSeason");
+  const testers = useQuery({
+    queryKey: nextSeasonKeys.testers(viewerId, place.page),
+    queryFn: ({ signal }) => fetchNextSeasonTesters(place.page, signal),
+    placeholderData: keepPreviousData,
+  });
+  const showTesters = place.view === "testers";
+  const tabs = [
+    { on: !showTesters, href: nextSeasonHref({ tab: place.tab }), text: t("viewMine"), count: null },
+    { on: showTesters, href: nextSeasonHref({ view: "testers" }), text: t("viewTesters"), count: testers.data?.totalElements ?? null },
+  ];
+  return (
+    <>
+      <nav aria-label={t("viewsAria")} className="flex gap-0.5 rounded-xl border border-line bg-table-head p-1">
+        {tabs.map((x) => (
+          // 탭을 오가는 것은 기록에 쌓지 않는다(replace). 뒤로 가기가 이 화면에 들어온 곳으로 간다
+          <Link
+            key={x.text}
+            href={x.href}
+            replace
+            scroll={false}
+            aria-current={x.on ? "page" : undefined}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 text-[13px] ${x.on ? "bg-chip-on-bg font-bold text-chip-on-fg" : "text-fg-sub hover:text-fg"}`}
+          >
+            {x.text}{" "}
+            {x.count === null ? null : <span className="font-num">{x.count}</span>}
+          </Link>
+        ))}
+      </nav>
+      {showTesters ? (
+        testers.data ? (
+          <>
+            <p className="break-keep text-xs text-fg-sub">{t("testersNote")}</p>
+            {testers.data.content.length > 0 ? (
+              <NextSeasonTesters rows={testers.data.content} page={place.page} onOpen={moves.onOpenTester} />
+            ) : (
+              <p className="text-sm text-fg-sub">{t("testersEmpty")}</p>
+            )}
+            <Pager page={place.page} totalPages={testers.data.totalPages} onChange={moves.onPageChange} />
+          </>
+        ) : testers.isError ? (
+          <Failed error={testers.error} fallback={t("testersFailed")} onRetry={() => void testers.refetch()} retrying={testers.isFetching} />
+        ) : (
+          <Skeleton label={t("testersLoading")} className="h-72" />
+        )
+      ) : (
+        <MyRating viewerId={viewerId} tab={place.tab} onTabChange={moves.onTabChange} />
+      )}
+    </>
+  );
+}
+
+function MyRating({ viewerId, tab, onTabChange }: { viewerId: number; tab: NextSeasonTab; onTabChange: (tab: NextSeasonTab) => void }) {
+  const t = useTranslations("NextSeason");
+  const query = useQuery({
+    queryKey: nextSeasonKeys.preview(viewerId),
+    queryFn: ({ signal }) => fetchNextSeasonRating(signal),
+  });
+  if (query.data) return <Body data={query.data} tab={tab} onTabChange={onTabChange} />;
+  if (query.isError) return <Failed error={query.error} fallback={t("loadFailed")} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
+  return <Skeleton label={t("loading")} className="h-96" />;
+}
+
+/** 테스터 한 사람(시안 A-2). 표시가 꺼지거나 차단되면 서버가 404를 주고, 목록으로 돌아가는 버튼은 그대로 남는다. */
+function TesterDetail({ viewerId, userId, tab, moves }: { viewerId: number; userId: number; tab: NextSeasonTab; moves: NextSeasonMoves }) {
+  const t = useTranslations("NextSeason");
+  const tAll = useTranslations();
+  const query = useQuery({
+    queryKey: nextSeasonKeys.tester(viewerId, userId),
+    queryFn: ({ signal }) => fetchNextSeasonTester(userId, signal),
+  });
+  return (
+    <>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <button
+          type="button"
+          onClick={moves.onBackToList}
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-ctl pl-2.5 pr-3 text-[13px] text-fg-sub hover:text-fg compact:min-h-9"
+        >
+          <BackArrow />
+          <span>{t("toTesters")}</span>
+        </button>
+        {query.data ? <h2 className="min-w-0 truncate text-base font-bold text-fg">{query.data.nickname ?? tAll("Admin.noNickname")}</h2> : null}
       </div>
       {query.data ? (
-        <Body data={query.data} tab={tab} onTabChange={onTabChange} />
+        <Body data={query.data.rating} tab={tab} onTabChange={moves.onTabChange} />
       ) : query.isError ? (
-        <ErrorRetry onRetry={() => void query.refetch()} retrying={query.isFetching}>
-          {query.error instanceof ApiError ? query.error.message : t("loadFailed")}
-        </ErrorRetry>
+        <Failed error={query.error} fallback={t("loadFailed")} onRetry={() => void query.refetch()} retrying={query.isFetching} />
       ) : (
         <Skeleton label={t("loading")} className="h-96" />
       )}
-    </div>
+    </>
+  );
+}
+
+function Failed({ error, fallback, onRetry, retrying }: { error: Error; fallback: string; onRetry: () => void; retrying: boolean }) {
+  return (
+    <ErrorRetry onRetry={onRetry} retrying={retrying}>
+      {error instanceof ApiError ? error.message : fallback}
+    </ErrorRetry>
   );
 }
 

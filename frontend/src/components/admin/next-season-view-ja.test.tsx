@@ -37,11 +37,22 @@ const body: NextSeasonRatingResponse = {
   ],
 };
 
+const MOVES = { onTabChange: () => {}, onPageChange: () => {}, onOpenTester: () => {}, onBackToList: () => {} };
+const list = {
+  content: [
+    { rank: 1, userId: 21, nickname: "sample", currentScore: 100, nextScore: 90, nextTier: null, chartCount: 48, limit: 50, lackCount: 2, totalDiff: -10, me: false },
+    { rank: 2, userId: 9, nickname: null, currentScore: 100, nextScore: 80, nextTier: null, chartCount: 50, limit: 50, lackCount: 0, totalDiff: -20, me: true },
+  ],
+  page: 0, size: 20, totalElements: 2, totalPages: 1,
+};
+
 it("다음 시즌 미리보기가 일본어로 나온다", async () => {
-  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }))));
+  vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(new Response(JSON.stringify(String(input).includes("/testers") ? list : body), { headers: { "Content-Type": "application/json" } })),
+    ));
   const { container } = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <NextSeasonView viewerId={9} tab="single" onTabChange={() => {}} />
+      <NextSeasonView viewerId={9} place={{ view: "mine", userId: null, page: 0, tab: "single" }} moves={MOVES} />
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole("button", { name: "サンプル曲" }));
@@ -53,5 +64,18 @@ it("다음 시즌 미리보기가 일본어로 나온다", async () => {
   expect(screen.getByText("差")).toHaveTextContent("差 −6.00");
   expect(screen.getByText("単色 19曲分の空きあり")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "単色・複合(単色) 25" })).toBeInTheDocument();
+  expect(container.textContent).not.toMatch(/[가-힣]/);
+});
+
+it("테스터 목록이 일본어로 나온다", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json" } }))));
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <NextSeasonView viewerId={9} place={{ view: "testers", userId: null, page: 0, tab: "single" }} moves={MOVES} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole("list", { name: "テスター一覧" })).toHaveTextContent("あと2曲");
+  expect(screen.getByRole("link", { name: "テスター 2" })).toBeInTheDocument();
+  expect(screen.getByText(/テスター同士は互いのスコアと記録を見られます。/)).toBeInTheDocument();
   expect(container.textContent).not.toMatch(/[가-힣]/);
 });
