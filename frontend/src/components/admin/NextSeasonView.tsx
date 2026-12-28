@@ -23,7 +23,6 @@ import {
   fetchNextSeasonRating,
   fetchNextSeasonTester,
   fetchNextSeasonTesters,
-  mergeItems,
   NEXT_SEASON_GROUP_LABELS,
   NEXT_SEASON_TABS,
   nextSeasonHref,
@@ -261,7 +260,7 @@ function Body({ data, tab, onTabChange }: { data: NextSeasonRatingResponse; tab:
       </div>
 
       <p className="break-keep text-xs text-fg-sub">{t("diffNote", { percent: data.rules.comparePercent })}</p>
-      <TabList key={tab} groups={groupsOf(tab)} label={tAll(NEXT_SEASON_TABS.find((x) => x.param === tab)!.labelKey)} rules={data.rules} />
+      <TabList key={tab} groups={groupsOf(tab)} rules={data.rules} />
     </>
   );
 }
@@ -296,31 +295,44 @@ function Total({ label, summary }: { label: ReactNode; summary: NextSeasonSummar
   );
 }
 
-/** 고른 탭의 목록. 순위는 탭 안에서 다시 매긴다. 모자란 칸은 그룹마다 한 줄로 알린다(빈 줄을 그리지 않는다). */
-function TabList({ groups, label, rules }: { groups: NextSeasonGroup[]; label: string; rules: NextSeasonRules }) {
-  const t = useTranslations("NextSeason");
+/**
+ * 고른 탭의 목록. 그룹이 둘이면(단일·복합(단일)) 그룹마다 제목과 목록을 나누고 순위도 1위부터 매긴다.
+ * 그룹이 하나뿐인 탭은 탭 이름이 곧 그룹 이름이라 제목을 되풀이하지 않는다.
+ */
+function TabList({ groups, rules }: { groups: NextSeasonGroup[]; rules: NextSeasonRules }) {
   const tAll = useTranslations();
-  const items = mergeItems(groups);
   return (
-    <>
-      {items.length > 0 ? (
+    <div className="flex flex-col gap-5">
+      {groups.map((g) => (
+        <GroupList key={g.key} group={g} label={tAll(NEXT_SEASON_GROUP_LABELS[g.key])} showTitle={groups.length > 1} rules={rules} />
+      ))}
+    </div>
+  );
+}
+
+/** 한 그룹의 목록. 순서는 서버가 정한 점수 순이다. 모자란 칸은 한 줄로 알린다(빈 줄을 그리지 않는다). */
+function GroupList({ group, label, showTitle, rules }: { group: NextSeasonGroup; label: string; showTitle: boolean; rules: NextSeasonRules }) {
+  const t = useTranslations("NextSeason");
+  return (
+    <section aria-label={label} className="flex flex-col gap-3">
+      {showTitle ? (
+        <div className="flex items-baseline justify-between gap-3 border-b border-line pb-1.5 text-fg">
+          <h2 className="text-[15px] font-bold">{label}</h2>
+          <p className="text-[13px] text-fg-sub">{t.rich("groupCount", { n: num, count: group.chartCount, limit: group.limit })}</p>
+        </div>
+      ) : null}
+      {group.items.length > 0 ? (
         // items-start: PC 2열에서 한 줄을 펼쳐도 옆 줄의 카드가 같이 늘어나지 않게 한다
         <ul aria-label={t("listAria", { group: label })} className="grid gap-3 lg:grid-cols-2 lg:items-start">
-          {items.map((item, i) => (
+          {group.items.map((item, i) => (
             <Row key={item.songDifficultyId} item={item} rank={i + 1} rules={rules} />
           ))}
         </ul>
       ) : (
         <p className="text-sm text-fg-sub">{t("empty")}</p>
       )}
-      {groups
-        .filter((g) => g.limit > g.chartCount)
-        .map((g) => (
-          <p key={g.key} className="text-xs text-fg-sub">
-            {t("emptySlots", { group: tAll(NEXT_SEASON_GROUP_LABELS[g.key]), count: g.limit - g.chartCount })}
-          </p>
-        ))}
-    </>
+      {group.limit > group.chartCount ? <p className="text-xs text-fg-sub">{t("emptySlots", { group: label, count: group.limit - group.chartCount })}</p> : null}
+    </section>
   );
 }
 

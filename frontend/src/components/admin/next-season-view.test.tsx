@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextSeasonView } from "@/components/admin/NextSeasonView";
 import { setJacketData, resetShowJacketsForTest } from "@/lib/jackets";
 import type { PageResponse } from "@/lib/api-types";
-import { mergeItems, rewardText, tabFromParam, type NextSeasonItem, type NextSeasonRatingResponse, type NextSeasonTab, nextSeasonHref, placeFromParams, type NextSeasonPlace, type NextSeasonTester } from "@/lib/next-season";
+import { rewardText, tabFromParam, type NextSeasonItem, type NextSeasonRatingResponse, type NextSeasonTab, nextSeasonHref, placeFromParams, type NextSeasonPlace, type NextSeasonTester } from "@/lib/next-season";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -178,21 +178,26 @@ describe("NextSeasonView (D131)", () => {
     expect(row("Sample Song Plain").getByText("랭크 보상 (없음)")).toBeInTheDocument();
   });
 
-  it("단일과 복합(단일)은 한 탭에 점수순으로 섞이고 모자란 칸은 그룹 이름과 함께 알린다", async () => {
+  it("단일과 복합(단일)은 한 탭 안에서 제목·목록·순위가 나뉘고 모자란 칸은 그 구역에 알린다", async () => {
     serve();
     render(tree());
     expect(await screen.findByRole("button", { name: "단일·복합(단일) 25" })).toHaveAttribute("aria-pressed", "true");
 
-    const list = within(screen.getByRole("list", { name: "단일·복합(단일) 목록" }));
-    const order = list.getAllByRole("button").map((b) => b.textContent);
-    expect(order).toEqual(["Sample Song Delta", "Sample Song Plain", "Sample Song Composite", "Sample Song Lumen", "Sample Song Zero"]);
-    expect(row("Sample Song Composite").getByText("3위")).toBeInTheDocument(); // 순위는 탭 안에서 다시 매긴다
-    expect(screen.getByText("복합(단일) 2곡 비어 있음")).toBeInTheDocument();
-    expect(screen.queryByText(/^단일 .*비어 있음/)).toBeNull(); // 단일은 다 찼다
+    const single = within(screen.getByRole("region", { name: "단일" }));
+    const composite = within(screen.getByRole("region", { name: "복합(단일)" }));
+    expect(single.getByRole("heading", { name: "단일" }).parentElement).toHaveTextContent("단일20/20곡");
+    expect(composite.getByRole("heading", { name: "복합(단일)" }).parentElement).toHaveTextContent("복합(단일)3/5곡");
+    const order = within(single.getByRole("list", { name: "단일 목록" })).getAllByRole("button").map((b) => b.textContent);
+    expect(order).toEqual(["Sample Song Delta", "Sample Song Lumen", "Sample Song Zero", "Sample Song Plain"]); // 서버 순서 그대로
+    expect(within(composite.getByRole("list", { name: "복합(단일) 목록" })).getAllByRole("button")).toHaveLength(1);
+    expect(row("Sample Song Composite").getByText("1위")).toBeInTheDocument(); // 순위는 그룹마다 1위부터
+    expect(composite.getByText("복합(단일) 2곡 비어 있음")).toBeInTheDocument();
+    expect(single.queryByText(/비어 있음/)).toBeNull(); // 단일은 다 찼다
 
     fireEvent.click(screen.getByRole("button", { name: "그 외 25" }));
     expect(screen.getByText("이 그룹에 들어갈 기록이 없습니다.")).toBeInTheDocument();
     expect(screen.getByText("그 외 25곡 비어 있음")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "그 외" })).toBeNull(); // 그룹이 하나면 탭 이름과 겹쳐 제목을 두지 않는다
   });
 
   it("재킷 표시가 꺼져 있으면 재킷 칸이 없고, 켜져 있으면 이미지가 나온다", async () => {
@@ -315,11 +320,6 @@ describe("next-season 도우미", () => {
     expect(tabFromParam("single")).toBe("single");
     expect(tabFromParam("composite")).toBe("single"); // 묶기 전의 주소
     expect(tabFromParam(null)).toBe("single");
-  });
-
-  it("같은 점수면 채보 id가 작은 쪽이 먼저다", () => {
-    const group = (key: "SINGLE" | "COMPOSITE_SINGLE", id: number) => ({ key, limit: 1, chartCount: 1, score: 1, items: [item({ songDifficultyId: id })] });
-    expect(mergeItems([group("SINGLE", 9), group("COMPOSITE_SINGLE", 4)]).map((x) => x.songDifficultyId)).toEqual([4, 9]);
   });
 
   it("보상 글자는 S_PLUS를 S+로, 감점을 − 기호로 쓴다", () => {
