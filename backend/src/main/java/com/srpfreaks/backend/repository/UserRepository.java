@@ -3,6 +3,7 @@ package com.srpfreaks.backend.repository;
 import com.srpfreaks.backend.entity.Role;
 import com.srpfreaks.backend.entity.User;
 import com.srpfreaks.backend.entity.UserStatus;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -38,6 +39,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     /** 유저 상세(D26): 공개를 켠 ACTIVE 유저 한 명. 비공개·차단·없는 유저는 모두 빈 값이라 서비스가 똑같이 404로 응답한다. */
     Optional<User> findByIdAndProfilePublicTrueAndStatus(Long id, UserStatus status);
+
+    /**
+     * 테스터 표시가 켜졌거나 지정한 역할인 유저(D132). 상태(차단)는 거르지 않는다.
+     * 시험 기능을 쓸 수 있는지는 TesterAccessPolicy가 판단하므로 이 결과를 바로 쓰지 말고 정책을 거친다.
+     */
+    List<User> findByTesterTrueOrRoleIn(Collection<Role> roles);
 
     /** 관리 화면(ROOT) 사용자 목록: 가입 순(id 오름차순). */
     Page<User> findAllByOrderByIdAsc(Pageable pageable);

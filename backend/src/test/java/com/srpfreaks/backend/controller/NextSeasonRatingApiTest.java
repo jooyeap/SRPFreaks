@@ -251,4 +251,97 @@ class NextSeasonRatingApiTest {
         assertThat(rows.intValue()).isZero();
         assertThat(get(PATH, token).statusCode()).isEqualTo(401);
     }
+
+    // ---- 테스터끼리 보기 (D132 개정)
+
+    /** 프로필이 비공개인 유저를 만들고 기록 하나를 넣는다. */
+    private Long privateUserWithRecord(String key, String song) {
+        return new TransactionTemplate(transactionManager).execute(status -> {
+            User user = User.create("sub-next-" + key, "next-" + key + "@example.com", "P" + key);
+            em.persist(user);
+            DifficultyTable table = em.createQuery("select t from DifficultyTable t", DifficultyTable.class)
+                    .setMaxResults(1).getSingleResult();
+            record(table, user, song, "95.18", PatternType.SINGLE);
+            em.flush();
+            return user.getId();
+        });
+    }
+
+    private HttpResponse<String> asUser(Long id, String path) throws Exception {
+        return get(path, jwtTokenProvider.generateAccessToken(id));
+    }
+
+    @Test
+    void 비공개_테스터도_서로_보이고_응답에_금지_항목이_없다() throws Exception {
+        Long viewer = newUser("viewer");
+        Long hidden = privateUserWithRecord("hidden", "비공개 곡");
+        setTester(rootId, viewer, true);
+        setTester(rootId, hidden, true);
+
+        for (Long id : new Long[] {viewer, adminId, rootId}) {
+            String list = asUser(id, PATH + "/testers?size=100").body();
+            // 테스터와 ADMIN·ROOT가 함께 나오고, 비공개여도 0점이 아니다
+            assertThat(list).contains("Phidden", "Tviewer", "NextAdmin", "NextRoot").contains("\"nextScore\":245.00");
+            assertThat(list).doesNotContain("NextUser");   // 테스터가 아닌 유저는 없다
+            HttpResponse<String> detail = asUser(id, PATH + "/testers/" + hidden);
+            assertThat(detail.statusCode()).as(detail.body()).isEqualTo(200);
+            assertThat(detail.body()).contains("비공개 곡").contains("Phidden").contains("245.00");
+            for (String body : new String[] {list, detail.body()}) {
+                assertThat(body).doesNotContain("@example.com").doesNotContain("sub-next")
+                        .doesNotContain("\"role\"").doesNotContain("\"tester\"").doesNotContain("\"email\"");
+            }
+        }
+    }
+
+    @Test
+    void 테스터가_아닌_사람은_403이고_비로그인은_401이다() throws Exception {
+        for (String path : new String[] {PATH + "/testers", PATH + "/testers/" + adminId}) {
+            assertThat(get(path, null).statusCode()).as(path).isEqualTo(401);
+            assertThat(asUser(userId, path).statusCode()).as(path).isEqualTo(403);
+        }
+    }
+
+    @Test
+    void 대상이_테스터가_아니거나_차단됐거나_없으면_모두_같은_404다() throws Exception {
+        Long blocked = newUser("tblock");
+        setTester(rootId, blocked, true);
+        assertThat(asUser(adminId, PATH + "/testers/" + blocked).statusCode()).isEqualTo(200);
+        patch("/api/v1/admin/users/" + blocked + "/status", jwtTokenProvider.generateAccessToken(rootId), "{\"status\": \"BLOCKED\"}");
+
+        for (Long target : new Long[] {userId, blocked, 999_999L}) {
+            HttpResponse<String> response = asUser(adminId, PATH + "/testers/" + target);
+            assertThat(response.statusCode()).isEqualTo(404);
+            assertThat(response.body()).contains("NOT_FOUND").doesNotContain("NextUser").doesNotContain("Ttblock");
+        }
+        assertThat(asUser(adminId, PATH + "/testers?size=100").body()).doesNotContain("Ttblock");
+    }
+
+    @Test
+    void 표시를_끄면_바로_목록과_상세에서_빠지고_본인도_볼_수_없다() throws Exception {
+        Long id = privateUserWithRecord("off", "꺼질 곡");
+        setTester(rootId, id, true);
+        assertThat(asUser(adminId, PATH + "/testers?size=100").body()).contains("Poff");
+
+        setTester(rootId, id, false);
+        assertThat(asUser(adminId, PATH + "/testers?size=100").body()).doesNotContain("Poff");
+        assertThat(asUser(adminId, PATH + "/testers/" + id).statusCode()).isEqualTo(404);
+        assertThat(asUser(id, PATH + "/testers").statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void 비공개_테스터는_다른_화면에서는_테스터에게도_보이지_않는다() throws Exception {
+        Long viewer = newUser("other");
+        Long hidden = privateUserWithRecord("secret", "숨은 곡");
+        setTester(rootId, viewer, true);
+        setTester(rootId, hidden, true);
+        Object chartId = em.createQuery("select r.songDifficulty.id from OptionRecord r where r.user.id = :id")
+                .setParameter("id", hidden).getSingleResult();
+
+        assertThat(asUser(viewer, "/api/v1/players?size=100").body()).doesNotContain("Psecret");
+        assertThat(asUser(viewer, "/api/v1/players/" + hidden).statusCode()).isEqualTo(404);
+        assertThat(asUser(viewer, "/api/v1/players/" + hidden + "/compare/rating").statusCode()).isEqualTo(404);
+        HttpResponse<String> ranking = asUser(viewer, "/api/v1/difficulties/" + chartId + "/ranking");
+        assertThat(ranking.statusCode()).isEqualTo(200);
+        assertThat(ranking.body()).doesNotContain("Psecret");
+    }
 }

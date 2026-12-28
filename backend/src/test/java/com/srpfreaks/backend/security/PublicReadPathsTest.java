@@ -45,7 +45,7 @@ class PublicReadPathsTest {
                 "/api/v1/admin/chart-stats/deviation", "/api/v1/admin/chart-stats/popularity", "/api/v1/admin/chart-stats/folders",      // 서열표 분석(D77)은 ADMIN 이상만(새 공개 경로 없음)
                 "/api/v1/admin/chart-stats/undecided", "/api/v1/admin/chart-stats/folder-distribution", "/api/v1/admin/chart-stats/charts/12/summary", "/api/v1/admin/chart-stats/charts/12/detail", "/api/v1/admin/chart-stats/charts/12/players?bin=ss", "/api/v1/admin/chart-stats/folders/6.4/users/3/records", "/api/v1/admin/chart-stats/charts/12/players",
                 "/api/v1/admin/dashboard", "/api/v1/admin/dashboard?days=30",                                                              // 관리자 대시보드(D80)는 ROOT만(새 공개 경로 없음)
-                "/api/v1/next-season-rating", "/api/v1/admin/next-season-rating",   // 다음 시즌 미리보기(D131·D132)는 테스터와 ADMIN 이상, 본인 기록만
+                "/api/v1/next-season-rating", "/api/v1/next-season-rating/testers", "/api/v1/next-season-rating/testers/3", "/api/v1/admin/next-season-rating",   // 다음 시즌 미리보기(D131·D132)는 테스터와 ADMIN 이상, 본인 기록만
                 "/actuator/health", "/error"}) {
             assertThat(PublicReadPaths.matches("GET", uri)).as(uri).isFalse();
         }

@@ -1,9 +1,12 @@
 package com.srpfreaks.backend.service;
 
 import com.srpfreaks.backend.common.error.ApiException;
+import com.srpfreaks.backend.common.error.ErrorCode;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.GroupResult;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.Item;
+import com.srpfreaks.backend.dto.NextSeasonTesterResponse;
+import com.srpfreaks.backend.dto.PageResponse;
 import com.srpfreaks.backend.dto.SkillResponse;
 import com.srpfreaks.backend.entity.AppSetting;
 import com.srpfreaks.backend.entity.DifficultyTable;
@@ -29,6 +32,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -287,6 +291,80 @@ class NextSeasonRatingServiceTest {
         when(users.findById(ACTOR)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.preview(ACTOR)).isInstanceOf(ApiException.class);
 
+        verify(mapper, never()).findRatingCandidates(any(), any(), any(), any());
+    }
+
+    // ---- 테스터끼리 보기 (D132 개정)
+
+    private User stored(long id, String nickname, Role role) {
+        User user = User.create("sub-" + id, "u" + id + "@example.com", nickname, role);
+        ReflectionTestUtils.setField(user, "id", id);
+        when(users.findById(id)).thenReturn(Optional.of(user));
+        return user;
+    }
+
+    /** 유저마다 다른 달성률의 채보 하나를 준다. */
+    private void ratesOf(Map<Long, String> rates) {
+        rates.forEach((id, rate) -> when(mapper.findRatingCandidates(eq(id), any(), any(), any()))
+                .thenReturn(List.of(cand(PatternType.SINGLE, "6.0", rate))));
+    }
+
+    @Test
+    void 테스터_목록은_다음_시즌_총점_순이고_동점은_id가_작은_쪽이_먼저다() {
+        User me = stored(7L, null, Role.ADMIN);
+        User tie = stored(9L, "tie", Role.USER);
+        User best = stored(12L, "best", Role.USER);
+        User blocked = stored(13L, "blocked", Role.USER);
+        blocked.block();
+        // 저장소는 순서 없이, 차단된 사람까지 돌려준다. 거르는 것은 정책이다
+        for (User user : List.of(tie, best, blocked)) {
+            user.grantTester();
+        }
+        when(users.findByTesterTrueOrRoleIn(any())).thenReturn(List.of(best, blocked, tie, me));
+        ratesOf(Map.of(7L, "80.00", 9L, "80.00", 12L, "95.00"));
+
+        PageResponse<NextSeasonTesterResponse> page = service.testers(7L, 0, 20);
+
+        assertThat(page.content()).extracting(NextSeasonTesterResponse::userId).containsExactly(12L, 7L, 9L);
+        assertThat(page.content()).extracting(NextSeasonTesterResponse::rank).containsExactly(1, 2, 3);
+        assertThat(page.totalElements()).isEqualTo(3);
+        NextSeasonTesterResponse mine = page.content().get(1);
+        assertThat(mine.me()).isTrue();
+        assertThat(mine.nickname()).isNull();   // 닉네임이 없으면 이메일로 대신하지 않는다
+        assertThat(mine.nextScore()).isEqualByComparingTo("195.00");     // 192 + 3
+        assertThat(mine.currentScore()).isEqualByComparingTo("240.00");  // 15 × 0.8 × 20
+        assertThat(mine.totalDiff()).isEqualByComparingTo("-45.00");
+        assertThat(mine.chartCount()).isEqualTo(1);
+        assertThat(mine.lackCount()).isEqualTo(49);
+        assertThat(page.content()).filteredOn(NextSeasonTesterResponse::me).hasSize(1);
+
+        // 설정·서열표·티어 구간은 한 번, 후보 쿼리는 볼 수 있는 사람마다 한 번. 공개 유저 전용 쿼리는 쓰지 않는다
+        verify(settings, times(1)).findAll();
+        verify(tiers, times(1)).findAllByOrderBySortOrderAsc();
+        verify(mapper, times(3)).findRatingCandidates(any(), any(), any(), any());
+        verify(mapper, never()).findRatingCandidatesForPublicUsers(any(), any(), any(), any());
+    }
+
+    @Test
+    void 테스터_목록은_쪽을_나눠도_순위가_이어지고_범위를_넘으면_비어_있다() {
+        User me = stored(7L, "me", Role.ADMIN);
+        User other = stored(9L, "other", Role.ADMIN);
+        when(users.findByTesterTrueOrRoleIn(any())).thenReturn(List.of(me, other));
+        ratesOf(Map.of(7L, "80.00", 9L, "95.00"));
+
+        PageResponse<NextSeasonTesterResponse> second = service.testers(7L, 1, 1);
+        assertThat(second.content()).extracting(NextSeasonTesterResponse::rank).containsExactly(2);
+        assertThat(second.totalPages()).isEqualTo(2);
+        assertThat(service.testers(7L, 9, 1).content()).isEmpty();
+    }
+
+    @Test
+    void 정책_밖의_사람은_목록도_상세도_403이다() {
+        stored(7L, "user", Role.USER);
+        assertThatThrownBy(() -> service.testers(7L, 0, 20))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+        assertThatThrownBy(() -> service.tester(7L, 9L))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
         verify(mapper, never()).findRatingCandidates(any(), any(), any(), any());
     }
 }

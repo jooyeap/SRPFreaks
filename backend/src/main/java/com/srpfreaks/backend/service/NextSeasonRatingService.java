@@ -1,16 +1,22 @@
 package com.srpfreaks.backend.service;
 
+import com.srpfreaks.backend.common.error.ApiException;
+import com.srpfreaks.backend.common.error.ErrorCode;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.GroupResult;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.Item;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.RewardLine;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.Rules;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.Summary;
+import com.srpfreaks.backend.dto.NextSeasonTesterDetailResponse;
+import com.srpfreaks.backend.dto.NextSeasonTesterResponse;
+import com.srpfreaks.backend.dto.PageResponse;
 import com.srpfreaks.backend.dto.SkillEntryResponse;
 import com.srpfreaks.backend.dto.SkillResponse;
 import com.srpfreaks.backend.entity.AchievementStage;
 import com.srpfreaks.backend.entity.DifficultyType;
 import com.srpfreaks.backend.entity.InstrumentPart;
+import com.srpfreaks.backend.entity.User;
 import com.srpfreaks.backend.mapper.RatingCandidate;
 import com.srpfreaks.backend.service.NextSeasonRatingRules.Breakdown;
 import com.srpfreaks.backend.service.NextSeasonRatingRules.Group;
@@ -24,6 +30,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -43,6 +50,8 @@ import java.util.stream.Stream;
 public class NextSeasonRatingService {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    public static final int DEFAULT_PAGE_SIZE = 20;
+    public static final int MAX_PAGE_SIZE = 100;
 
     private final SkillService skillService;
     private final TesterAccessPolicy testerAccessPolicy;
@@ -50,7 +59,47 @@ public class NextSeasonRatingService {
     /** actorId는 토큰의 본인이다. 다른 유저를 지정할 방법은 없다. */
     public NextSeasonRatingResponse preview(Long actorId) {
         testerAccessPolicy.require(actorId);
-        RatingBasis basis = skillService.ratingBasis(actorId);
+        return calculate(skillService.ratingBasis(actorId));
+    }
+
+    /**
+     * 서로 볼 수 있는 사람들의 순위 목록(D132 개정). 보는 사람도 정책을 통과해야 한다(아니면 403).
+     * 다음 시즌 총점 높은 순, 같으면 유저 id가 작은 쪽이 먼저다.
+     * 정렬하려면 모두 계산해야 해서 쪽을 나눠도 후보 쿼리는 사람 수만큼 돈다. 테스터는 ROOT가 직접 정하는 소수다.
+     */
+    public PageResponse<NextSeasonTesterResponse> testers(Long actorId, int page, int size) {
+        testerAccessPolicy.require(actorId);
+        List<User> users = testerAccessPolicy.allowedUsers();
+        Map<Long, RatingBasis> basis = skillService.ratingBasisAll(users.stream().map(User::getId).toList());
+        List<Ranked> ranked = users.stream()
+                .map(user -> new Ranked(user, calculate(basis.get(user.getId()))))
+                .sorted(Comparator.comparing((Ranked r) -> r.rating().next().totalScore()).reversed()
+                        .thenComparing(r -> r.user().getId()))
+                .toList();
+
+        int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        int pageIndex = Math.max(page, 0);
+        int from = (int) Math.min((long) pageIndex * pageSize, ranked.size());
+        int to = Math.min(from + pageSize, ranked.size());
+        List<NextSeasonTesterResponse> content = new ArrayList<>();
+        for (int i = from; i < to; i++) {
+            Ranked r = ranked.get(i);
+            Summary next = r.rating().next();
+            content.add(new NextSeasonTesterResponse(i + 1, r.user().getId(), r.user().getNickname(),
+                    r.rating().current().totalScore(), next.totalScore(), next.tier(), next.chartCount(), next.limit(),
+                    next.limit() - next.chartCount(), r.rating().totalDiff(), r.user().getId().equals(actorId)));
+        }
+        return new PageResponse<>(content, pageIndex, pageSize, ranked.size(), (ranked.size() + pageSize - 1) / pageSize);
+    }
+
+    /** 한 사람의 점수와 목록. 대상이 정책 밖이면 이유를 구분하지 않고 404다(존재 여부를 알려 주지 않는다). */
+    public NextSeasonTesterDetailResponse tester(Long actorId, Long userId) {
+        testerAccessPolicy.require(actorId);
+        User user = testerAccessPolicy.findAllowed(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        return new NextSeasonTesterDetailResponse(user.getId(), user.getNickname(), calculate(skillService.ratingBasis(user.getId())));
+    }
+
+    private static NextSeasonRatingResponse calculate(RatingBasis basis) {
         SkillResponse skill = basis.skill();
         Set<Long> currentIds = Stream.concat(skill.single().stream(), skill.other().stream())
                 .map(SkillEntryResponse::songDifficultyId)
@@ -126,6 +175,10 @@ public class NextSeasonRatingService {
                 b.floored(), RatingCalculator.display(b.score()), RatingCalculator.display(current),
                 RatingCalculator.display(scaled), RatingCalculator.display(b.score().subtract(scaled)),
                 currentIds.contains(c.songDifficultyId()));
+    }
+
+    /** 정렬하는 동안 유저와 계산 결과를 묶어 두는 내부용 값. */
+    private record Ranked(User user, NextSeasonRatingResponse rating) {
     }
 
     /** 계산을 마친 후보 한 줄(내부용). */

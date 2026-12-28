@@ -1,19 +1,24 @@
 package com.srpfreaks.backend.controller;
 
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse;
+import com.srpfreaks.backend.dto.NextSeasonTesterDetailResponse;
+import com.srpfreaks.backend.dto.NextSeasonTesterResponse;
+import com.srpfreaks.backend.dto.PageResponse;
 import com.srpfreaks.backend.security.AuthenticatedUser;
 import com.srpfreaks.backend.service.NextSeasonRatingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 다음 시즌 레이팅 미리보기 API(D131, D132로 테스터에게도 연다). 읽기 전용이라 감사 로그를 남기지 않는다.
  *
- * 대상은 토큰의 본인뿐이다. 유저 id를 받는 파라미터를 두지 않아 다른 사람의 기록을 볼 길이 없다.
+ * 본인용(`GET /`)은 유저 id를 받지 않는다. 다른 사람의 것은 `/testers`로만 보고, 보는 사람과 대상이 모두 정책을 통과해야 한다.
  * 여기서는 로그인만 확인한다. 테스터인지는 역할로 알 수 없어서 서비스가 TesterAccessPolicy로 판단한다(아니면 403).
  */
 @RestController
@@ -28,5 +33,19 @@ public class NextSeasonRatingController {
     @GetMapping
     public NextSeasonRatingResponse preview(@AuthenticationPrincipal AuthenticatedUser actor) {
         return nextSeasonRatingService.preview(actor.id());
+    }
+
+    /** 서로 볼 수 있는 사람들의 순위 목록. 정책 밖의 사람이 부르면 403. */
+    @GetMapping("/testers")
+    public PageResponse<NextSeasonTesterResponse> testers(@AuthenticationPrincipal AuthenticatedUser actor,
+                                                          @RequestParam(defaultValue = "0") int page,
+                                                          @RequestParam(defaultValue = "" + NextSeasonRatingService.DEFAULT_PAGE_SIZE) int size) {
+        return nextSeasonRatingService.testers(actor.id(), page, size);
+    }
+
+    /** 한 사람의 점수와 목록. 대상이 정책 밖이면(표시 꺼짐·차단·없음) 404. */
+    @GetMapping("/testers/{userId}")
+    public NextSeasonTesterDetailResponse tester(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable Long userId) {
+        return nextSeasonRatingService.tester(actor.id(), userId);
     }
 }
