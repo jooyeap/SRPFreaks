@@ -442,7 +442,7 @@ export function canSeeAdminMenu(role: Role | null | undefined): boolean {
 }
 
 /** 관리 메뉴 줄 아이콘 이름. 그림은 AdminMenuIcon이 그린다. */
-export type AdminMenuIconName = "songs" | "table" | "chartStats" | "songImport" | "suggestions" | "users" | "settings" | "auditLogs" | "dashboard" | "songMeta";
+export type AdminMenuIconName = "songs" | "table" | "chartStats" | "songImport" | "suggestions" | "users" | "settings" | "auditLogs" | "dashboard" | "songMeta" | "nextSeason";
 
 export interface AdminMenuItem {
   href: string;
@@ -464,7 +464,7 @@ export interface AdminMenuGroup {
 
 /**
  * 관리 메뉴 묶음과 항목(D78). 새 관리 화면이 생기면 알맞은 묶음에 한 줄 추가한다.
- * 항목마다 minRole이 있고 권한별 노출은 예전과 같다(ADMIN: 곡·서열표 관리, 서열표 분석, 건의 관리 / ROOT: 거기에 공식 곡 목록 갱신, 사용자, 대시보드, 설정, 감사 로그).
+ * 항목마다 minRole이 있고 권한별 노출은 예전과 같다(ADMIN: 곡·서열표 관리, 서열표 분석, 다음 시즌 미리보기, 건의 관리 / ROOT: 거기에 공식 곡 목록 갱신, 사용자, 대시보드, 설정, 감사 로그).
  */
 export const ADMIN_MENU_GROUPS: readonly AdminMenuGroup[] = [
   {
@@ -475,6 +475,8 @@ export const ADMIN_MENU_GROUPS: readonly AdminMenuGroup[] = [
       { href: "/table", titleKey: "Admin.menuTable", descriptionKey: "Admin.menuTableDesc", minRole: "ADMIN", icon: "table" },
       // 서열표 분석(D77): 공개 유저 기록을 곡별 숫자로 보여 주는 읽기 전용 도구. 곡·서열표 관리와 같은 ADMIN 이상
       { href: "/admin/chart-stats", titleKey: "Admin.menuChartStats", descriptionKey: "Admin.menuChartStatsDesc", minRole: "ADMIN", icon: "chartStats" },
+      // 다음 시즌 미리보기(D131): 다음 시즌 레이팅 규칙을 본인 기록으로만 계산해 보는 읽기 전용 화면. ADMIN 이상
+      { href: "/admin/next-season", titleKey: "Admin.menuNextSeason", descriptionKey: "Admin.menuNextSeasonDesc", minRole: "ADMIN", icon: "nextSeason" },
       // 곡 정보 정리(D91): 아티스트·검색 키워드가 빈 곡만 모아 채우는 화면. 곡·서열표 관리와 같은 ADMIN 이상
       { href: "/admin/song-meta", titleKey: "Admin.menuSongMeta", descriptionKey: "Admin.menuSongMetaDesc", minRole: "ADMIN", icon: "songMeta" },
       { href: "/admin/song-import", titleKey: "Admin.menuSongImport", descriptionKey: "Admin.menuSongImportDesc", minRole: "ROOT", icon: "songImport" },
