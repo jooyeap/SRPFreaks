@@ -195,7 +195,7 @@ describe("사용자 관리 화면 (폰: 압축 행)", () => {
     await expand("ユーザー2");
     expect(screen.queryByText("테스터")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "ユーザー2 테스터 지정" }));
-    expect(screen.getByText(/테스터로 지정할까요\?/)).toBeInTheDocument();
+    expect(screen.getByText(/테스터로 지정할까요\?/)).toHaveTextContent("다른 테스터에게 닉네임과 점수, 기록이 보입니다(프로필 비공개여도 보입니다).");
     expect(fetchMock).toHaveBeenCalledTimes(1); // 확인 전에는 요청을 보내지 않는다
     fireEvent.click(screen.getByRole("button", { name: "테스터 지정" }));
 

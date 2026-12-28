@@ -261,18 +261,33 @@ public class SkillService {
      * 지금 레이팅은 {@link #ratedAll}과 같은 코드(rateScored)로 낸다. 여기서 새로 계산하는 값은 없다.
      */
     public RatingBasis ratingBasis(Long userId) {
+        return ratingBasisAll(List.of(userId)).get(userId);
+    }
+
+    /**
+     * 여러 명의 {@link #ratingBasis}. 설정·서열표·티어 구간표는 요청당 한 번만 읽고, 후보 쿼리만 한 명에 한 번씩 돈다.
+     * 배치 후보 쿼리(findRatingCandidatesForPublicUsers)를 쓰지 않는 이유: 공개 유저만 돌려주는 안전장치라서
+     * 비공개 유저가 0점이 된다. 그 조건은 풀지 않는다. 누구를 볼 수 있는지는 부르는 쪽이 먼저 판단해야 한다.
+     */
+    public Map<Long, RatingBasis> ratingBasisAll(Collection<Long> userIds) {
+        Map<Long, RatingBasis> result = new LinkedHashMap<>();
+        if (userIds.isEmpty()) {
+            return result;
+        }
         RatingConfig config = RatingConfig.from(ratingSettings());
         RatingCalculator calculator = new RatingCalculator(config);
         List<PlayerTier> tiers = playerTierRepository.findAllByOrderBySortOrderAsc().stream()
                 .sorted(Comparator.comparingInt(PlayerTier::getMinScore))
                 .toList();
-        List<Scored> scored = difficultyTableRepository
-                .findFirstByNoteOptionAndStatusOrderByIdAsc(config.noteOption(), TableStatus.ACTIVE)
-                .map(t -> score(userId, config, calculator, t))
-                .orElseGet(List::of);
-        return new RatingBasis(rateScored(scored, config, tiers).skill(),
-                scored.stream().map(s -> new ScoredChart(s.candidate(), s.pattern(), s.score())).toList(),
-                calculator, tiers);
+        Optional<DifficultyTable> table = difficultyTableRepository
+                .findFirstByNoteOptionAndStatusOrderByIdAsc(config.noteOption(), TableStatus.ACTIVE);
+        for (Long userId : userIds) {
+            List<Scored> scored = table.map(t -> score(userId, config, calculator, t)).orElseGet(List::of);
+            result.put(userId, new RatingBasis(rateScored(scored, config, tiers).skill(),
+                    scored.stream().map(s -> new ScoredChart(s.candidate(), s.pattern(), s.score())).toList(),
+                    calculator, tiers));
+        }
+        return result;
     }
 
     /** {@link #ratingBasis}의 결과. charts의 점수는 반올림하지 않은 지금 점수이고, tiers는 min_score 오름차순이다. */

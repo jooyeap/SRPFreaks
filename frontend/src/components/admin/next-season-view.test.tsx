@@ -4,7 +4,8 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextSeasonView } from "@/components/admin/NextSeasonView";
 import { setJacketData, resetShowJacketsForTest } from "@/lib/jackets";
-import { mergeItems, rewardText, tabFromParam, type NextSeasonItem, type NextSeasonRatingResponse, type NextSeasonTab } from "@/lib/next-season";
+import type { PageResponse } from "@/lib/api-types";
+import { mergeItems, rewardText, tabFromParam, type NextSeasonItem, type NextSeasonRatingResponse, type NextSeasonTab, nextSeasonHref, placeFromParams, type NextSeasonPlace, type NextSeasonTester } from "@/lib/next-season";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -57,25 +58,51 @@ afterEach(() => {
   resetShowJacketsForTest();
 });
 
-function Harness({ isAdmin }: { isAdmin?: boolean }) {
-  const [tab, setTab] = useState<NextSeasonTab>("single");
-  return <NextSeasonView viewerId={9} isAdmin={isAdmin} tab={tab} onTabChange={setTab} />;
+/** 목록 한 줄 */
+const tester = (over: Partial<NextSeasonTester> = {}): NextSeasonTester => ({
+  rank: 1, userId: 21, nickname: "sample_ace", currentScore: 11351.87, nextScore: 11337.76, nextTier: tier("ALIEN", "Alien"), chartCount: 50, limit: 50, lackCount: 0,
+  totalDiff: -14.11, me: false, ...over,
+});
+const testers = (): PageResponse<NextSeasonTester> => ({
+  content: [
+    tester(),
+    tester({ rank: 2, userId: 9, nickname: "sample_me", nextScore: 10174.97, nextTier: tier("SIX", "6 Fingers"), chartCount: 48, lackCount: 2, totalDiff: -640.25, me: true }),
+    tester({ rank: 3, userId: 23, nickname: null, nextScore: 0, nextTier: null, chartCount: 0, lackCount: 50, totalDiff: 0 }),
+  ],
+  page: 0, size: 20, totalElements: 3, totalPages: 1,
+});
+
+/** 요청 주소에 맞는 응답을 준다. 응답 본문은 한 번만 읽을 수 있어 부를 때마다 새로 만든다. */
+function serve(over: { mine?: () => Response; list?: () => Response; detail?: () => Response } = {}) {
+  fetchMock.mockImplementation((input) => {
+    const url = String(input);
+    if (/\/testers\/\d+$/.test(url)) return Promise.resolve(over.detail?.() ?? json({ userId: 21, nickname: "sample_ace", rating: response() }));
+    if (url.includes("/testers")) return Promise.resolve(over.list?.() ?? json(testers()));
+    return Promise.resolve(over.mine?.() ?? json(response()));
+  });
 }
-const tree = (isAdmin?: boolean) => (
+
+const moves = { onPageChange: vi.fn(), onOpenTester: vi.fn(), onBackToList: vi.fn() };
+
+function Harness({ isAdmin, at }: { isAdmin?: boolean; at?: Partial<NextSeasonPlace> }) {
+  const [tab, setTab] = useState<NextSeasonTab>("single");
+  return <NextSeasonView viewerId={9} isAdmin={isAdmin} place={{ view: "mine", userId: null, page: 0, tab, ...at }} moves={{ ...moves, onTabChange: setTab }} />;
+}
+const tree = (isAdmin?: boolean, at?: Partial<NextSeasonPlace>) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <Harness isAdmin={isAdmin} />
+    <Harness isAdmin={isAdmin} at={at} />
   </QueryClientProvider>
 );
 const row = (title: string) => within(screen.getByRole("button", { name: title }).closest("li")!);
 
 describe("NextSeasonView (D131)", () => {
   it("뒤로 버튼은 ADMIN 이상에게만 `관리`이고 테스터에게는 관리로 가는 길이 없다 (D132)", async () => {
-    fetchMock.mockResolvedValue(json(response()));
+    serve();
     const { unmount } = render(tree(true));
     expect(screen.getByRole("link", { name: "관리로" })).toHaveAttribute("href", "/admin");
     unmount();
 
-    fetchMock.mockResolvedValue(json(response()));
+    serve();
     render(tree());
     expect(screen.getByRole("link", { name: "뒤로" })).toHaveAttribute("href", "/");
     expect(screen.queryByText("관리")).toBeNull();
@@ -83,7 +110,7 @@ describe("NextSeasonView (D131)", () => {
   });
 
   it("요약·그룹 합계·목록을 서버 값 그대로 보여 준다", async () => {
-    fetchMock.mockResolvedValue(json(response()));
+    serve();
     render(tree());
 
     const summary = within(await screen.findByRole("region", { name: "총점 비교" }));
@@ -92,7 +119,7 @@ describe("NextSeasonView (D131)", () => {
     expect(summary.getByText("Mutant")).toBeInTheDocument();
     expect(summary.getByText("6 Fingers")).toBeInTheDocument();
     expect(summary.getByText(/−640\.25/)).toHaveTextContent("▼ −640.25");
-    expect(screen.getByText("테스터에게만 보이는 시험 화면입니다. 지금 레이팅에는 반영되지 않습니다.")).toBeInTheDocument();
+    expect(screen.getByText("테스터에게만 보이는 시험 화면입니다. 지금 레이팅에는 반영되지 않습니다. 테스터끼리 서로의 점수와 기록을 볼 수 있습니다.")).toBeInTheDocument();
     expect(screen.getByText("차이: 지금 점수의 80%와 비교한 값입니다.")).toBeInTheDocument();
     const status = screen.getByRole("region", { name: "현황" });
     expect(status).toHaveTextContent("48/50곡");
@@ -104,11 +131,11 @@ describe("NextSeasonView (D131)", () => {
     expect(first.getByText("245.70")).toBeInTheDocument();
     expect(first.getByText(/^차이/)).toHaveTextContent("차이 +2.07");
     expect(first.getByText(/^기준/)).toHaveTextContent("기준 6.3 · 상수 16.5");
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/v1\/next-season-rating$/); // 유저 id를 보내지 않는다
+    expect(fetchMock.mock.calls.some(([url]) => /\/api\/v1\/next-season-rating$/.test(String(url)))).toBe(true); // 유저 id를 보내지 않는다
   });
 
   it("지금 목록에 없던 채보에만 `새로 포함`이 붙고 음수는 − 기호다", async () => {
-    fetchMock.mockResolvedValue(json(response()));
+    serve();
     render(tree());
     await screen.findByRole("button", { name: "Sample Song Lumen" });
 
@@ -118,7 +145,7 @@ describe("NextSeasonView (D131)", () => {
   });
 
   it("줄을 누르면 계산 내역이 펼쳐지고 aria-expanded로 알린다", async () => {
-    fetchMock.mockResolvedValue(json(response()));
+    serve();
     render(tree());
     const button = await screen.findByRole("button", { name: "Sample Song Delta" });
     expect(button).toHaveAttribute("aria-expanded", "false");
@@ -137,7 +164,7 @@ describe("NextSeasonView (D131)", () => {
   });
 
   it("80% 미만은 비례식을, 0점 보정은 그 사실을, 보상이 없으면 없음을 적는다", async () => {
-    fetchMock.mockResolvedValue(json(response()));
+    serve();
     render(tree());
 
     fireEvent.click(await screen.findByRole("button", { name: "Sample Song Lumen" }));
@@ -152,7 +179,7 @@ describe("NextSeasonView (D131)", () => {
   });
 
   it("단일과 복합(단일)은 한 탭에 점수순으로 섞이고 모자란 칸은 그룹 이름과 함께 알린다", async () => {
-    fetchMock.mockResolvedValue(json(response()));
+    serve();
     render(tree());
     expect(await screen.findByRole("button", { name: "단일·복합(단일) 25" })).toHaveAttribute("aria-pressed", "true");
 
@@ -169,7 +196,7 @@ describe("NextSeasonView (D131)", () => {
   });
 
   it("재킷 표시가 꺼져 있으면 재킷 칸이 없고, 켜져 있으면 이미지가 나온다", async () => {
-    fetchMock.mockResolvedValue(json(response()));
+    serve();
     const { unmount } = render(tree());
     await screen.findByRole("button", { name: "Sample Song Delta" });
     expect(screen.queryByRole("img", { name: "Sample Song Delta" })).toBeNull();
@@ -178,20 +205,107 @@ describe("NextSeasonView (D131)", () => {
     unmount();
 
     setJacketData({ enabled: true, jackets: { "21": "/jackets/21.webp" } });
-    fetchMock.mockResolvedValue(json(response()));
+    serve();
     render(tree());
     expect(await screen.findByRole("img", { name: "Sample Song Delta" })).toHaveAttribute("src", "/jackets/21.webp");
     expect(row("Sample Song Composite").getByTestId("pattern-chip")).toHaveTextContent("복합(단일)");
   });
 
   it("실패하면 서버 문구와 다시 시도 버튼을 보여 준다", async () => {
-    fetchMock.mockResolvedValueOnce(json({ code: "FORBIDDEN", message: "권한이 없습니다." }, 403));
+    serve({ mine: () => json({ code: "FORBIDDEN", message: "권한이 없습니다." }, 403) });
     render(tree());
     expect(await screen.findByRole("alert")).toHaveTextContent("권한이 없습니다.");
 
-    fetchMock.mockResolvedValue(json(response()));
+    serve();
     fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
     expect(await screen.findByText("10,815.22")).toBeInTheDocument();
+  });
+});
+
+describe("테스터 탭과 상세 (D132 개정)", () => {
+  it("탭에 테스터 수가 보이고, 내 점수 탭이 처음이다", async () => {
+    serve();
+    render(tree());
+    const nav = within(screen.getByRole("navigation", { name: "화면 선택" }));
+    expect(nav.getByRole("link", { name: "내 점수" })).toHaveAttribute("aria-current", "page");
+    const link = await nav.findByRole("link", { name: "테스터 3" });
+    expect(link).toHaveAttribute("href", "/next-season?view=testers");
+    expect(link).not.toHaveAttribute("aria-current");
+  });
+
+  it("목록은 서버 순서대로 점수·부족한 곡·티어·차이를 보여 주고 내 줄에 `나`가 붙는다", async () => {
+    serve();
+    render(tree(false, { view: "testers" }));
+    const list = await screen.findByRole("list", { name: "테스터 목록" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("sample_ace");
+    expect(rows[0]).toHaveTextContent("50/50곡 ·다 채움");
+    expect(rows[0]).toHaveTextContent("11,337.76");
+    expect(rows[0]).toHaveTextContent(/Alien ·.*▼ −14\.11/);
+    expect(rows[1]).toHaveTextContent("48/50곡 ·2곡 부족");
+    expect(within(rows[1]).getByText("나")).toBeInTheDocument();
+    expect(within(list).getAllByText("나")).toHaveLength(1);
+    expect(rows[2]).toHaveTextContent("(닉네임 없음)");
+    expect(rows[2]).toHaveTextContent("0.00");
+    // 내 점수 본문은 그리지 않는다
+    expect(screen.queryByRole("region", { name: "총점 비교" })).toBeNull();
+  });
+
+  it("줄은 이 화면의 상세로만 가고 본인은 내 점수로 간다(공개 유저 상세로 가는 링크가 없다)", async () => {
+    serve();
+    render(tree(false, { view: "testers", page: 1 }));
+    const list = within(await screen.findByRole("list", { name: "테스터 목록" }));
+    expect(list.getByRole("link", { name: "sample_ace" })).toHaveAttribute("href", "/next-season?view=testers&page=2&user=21");
+    expect(list.getByRole("link", { name: "sample_me" })).toHaveAttribute("href", "/next-season");
+    expect(list.getAllByRole("link").every((a) => !a.getAttribute("href")?.startsWith("/players"))).toBe(true);
+  });
+
+  it("상세는 닉네임과 내 점수와 같은 본문을 보여 주고 목록으로 돌아간다", async () => {
+    serve();
+    render(tree(false, { view: "testers", userId: 21 }));
+    expect(await screen.findByRole("heading", { name: "sample_ace" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "총점 비교" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "현황" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sample Song Delta" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "화면 선택" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "테스터 목록" }));
+    expect(moves.onBackToList).toHaveBeenCalled();
+  });
+
+  it("볼 수 없게 된 사람은 서버 문구를 보이고 목록으로 돌아갈 수 있다", async () => {
+    serve({ detail: () => json({ code: "NOT_FOUND", message: "찾을 수 없습니다." }, 404) });
+    render(tree(false, { view: "testers", userId: 21 }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("찾을 수 없습니다.");
+    expect(screen.getByRole("button", { name: "테스터 목록" })).toBeInTheDocument();
+  });
+
+  it("목록을 못 받아도 내 점수는 보이고, 테스터 탭에서는 다시 시도할 수 있다", async () => {
+    serve({ list: () => json({ code: "INTERNAL_ERROR", message: "서버에 문제가 생겼습니다." }, 400) });
+    const { unmount } = render(tree());
+    expect(await screen.findByText("10,815.22")).toBeInTheDocument();
+    unmount();
+    render(tree(false, { view: "testers" }));
+    expect(await screen.findByRole("button", { name: "다시 시도" })).toBeInTheDocument();
+  });
+});
+
+describe("next-season 주소", () => {
+  const read = (query: string) => placeFromParams(new URLSearchParams(query), 9);
+
+  it("주소를 읽고 다시 만들면 같다", () => {
+    expect(read("")).toEqual({ view: "mine", userId: null, page: 0, tab: "single" });
+    const detail = { view: "testers", userId: 21, page: 1, tab: "other" } as const;
+    expect(nextSeasonHref(detail)).toBe("/next-season?view=testers&page=2&user=21&group=other");
+    expect(read("view=testers&page=2&user=21&group=other")).toEqual(detail);
+    expect(nextSeasonHref({ view: "mine", tab: "single" })).toBe("/next-season");
+  });
+
+  it("본인을 가리키면 내 점수이고, 이상한 값은 기본값이다", () => {
+    expect(read("view=testers&user=9").view).toBe("mine");
+    expect(read("view=testers&user=abc&page=-1")).toEqual({ view: "testers", userId: null, page: 0, tab: "single" });
+    expect(read("view=zzz&user=21").userId).toBeNull();
   });
 });
 

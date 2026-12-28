@@ -1,33 +1,49 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { AdminGate } from "@/components/admin/AdminGate";
 import { NextSeasonView } from "@/components/admin/NextSeasonView";
 import { canSeeAdminMenu, canUseTestFeatures } from "@/lib/admin";
-import { tabFromParam } from "@/lib/next-season";
+import { nextSeasonHref, placeFromParams, type NextSeasonPlace } from "@/lib/next-season";
 
 /**
- * 고른 탭은 주소 쿼리(`?group=`)에 둔다. 곡 상세를 보고 뒤로 와도 같은 탭이 보이게 하려는 것이다.
- * 탭을 바꿀 때마다 기록이 쌓이지 않게 replace를 쓴다.
+ * 어디를 보고 있는지는 모두 주소 쿼리에 둔다(lib/next-season.ts의 NextSeasonPlace).
+ * 한 사람을 여는 것만 기록에 쌓고(링크), 탭·쪽 이동은 replace다. 그래서 상세에서 뒤로 가면 목록이다.
  * useSearchParams는 Suspense 안에서 써야 해서 본문을 따로 나눴다.
  */
 function NextSeasonContent({ viewerId, isAdmin }: { viewerId: number; isAdmin: boolean }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const tab = tabFromParam(useSearchParams().get("group"));
+  const place = placeFromParams(useSearchParams(), viewerId);
+  // 목록에서 눌러 들어왔으면 뒤로 한 칸이 곧 목록이다. 주소로 바로 들어왔으면 목록 주소로 바꾼다
+  const openedFromList = useRef(false);
+  const replace = (next: Partial<NextSeasonPlace>) => router.replace(nextSeasonHref({ ...place, ...next }), { scroll: false });
   return (
     <NextSeasonView
       viewerId={viewerId}
       isAdmin={isAdmin}
-      tab={tab}
-      onTabChange={(next) => router.replace(`${pathname}?group=${next}`, { scroll: false })}
+      place={place}
+      moves={{
+        onTabChange: (tab) => replace({ tab }),
+        onPageChange: (page) => replace({ page }),
+        onOpenTester: () => {
+          openedFromList.current = true;
+        },
+        onBackToList: () => {
+          if (openedFromList.current) {
+            openedFromList.current = false;
+            router.back();
+          } else {
+            replace({ userId: null, tab: "single" });
+          }
+        },
+      }}
     />
   );
 }
 
-/** 다음 시즌 레이팅 미리보기 (D131, 테스터와 ADMIN 이상, D132). 본인 기록만 계산하는 읽기 전용 화면이다. */
+/** 다음 시즌 레이팅 미리보기 (D131, 테스터와 ADMIN 이상, D132). 내 점수와 테스터끼리의 점수를 보는 읽기 전용 화면이다. */
 export default function NextSeasonPage() {
   const t = useTranslations();
   return (

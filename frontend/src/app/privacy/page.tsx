@@ -19,7 +19,7 @@ const SECTIONS = [
   },
   {
     title: "Privacy.s3Title",
-    body: ["Privacy.s3b1", "Privacy.s3b4", "Privacy.s3b2", "Privacy.s3b3", "Privacy.s3b5"],
+    body: ["Privacy.s3b1", "Privacy.s3b4", "Privacy.s3b2", "Privacy.s3b3", "Privacy.s3b5", "Privacy.s3b6"],
   },
   {
     title: "Privacy.s4Title",

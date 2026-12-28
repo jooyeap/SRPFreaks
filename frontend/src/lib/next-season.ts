@@ -1,6 +1,6 @@
 import type { MessageKey } from "@/i18n/translator";
 import { apiFetch } from "@/lib/api";
-import type { PlayerTierResponse, SkillEntryResponse } from "@/lib/api-types";
+import type { PageResponse, PlayerTierResponse, SkillEntryResponse } from "@/lib/api-types";
 import { MINUS } from "@/lib/format";
 
 /**
@@ -61,13 +61,85 @@ export interface NextSeasonRatingResponse {
   groups: NextSeasonGroup[];
 }
 
+/** 테스터 목록 한 줄(GET /next-season-rating/testers, D132 개정). 정렬과 순위는 서버가 정한다. */
+export interface NextSeasonTester {
+  rank: number;
+  userId: number;
+  nickname: string | null;
+  currentScore: number;
+  nextScore: number;
+  nextTier: PlayerTierResponse | null;
+  chartCount: number;
+  limit: number;
+  lackCount: number; // 정원에서 모자란 곡 수
+  totalDiff: number;
+  me: boolean;
+}
+
+/** 테스터 한 사람의 점수와 목록. rating은 본인용 미리보기와 같은 모양이다. */
+export interface NextSeasonTesterDetail {
+  userId: number;
+  nickname: string | null;
+  rating: NextSeasonRatingResponse;
+}
+
 /** 앞부분이 "skill"이라 기록을 저장·수정·삭제하면 내 레이팅과 함께 새로 받는다(records.ts). */
 export const nextSeasonKeys = {
   preview: (viewerId: number) => ["skill", viewerId, "next-season"] as const,
+  // 내 기록을 바꾸면 목록의 내 줄도 바뀌므로 같은 앞부분을 쓴다
+  testers: (viewerId: number, page: number) => ["skill", viewerId, "next-season", "testers", page] as const,
+  tester: (viewerId: number, userId: number) => ["skill", viewerId, "next-season", "tester", userId] as const,
 };
 
 export function fetchNextSeasonRating(signal?: AbortSignal): Promise<NextSeasonRatingResponse> {
   return apiFetch<NextSeasonRatingResponse>("/next-season-rating", { signal });
+}
+
+export const TESTERS_PAGE_SIZE = 20;
+
+export function fetchNextSeasonTesters(page: number, signal?: AbortSignal): Promise<PageResponse<NextSeasonTester>> {
+  return apiFetch<PageResponse<NextSeasonTester>>("/next-season-rating/testers", { query: { page, size: TESTERS_PAGE_SIZE }, signal });
+}
+
+export function fetchNextSeasonTester(userId: number, signal?: AbortSignal): Promise<NextSeasonTesterDetail> {
+  return apiFetch<NextSeasonTesterDetail>(`/next-season-rating/testers/${userId}`, { signal });
+}
+
+/**
+ * 화면의 어디를 보고 있는가. 주소 쿼리에 그대로 남겨 새로고침과 뒤로 가기가 같은 자리를 연다.
+ * userId가 있으면 그 테스터의 상세이고, page는 테스터 목록의 쪽(0부터)이다.
+ */
+export interface NextSeasonPlace {
+  view: "mine" | "testers";
+  userId: number | null;
+  page: number;
+  tab: NextSeasonTab;
+}
+
+const POSITIVE = /^[1-9]\d{0,14}$/;
+const positive = (value: string | null) => (value !== null && POSITIVE.test(value) ? Number(value) : null);
+
+/** 주소 쿼리 → 자리. 이상한 값은 기본값으로 읽고, 본인을 가리키면 내 점수로 읽는다. */
+export function placeFromParams(params: { get(name: string): string | null }, viewerId: number): NextSeasonPlace {
+  const tab = tabFromParam(params.get("group"));
+  const userId = positive(params.get("user"));
+  if (params.get("view") !== "testers" || userId === viewerId) {
+    return { view: "mine", userId: null, page: 0, tab };
+  }
+  return { view: "testers", userId, page: (positive(params.get("page")) ?? 1) - 1, tab };
+}
+
+/** 자리 → 주소. 기본값은 적지 않아 주소를 짧게 둔다. */
+export function nextSeasonHref(place: Partial<NextSeasonPlace>): string {
+  const params = new URLSearchParams();
+  if (place.view === "testers") {
+    params.set("view", "testers");
+    if (place.page) params.set("page", String(place.page + 1));
+    if (place.userId) params.set("user", String(place.userId));
+  }
+  if (place.tab && place.tab !== "single") params.set("group", place.tab);
+  const query = params.toString();
+  return query ? `/next-season?${query}` : "/next-season";
 }
 
 /** 그룹의 화면 이름. 정원과 부족한 곡 수는 이 세 그룹으로 따로 센다. */
