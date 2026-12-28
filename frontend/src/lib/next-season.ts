@@ -152,7 +152,7 @@ export const NEXT_SEASON_GROUP_LABELS: Record<NextSeasonGroupKey, MessageKey> = 
 export type NextSeasonTab = "single" | "other";
 
 /**
- * 목록 탭. 단일과 복합(단일)은 계산은 따로 하지만 화면에서는 한 목록으로 묶는다.
+ * 목록 탭. 단일과 복합(단일)은 한 탭에 두고, 그 안에서 그룹마다 목록을 나눈다.
  * param 값은 주소(`?group=`)에 남아 곡 상세를 보고 뒤로 와도 고른 탭이 유지된다.
  */
 export const NEXT_SEASON_TABS: readonly { param: NextSeasonTab; labelKey: MessageKey; groups: readonly NextSeasonGroupKey[] }[] = [
@@ -163,11 +163,6 @@ export const NEXT_SEASON_TABS: readonly { param: NextSeasonTab; labelKey: Messag
 /** 주소 값 → 탭. 모르는 값이면 첫 탭이다. */
 export function tabFromParam(param: string | null): NextSeasonTab {
   return NEXT_SEASON_TABS.find((tab) => tab.param === param)?.param ?? "single";
-}
-
-/** 탭에 든 그룹들의 채보를 점수 높은 순 한 목록으로 합친다. 같은 점수는 서버와 같이 채보 id가 작은 쪽이 먼저다. */
-export function mergeItems(groups: readonly NextSeasonGroup[]): NextSeasonItem[] {
-  return groups.flatMap((g) => g.items).sort((a, b) => b.score - a.score || a.songDifficultyId - b.songDifficultyId);
 }
 
 /** 보상 한 줄의 글자(`S+ 3`, `A 미만 −6`). 단계 이름은 두 언어가 같아 번역하지 않는다. */
