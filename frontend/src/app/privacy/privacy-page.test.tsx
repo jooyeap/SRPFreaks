@@ -75,9 +75,15 @@ describe("개인정보 처리방침", () => {
     expect(b).toBe(a + 1);
   });
 
-  it("시행일이 2026년 11월 21일로 바뀌었다 (배포일에 맞춰 최종 조정)", () => {
+  it("테스터는 공개를 켜지 않아도 다른 테스터와 운영자에게 보이고, 동의를 받은 분만 지정한다고 알린다 (D132)", () => {
     render(<PrivacyPage />);
-    expect(screen.getByText(/시행일: 2026년 11월 21일/)).toBeInTheDocument();
+    expect(screen.getByText(/공개를 켜지 않았더라도 닉네임, 티어, 총점, 레이팅 목록이 다른 테스터와 운영자에게 보입니다/)).toBeInTheDocument();
+    expect(screen.getByText(/테스터 지정은 미리 동의를 받은 분에게만 하며, 원하시면 언제든 해제해 드립니다/)).toBeInTheDocument();
+  });
+
+  it("시행일이 2026년 12월 28일이다 (내용을 바꾼 날)", () => {
+    render(<PrivacyPage />);
+    expect(screen.getByText(/시행일: 2026년 12월 28일/)).toBeInTheDocument();
   });
 
   it("문의 메일이 설정돼 있으면 문의처에 보여 준다", () => {
