@@ -7,9 +7,10 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { LoginLink } from "@/components/LoginLink";
 import { isActivePath } from "@/components/DesktopNav";
+import { AdminMenuIcon } from "@/components/admin/AdminMenuIcon";
 import { MoreSettingsStrip } from "@/components/MoreSettingsStrip";
 import { NavIcon } from "@/components/NavIcon";
-import { canSeeAdminMenu } from "@/lib/admin";
+import { canSeeAdminMenu, visibleTestFeatures } from "@/lib/admin";
 import { MORE_ITEMS, MORE_PRIMARY_ITEM, MORE_SETTINGS_ITEM, SONG_PATHS, TAB_ITEMS, moreColumns } from "@/lib/nav";
 import { useSongHomeHref } from "@/lib/song-tab";
 import { useHistoryClose } from "@/lib/use-history-close";
@@ -34,6 +35,7 @@ const CURRENT_CLASS = "font-bold underline decoration-2 underline-offset-4";
  */
 export function MobileTabBar() {
   const t = useTranslations("Nav");
+  const tAll = useTranslations();
   const tc = useTranslations("Common");
   const pathname = usePathname();
   const songHref = useSongHomeHref();
@@ -41,6 +43,7 @@ export function MobileTabBar() {
   const [moreOpen, setMoreOpen] = useState(false);
   const showAdmin = status === "authenticated" && canSeeAdminMenu(user?.role);
   const moreItems = MORE_ITEMS.filter((item) => !item.adminOnly || showAdmin);
+  const testFeatures = visibleTestFeatures(user);
   const currentOf = (href: string) => (isActivePath(pathname, href) ? ("page" as const) : undefined);
   // 더보기 시트가 열려 있을 때 뒤로 가기를 누르면 시트만 닫힌다. 시트 안·탭바 링크로 이동할 때는 링크 클릭을 감지해 history를 되돌리지 않는다(lib/history-layers.ts)
   useHistoryClose(moreOpen, () => setMoreOpen(false));
@@ -143,6 +146,29 @@ export function MobileTabBar() {
                 </li>
               ))}
             </ul>
+            {/* 시험 기능(D132): 테스터에게만 있다. 정식 메뉴와 섞이지 않게 제목이 있는 묶음으로 둔다 */}
+            {testFeatures.length > 0 ? (
+              <section aria-labelledby="more-test-features" className="mb-4">
+                <h3 id="more-test-features" className="px-1 pb-2 text-xs font-bold text-fg-sub">
+                  {t("testFeatures")}
+                </h3>
+                <ul className="flex flex-col gap-2">
+                  {testFeatures.map((feature) => (
+                    <li key={feature.href}>
+                      <Link
+                        href={feature.href}
+                        aria-current={currentOf(feature.href)}
+                        onClick={() => setMoreOpen(false)}
+                        className="motion-press flex min-h-11 items-center gap-2.5 rounded-[11px] border border-ctl px-3 text-[13px] font-semibold text-fg"
+                      >
+                        <AdminMenuIcon name={feature.icon} className="h-[17px] w-[17px] shrink-0" />
+                        <span className={currentOf(feature.href) && CURRENT_CLASS}>{tAll(feature.titleKey)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {/* 화면 테마·언어 설정 띠: 이동 메뉴와 섞이지 않게 맨 아래(문구 바로 위)에 둔다. 로그인 전에도 쓴다 */}
             <MoreSettingsStrip />
             <p className="mt-3 text-center text-[11px] text-fg-dim">

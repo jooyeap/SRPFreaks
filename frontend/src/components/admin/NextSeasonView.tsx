@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { BACK_BUTTON_CLASS, BackArrow } from "@/components/BackArrow";
+import { BackLink } from "@/components/BackLink";
 import { Collapse } from "@/components/Collapse";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { Skeleton } from "@/components/Skeleton";
@@ -35,21 +37,25 @@ const CARD = "rounded-2xl border border-line bg-card";
 const num = (chunks: ReactNode) => <span className="font-num">{chunks}</span>;
 
 /**
- * 다음 시즌 레이팅 미리보기 (D131, ROOT·ADMIN, 시안 season-3 C안).
+ * 다음 시즌 레이팅 미리보기 (D131, 테스터와 ADMIN 이상, 시안 season-3 C안).
  *
  * 지금 레이팅에는 영향이 없는 시험 화면이다. 점수와 차이는 서버 값을 그대로 보여 준다.
  * 새 점수에는 플레이어 티어 색을 입히지 않는다. 티어 색 기준은 지금 점수에 맞춘 값이라 뜻이 달라진다.
  */
 export function NextSeasonView({
   viewerId,
+  isAdmin = false,
   tab,
   onTabChange,
 }: {
   viewerId: number;
+  /** ADMIN 이상이면 `‹ 관리`, 테스터면 들어온 곳으로 돌아가는 뒤로 버튼을 보인다. */
+  isAdmin?: boolean;
   tab: NextSeasonTab;
   onTabChange: (tab: NextSeasonTab) => void;
 }) {
   const t = useTranslations("NextSeason");
+  const tSong = useTranslations("Song");
   const query = useQuery({
     queryKey: nextSeasonKeys.preview(viewerId),
     queryFn: ({ signal }) => fetchNextSeasonRating(signal),
@@ -58,7 +64,13 @@ export function NextSeasonView({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
-        <AdminBackLink />
+        {isAdmin ? (
+          <AdminBackLink />
+        ) : (
+          <BackLink fallbackHref="/" ariaLabel={tSong("back")} className={BACK_BUTTON_CLASS}>
+            <BackArrow />
+          </BackLink>
+        )}
         <h1 className="text-xl font-semibold text-fg">{t("title")}</h1>
         <p className="break-keep text-xs text-fg-sub">{t("lead")}</p>
       </div>

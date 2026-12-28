@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/components/AuthProvider";
 import { DesktopNav, isActivePath } from "@/components/DesktopNav";
@@ -11,11 +11,11 @@ vi.mock("@/lib/google", () => ({ loadGoogleIdentity: vi.fn(() => Promise.resolve
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
-const authAs = (role: "USER" | "ADMIN") => ({
+const authAs = (role: "USER" | "ADMIN", tester = false) => ({
   accessToken: "t",
   tokenType: "Bearer",
   expiresIn: 900,
-  user: { id: 1, email: "a@example.com", nickname: "たろう", role, createdAt: "2026-10-01T00:00:00Z" },
+  user: { id: 1, email: "a@example.com", nickname: "たろう", role, tester, createdAt: "2026-10-01T00:00:00Z" },
 });
 
 describe("isActivePath", () => {
@@ -101,5 +101,29 @@ describe("DesktopNav", () => {
       .getAllByRole("link")
       .map((link) => link.textContent);
     expect(names.slice(-2)).toEqual(["관리", "마이페이지"]);
+  });
+
+  it("테스터에게는 관리 자리에 시험 기능이 있고, 누르면 목록이 펼쳐지고 Esc로 닫힌다 (D132)", async () => {
+    fetchMock.mockResolvedValue(json(authAs("USER", true)));
+    renderNav();
+    const button = await screen.findByRole("button", { name: "시험 기능" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: "다음 시즌 미리보기" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "관리" })).toBeNull();
+
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "다음 시즌 미리보기" })).toHaveAttribute("href", "/next-season");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+  });
+
+  it("일반 유저와 ADMIN에게는 시험 기능이 없다", async () => {
+    fetchMock.mockResolvedValue(json(authAs("ADMIN", true)));
+    renderNav();
+    await screen.findByRole("link", { name: "관리" });
+    expect(screen.queryByRole("button", { name: "시험 기능" })).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { useToast } from "@/components/Toast";
 import { useId, useState } from "react";
 import { ApiError } from "@/lib/api";
 import type { AdminUserResponse, Role } from "@/lib/api-types";
-import { adminKeys, ADMIN_USERS_PAGE_SIZE, ASSIGNABLE_ROLES, changeUserRole, changeUserStatus, fetchAdminUsers, roleLabel } from "@/lib/admin";
+import { adminKeys, ADMIN_USERS_PAGE_SIZE, ASSIGNABLE_ROLES, changeUserRole, changeUserStatus, changeUserTester, fetchAdminUsers, roleLabel } from "@/lib/admin";
 import { formatPlayedDate } from "@/lib/format";
 import { PageSizeSelect } from "@/components/PageSizeSelect";
 import { usePageSize } from "@/lib/page-size";
@@ -22,6 +22,7 @@ const FIELD = "rounded-[10px] border border-line bg-card px-3 py-2 text-fg";
  * 사용자 목록, 역할 변경, 차단/차단 해제 (ROOT 전용). ADMIN을 지정하거나 해제하는 곳이다.
  * 차단은 로그인과 기록 입력을 막고 유저 목록에서 뺀다(기록은 지우지 않는다). 되돌릴 수 있지만 영향이 커서 확인 창을 한 번 거친다.
  * ROOT 계정에는 변경 칸이 없고(변경 불가 표시), ROOT로 바꾸는 선택지도 없다(ROOT는 환경변수로만 만든다). 서버도 같은 규칙을 다시 검사한다.
+ * 테스터 지정/해제(D132)는 역할과 별개다. 차단처럼 확인 창을 한 번 거친다.
  * 이메일은 ROOT가 누구인지 알아보는 데 필요해서 보여 주고(예전 화면에도 있던 값이다), 감사 로그에는 사용자 id만 남는다.
  *
  * 화면(D79): 폰은 압축 행(닉네임, 역할 칩)이고 누르면 펼쳐 역할 칩 선택·저장·차단이 나온다(한 번에 하나만).
@@ -220,9 +221,24 @@ function useUserActions(user: AdminUserResponse) {
     onError: () => setConfirmingStatus(false), // 오류는 줄 아래에 보인다
   });
 
-  const failure = mutation.error ?? statusMutation.error;
+  const [confirmingTester, setConfirmingTester] = useState(false);
+  const tester = user.tester === true;
+  const testerMutation = useMutation({
+    mutationFn: () => changeUserTester(user.id, !tester),
+    onSuccess: async (saved) => {
+      setConfirmingTester(false);
+      toast(t(saved.tester ? "Admin.testerGrantDone" : "Admin.testerRevokeDone"));
+      await queryClient.invalidateQueries({ queryKey: adminKeys.usersAll });
+      await queryClient.invalidateQueries({ queryKey: ["admin", "audit-logs"] });
+    },
+    onError: () => setConfirmingTester(false), // 오류는 줄 아래에 보인다
+  });
+  // 새로 지정할 수 있는 것은 활성인 USER뿐이다(서버도 거절한다). 이미 지정된 유저는 역할·상태가 바뀌었어도 해제할 수 있다
+  const canChangeTester = tester || (user.role === "USER" && !blocked);
+
+  const failure = mutation.error ?? statusMutation.error ?? testerMutation.error;
   const error = failure instanceof ApiError ? failure.message : failure ? t("Admin.saveFailed") : null;
-  return { name, role, setRole, mutation, blocked, statusMutation, confirmingStatus, setConfirmingStatus, error };
+  return { name, role, setRole, mutation, blocked, statusMutation, confirmingStatus, setConfirmingStatus, tester, testerMutation, confirmingTester, setConfirmingTester, canChangeTester, error };
 }
 
 type UserActions = ReturnType<typeof useUserActions>;
@@ -263,6 +279,51 @@ function BlockButton({ actions }: { actions: UserActions }) {
   );
 }
 
+/** 테스터 지정/해제 확인 창(D132). 차단과 같은 모양이다. */
+function TesterConfirm({ actions }: { actions: UserActions }) {
+  const t = useTranslations();
+  const { name, tester, testerMutation, confirmingTester, setConfirmingTester } = actions;
+  return (
+    <ConfirmDialog
+      open={confirmingTester}
+      title={t(tester ? "Admin.testerRevokeTitle" : "Admin.testerGrantTitle")}
+      message={t(tester ? "Admin.testerRevokeMessage" : "Admin.testerGrantMessage", { name })}
+      confirmLabel={t(tester ? "Admin.testerRevoke" : "Admin.testerGrant")}
+      pending={testerMutation.isPending}
+      onConfirm={() => testerMutation.mutate()}
+      onCancel={() => setConfirmingTester(false)}
+    />
+  );
+}
+
+/** 테스터 지정/해제 버튼(D132). 지정할 수 없는 유저(ADMIN, 차단됨)에게는 그리지 않는다. */
+function TesterButton({ actions }: { actions: UserActions }) {
+  const t = useTranslations();
+  const { name, tester, testerMutation, setConfirmingTester, canChangeTester } = actions;
+  if (!canChangeTester) {
+    return null;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        testerMutation.reset();
+        setConfirmingTester(true);
+      }}
+      aria-label={t(tester ? "Admin.testerRevokeAria" : "Admin.testerGrantAria", { name })}
+      className="h-10 rounded-xl border border-ctl px-4 text-sm text-fg-sub hover:text-fg"
+    >
+      {t(tester ? "Admin.testerRevoke" : "Admin.testerGrant")}
+    </button>
+  );
+}
+
+/** 테스터 표시. 글자가 있는 칩이라 색만으로 뜻을 전하지 않는다. */
+function TesterChip() {
+  const t = useTranslations();
+  return <span className="inline-block whitespace-nowrap rounded-full border border-ctl px-2 py-0.5 text-xs font-semibold text-fg">{t("Admin.testerChip")}</span>;
+}
+
 /**
  * 폰의 압축 행. 머리(닉네임, 역할 칩, 차단 표시) 전체가 하나의 버튼이고 누르면 펼친다(aria-expanded, 누르는 칸 44px 이상).
  * 펼치면 이메일·가입일, 역할 칩 선택, 「역할 저장」, 「차단」이 나온다. ROOT 줄은 펼치지 않고 「변경 불가」로 보인다.
@@ -272,7 +333,7 @@ function UserCard({ user, expanded, onToggle }: { user: AdminUserResponse; expan
   const t = useTranslations();
   const bodyId = useId();
   const actions = useUserActions(user);
-  const { name, role, setRole, mutation, blocked, error } = actions;
+  const { name, role, setRole, mutation, blocked, tester, error } = actions;
   const isRoot = user.role === "ROOT";
 
   const head = (
@@ -280,6 +341,7 @@ function UserCard({ user, expanded, onToggle }: { user: AdminUserResponse; expan
       <span className="font-num text-sm font-bold text-fg">{name}</span>
       <span className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className="rounded-full border border-ctl px-2 py-0.5 text-fg-sub">{roleLabel(user.role, t)}</span>
+        {tester ? <TesterChip /> : null}
         {blocked ? <span className="text-fg">{t("Admin.blocked")}</span> : null}
         {isRoot ? <span className="text-fg-sub">{t("Admin.userRootLocked")}</span> : null}
       </span>
@@ -335,12 +397,14 @@ function UserCard({ user, expanded, onToggle }: { user: AdminUserResponse; expan
                   {mutation.isPending ? t("Common.saving") : t("Common.save")}
                 </button>
                 <BlockButton actions={actions} />
+                <TesterButton actions={actions} />
               </div>
             </div>
           ) : null}
         </>
       )}
       <BlockConfirm actions={actions} />
+      <TesterConfirm actions={actions} />
       {error ? (
         <p role="alert" className="px-4 pb-3 text-sm text-fg">
           {error}
@@ -368,7 +432,7 @@ function UserMeta({ user }: { user: AdminUserResponse }) {
 function UserTableRow({ user }: { user: AdminUserResponse }) {
   const t = useTranslations();
   const actions = useUserActions(user);
-  const { name, mutation, blocked, error } = actions;
+  const { name, mutation, blocked, tester, error } = actions;
   const [roleOpen, setRoleOpen] = useState(false);
   const isRoot = user.role === "ROOT";
   return (
@@ -379,7 +443,12 @@ function UserTableRow({ user }: { user: AdminUserResponse }) {
           {user.email}
           {blocked ? <span className="text-fg"> {t("Admin.blocked")}</span> : null}
         </td>
-        <td className="px-4 py-2 text-fg-sub">{roleLabel(user.role, t)}</td>
+        <td className="px-4 py-2 text-fg-sub">
+          <span className="flex flex-wrap items-center gap-1.5">
+            {roleLabel(user.role, t)}
+            {tester ? <TesterChip /> : null}
+          </span>
+        </td>
         <td className="px-4 py-2 font-num text-fg-dim">{formatPlayedDate(user.createdAt)}</td>
         <td className="px-4 py-2">
           {isRoot ? (
@@ -398,6 +467,7 @@ function UserTableRow({ user }: { user: AdminUserResponse }) {
                 {t("Admin.actionUserRoleChange")}
               </button>
               <BlockButton actions={actions} />
+              <TesterButton actions={actions} />
             </div>
           )}
           {/* <dialog>는 <tbody> 바로 아래에 둘 수 없어서 관리 칸 안에 둔다(열리면 화면 맨 위 층에 뜬다) */}
@@ -412,6 +482,7 @@ function UserTableRow({ user }: { user: AdminUserResponse }) {
             onCancel={() => setRoleOpen(false)}
           />
           <BlockConfirm actions={actions} />
+          <TesterConfirm actions={actions} />
         </td>
       </tr>
       {error && !roleOpen ? (

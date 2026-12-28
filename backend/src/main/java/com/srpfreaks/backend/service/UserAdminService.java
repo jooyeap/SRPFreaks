@@ -19,7 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 사용자 관리 (ROOT 전용): 목록 조회, 역할 변경, 차단/차단 해제.
+ * 사용자 관리 (ROOT 전용): 목록 조회, 역할 변경, 차단/차단 해제, 테스터 지정/해제.
  *
  * 역할 변경 규칙 (권한 상승을 막는다)
  *  - 바꿀 수 있는 역할은 ADMIN과 USER뿐이다. ROOT로 바꾸는 요청은 거절한다(ROOT는 환경변수 ROOT_EMAIL로만 만든다).
@@ -31,6 +31,11 @@ import java.util.Map;
  *  - 차단하면 로그인·재발급이 거부되고(UserAccountService, RefreshTokenService) 이미 발급된 Access Token도 다음 요청부터 무효다
  *    (JwtAuthenticationFilter가 요청마다 DB에서 상태를 읽고 ACTIVE만 인증한다). 유저 목록에서도 빠진다(ACTIVE만 공개).
  *    기록은 지우지 않는다(지우려면 D29의 기록 삭제를 쓴다). 차단을 풀면 기록 그대로 다시 쓴다.
+ * 테스터 규칙 (D132)
+ *  - ROOT 계정은 바꿀 수 없다(403). ROOT만 부르는 API라서 스스로를 켜는 일도 없다.
+ *  - 새로 지정하는 것은 활성인 USER만 된다. ADMIN은 이미 시험 기능을 쓸 수 있고, 차단된 유저는 쓸 수 없으므로 400이다.
+ *  - 해제는 역할·상태와 상관없이 된다(지정된 뒤 ADMIN이 되거나 차단된 유저의 표시를 지울 수 있게).
+ *  - 이미 그 상태면 아무것도 하지 않는다(감사 로그도 남기지 않는다).
  * 역할은 요청마다 DB에서 읽으므로(JwtAuthenticationFilter) 바꾸면 이미 발급된 Access Token에도 바로 반영된다.
  */
 @Service
@@ -115,6 +120,34 @@ public class UserAdminService {
         detail.put("after", newStatus.name());
         auditLogRepository.save(AuditLog.record(userRepository.getReferenceById(actorId),
                 newStatus == UserStatus.BLOCKED ? "USER_BLOCK" : "USER_UNBLOCK", "USER", String.valueOf(target.getId()), detail));
+        return AdminUserResponse.from(target);
+    }
+
+    /** 테스터로 지정하거나 해제한다(D132). 역할은 그대로다. */
+    public AdminUserResponse changeTester(Long actorId, Long userId, boolean tester) {
+        User target = userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        if (target.getRole() == Role.ROOT) {
+            throw new ApiException(ErrorCode.FORBIDDEN);
+        }
+        if (target.isTester() == tester) {
+            return AdminUserResponse.from(target);
+        }
+        if (tester && (target.getRole() != Role.USER || !target.isActive())) {
+            throw new ApiException(ErrorCode.BAD_REQUEST);
+        }
+
+        if (tester) {
+            target.grantTester();
+        } else {
+            target.revokeTester();
+        }
+
+        // 이메일 같은 개인정보는 기록에 넣지 않는다. 누구인지는 target_id(사용자 id)로 찾는다.
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("before", !tester);
+        detail.put("after", tester);
+        auditLogRepository.save(AuditLog.record(userRepository.getReferenceById(actorId),
+                tester ? "TESTER_GRANT" : "TESTER_REVOKE", "USER", String.valueOf(target.getId()), detail));
         return AdminUserResponse.from(target);
     }
 }

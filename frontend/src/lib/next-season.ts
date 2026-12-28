@@ -4,7 +4,7 @@ import type { PlayerTierResponse, SkillEntryResponse } from "@/lib/api-types";
 import { MINUS } from "@/lib/format";
 
 /**
- * 다음 시즌 레이팅 미리보기(D131, ROOT·ADMIN, GET /admin/next-season-rating).
+ * 다음 시즌 레이팅 미리보기(D131, 테스터와 ADMIN 이상, GET /next-season-rating).
  * 점수·차이·보상은 모두 서버가 계산한 값이다. 화면은 다시 계산하지 않고 문구만 만든다.
  */
 export type NextSeasonGroupKey = "SINGLE" | "COMPOSITE_SINGLE" | "OTHER";
@@ -67,7 +67,7 @@ export const nextSeasonKeys = {
 };
 
 export function fetchNextSeasonRating(signal?: AbortSignal): Promise<NextSeasonRatingResponse> {
-  return apiFetch<NextSeasonRatingResponse>("/admin/next-season-rating", { signal });
+  return apiFetch<NextSeasonRatingResponse>("/next-season-rating", { signal });
 }
 
 /** 그룹의 화면 이름. 정원과 부족한 곡 수는 이 세 그룹으로 따로 센다. */

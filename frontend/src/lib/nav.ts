@@ -1,5 +1,5 @@
 /** 메뉴 글자의 번역 키(messages의 Nav 아래). 글자 자체는 messages/ko.json, ja.json에 있다. */
-export type NavLabelKey = "home" | "songs" | "players" | "notices" | "suggestions" | "guide" | "myPage" | "myShort" | "more" | "import" | "settings" | "admin";
+export type NavLabelKey = "home" | "songs" | "players" | "notices" | "suggestions" | "guide" | "myPage" | "myShort" | "more" | "import" | "settings" | "admin" | "testFeatures";
 
 /** 메뉴 아이콘 이름. 그림은 components/NavIcon.tsx가 이름으로 찾아 그린다. */
 export type NavIconName =

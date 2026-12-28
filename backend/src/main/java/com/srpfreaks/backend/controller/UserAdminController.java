@@ -3,6 +3,7 @@ package com.srpfreaks.backend.controller;
 import com.srpfreaks.backend.dto.AdminUserResponse;
 import com.srpfreaks.backend.dto.PageResponse;
 import com.srpfreaks.backend.dto.RoleChangeRequest;
+import com.srpfreaks.backend.dto.TesterChangeRequest;
 import com.srpfreaks.backend.dto.UserStatusChangeRequest;
 import com.srpfreaks.backend.security.AuthenticatedUser;
 import com.srpfreaks.backend.service.UserAdminService;
@@ -18,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 사용자 목록·역할 변경·차단 API. ROOT만 부를 수 있다(ADMIN도 403). */
+/** 사용자 목록·역할 변경·차단·테스터 지정 API. ROOT만 부를 수 있다(ADMIN도 403). */
 @RestController
 @RequestMapping("/api/v1/admin/users")
 @RequiredArgsConstructor
@@ -45,5 +46,12 @@ public class UserAdminController {
     public AdminUserResponse changeStatus(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable Long userId,
                                           @Valid @RequestBody UserStatusChangeRequest request) {
         return userAdminService.changeStatus(actor.id(), userId, request.status());
+    }
+
+    /** 테스터 지정/해제(D132). 역할은 바뀌지 않는다. */
+    @PatchMapping("/{userId}/tester")
+    public AdminUserResponse changeTester(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable Long userId,
+                                          @Valid @RequestBody TesterChangeRequest request) {
+        return userAdminService.changeTester(actor.id(), userId, request.tester());
     }
 }

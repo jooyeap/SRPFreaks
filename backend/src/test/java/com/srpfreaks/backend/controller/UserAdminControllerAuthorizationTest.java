@@ -2,6 +2,7 @@ package com.srpfreaks.backend.controller;
 
 import com.srpfreaks.backend.config.SecurityConfig;
 import com.srpfreaks.backend.dto.RoleChangeRequest;
+import com.srpfreaks.backend.dto.TesterChangeRequest;
 import com.srpfreaks.backend.dto.UserStatusChangeRequest;
 import com.srpfreaks.backend.entity.Role;
 import com.srpfreaks.backend.entity.UserStatus;
@@ -48,6 +49,7 @@ class UserAdminControllerAuthorizationTest {
     private UserAdminController controller;
     private final RoleChangeRequest request = new RoleChangeRequest(Role.ADMIN);
     private final UserStatusChangeRequest block = new UserStatusChangeRequest(UserStatus.BLOCKED);
+    private final TesterChangeRequest grant = new TesterChangeRequest(true);
 
     @BeforeEach
     void setUp() {
@@ -75,6 +77,7 @@ class UserAdminControllerAuthorizationTest {
             assertThatThrownBy(() -> controller.list(0, 30, null)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> controller.changeRole(user, 2L, request)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> controller.changeStatus(user, 2L, block)).isInstanceOf(AccessDeniedException.class); // 차단도 ROOT만
+            assertThatThrownBy(() -> controller.changeTester(user, 2L, grant)).isInstanceOf(AccessDeniedException.class); // 테스터 지정도 ROOT만
         }
     }
 
@@ -84,5 +87,6 @@ class UserAdminControllerAuthorizationTest {
         assertThatCode(() -> controller.list(0, 30, null)).doesNotThrowAnyException();
         assertThatCode(() -> controller.changeRole(user, 2L, request)).doesNotThrowAnyException();
         assertThatCode(() -> controller.changeStatus(user, 2L, block)).doesNotThrowAnyException();
+        assertThatCode(() -> controller.changeTester(user, 2L, grant)).doesNotThrowAnyException();
     }
 }

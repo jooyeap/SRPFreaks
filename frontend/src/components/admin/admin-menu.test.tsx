@@ -76,7 +76,7 @@ describe("AdminMenu 묶음·항목 (D78)", () => {
     expect(content.getByRole("link", { name: /서열표 분석/ })).toHaveAttribute("href", "/admin/chart-stats");
     expect(content.getByRole("link", { name: /곡 정보 정리/ })).toHaveAttribute("href", "/admin/song-meta");
     expect(content.getByRole("link", { name: /공식 곡 목록 갱신/ })).toHaveAttribute("href", "/admin/song-import");
-    expect(content.getByRole("link", { name: /다음 시즌 미리보기/ })).toHaveAttribute("href", "/admin/next-season");
+    expect(content.getByRole("link", { name: /다음 시즌 미리보기/ })).toHaveAttribute("href", "/next-season");
     expect(content.getAllByRole("link")).toHaveLength(6);
 
     const ops = group("운영");
@@ -104,7 +104,7 @@ describe("AdminMenu 묶음·항목 (D78)", () => {
     expect(screen.getByRole("link", { name: /서열표 관리/ })).toHaveAttribute("href", "/table");
     expect(screen.getByRole("link", { name: /서열표 분석/ })).toHaveAttribute("href", "/admin/chart-stats");
     expect(screen.getByRole("link", { name: /곡 정보 정리/ })).toHaveAttribute("href", "/admin/song-meta"); // D91: ADMIN도 본다
-    expect(screen.getByRole("link", { name: /다음 시즌 미리보기/ })).toHaveAttribute("href", "/admin/next-season"); // D131: ADMIN도 본다
+    expect(screen.getByRole("link", { name: /다음 시즌 미리보기/ })).toHaveAttribute("href", "/next-season"); // D131: ADMIN도 본다
     expect(screen.getByRole("link", { name: /건의 관리/ })).toHaveAttribute("href", "/admin/suggestions");
     expect(screen.queryByRole("link", { name: /공식 곡 목록 갱신/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /사용자/ })).toBeNull();

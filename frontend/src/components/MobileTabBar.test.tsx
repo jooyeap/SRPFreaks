@@ -16,11 +16,11 @@ const fetchMock = vi.fn<typeof fetch>();
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
-const authAs = (role: "USER" | "ADMIN") => ({
+const authAs = (role: "USER" | "ADMIN", tester = false) => ({
   accessToken: "t",
   tokenType: "Bearer",
   expiresIn: 900,
-  user: { id: 1, email: "a@example.com", nickname: "たろう", role, profilePublic: false, rivalNotify: true, tierNotify: true, createdAt: "2026-10-01T00:00:00Z" },
+  user: { id: 1, email: "a@example.com", nickname: "たろう", role, profilePublic: false, rivalNotify: true, tierNotify: true, tester, createdAt: "2026-10-01T00:00:00Z" },
 });
 
 // 더보기 시트의 관리·로그인/로그아웃 줄이 로그인 상태를 읽으므로 AuthProvider 안에서 그린다
@@ -334,5 +334,29 @@ describe("MobileTabBar", () => {
     window.history.back();
     await waitFor(() => expect(screen.queryByRole("region", { name: "더보기" })).not.toBeInTheDocument());
     expect(window.location.pathname).toBe("/me");
+  });
+
+  it("시험 기능 묶음은 테스터에게만 보인다 (D132)", async () => {
+    // [역할, 테스터 표시, 보이는가]. ADMIN은 관리 메뉴에 같은 항목이 있어 테스터여도 묶음을 숨긴다
+    for (const [role, tester, shown] of [["USER", true, true], ["USER", false, false], ["ADMIN", false, false], ["ADMIN", true, false]] as const) {
+      clearAccessToken();
+      fetchMock.mockResolvedValue(json(authAs(role, tester)));
+      const { unmount } = render(<MobileTabBar />);
+      fireEvent.click(screen.getByRole("button", { name: "더보기" }));
+      await screen.findByRole("button", { name: "로그아웃" });
+      const group = screen.queryByRole("region", { name: "시험 기능" });
+      expect(group !== null, `${role} ${tester}`).toBe(shown);
+      if (group) {
+        expect(within(group).getByRole("link", { name: "다음 시즌 미리보기" })).toHaveAttribute("href", "/next-season");
+      }
+      unmount();
+    }
+  });
+
+  it("비로그인에게는 시험 기능 묶음이 없다", async () => {
+    render(<MobileTabBar />);
+    fireEvent.click(screen.getByRole("button", { name: "더보기" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(screen.queryByText("시험 기능")).toBeNull();
   });
 });

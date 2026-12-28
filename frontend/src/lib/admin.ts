@@ -1,5 +1,6 @@
 import type { MessageKey, Translator } from "@/i18n/translator";
 import { apiFetch } from "@/lib/api";
+import { TEST_FEATURES, type TestFeature } from "@/lib/test-features";
 import type { AdminUserResponse, AuditLogResponse, PageResponse, Role, SettingResponse } from "@/lib/api-types";
 
 /** 관리(ROOT) 쿼리 키. 보는 사람(viewerId)을 넣는 이유는 다른 화면과 같다(계정이 바뀌어도 이전 캐시가 보이지 않게). */
@@ -52,6 +53,8 @@ const ACTION_LABELS: Record<string, MessageKey> = {
   USER_ROLE_CHANGE: "Admin.actionUserRoleChange",
   USER_BLOCK: "Admin.actionUserBlock",
   USER_UNBLOCK: "Admin.actionUserUnblock",
+  TESTER_GRANT: "Admin.actionTesterGrant",
+  TESTER_REVOKE: "Admin.actionTesterRevoke",
   NICKNAME_CHANGE: "Admin.actionNicknameChange",
   RECORD_ADMIN_DELETE: "Admin.actionRecordAdminDelete",
   NOTICE_CREATE: "Admin.actionNoticeCreate",
@@ -96,6 +99,8 @@ const ACTION_KINDS: Record<string, AuditKind> = {
   USER_ROLE_CHANGE: "users",
   USER_BLOCK: "users",
   USER_UNBLOCK: "users",
+  TESTER_GRANT: "users",
+  TESTER_REVOKE: "users",
   NICKNAME_CHANGE: "users",
   RECORD_ADMIN_DELETE: "users",
   SETTING_UPDATE: "settings",
@@ -427,6 +432,11 @@ export function changeUserStatus(userId: number, status: "ACTIVE" | "BLOCKED"): 
   return apiFetch<AdminUserResponse>(`/admin/users/${userId}/status`, { method: "PATCH", body: { status } });
 }
 
+/** 테스터로 지정(true)하거나 해제(false)한다(D132). ROOT만 부를 수 있고, 새로 지정하는 것은 활성인 USER만 된다. */
+export function changeUserTester(userId: number, tester: boolean): Promise<AdminUserResponse> {
+  return apiFetch<AdminUserResponse>(`/admin/users/${userId}/tester`, { method: "PATCH", body: { tester } });
+}
+
 // ---- 관리 메뉴 / 역할 조건 ------------------------------------------------------------------------------
 
 const ROLE_RANK: Record<Role, number> = { USER: 0, ADMIN: 1, ROOT: 2 };
@@ -439,6 +449,22 @@ export function hasRoleAtLeast(role: Role | null | undefined, minRole: Role): bo
 /** 헤더의 `관리` 메뉴와 관리 메뉴 화면을 볼 수 있는 역할(ADMIN, ROOT). */
 export function canSeeAdminMenu(role: Role | null | undefined): boolean {
   return hasRoleAtLeast(role, "ADMIN");
+}
+
+/**
+ * 시험 기능 화면을 볼 수 있는가(D132). 서버의 TesterAccessPolicy와 같은 조건이다(테스터 또는 ADMIN 이상).
+ * 화면을 보이게 할지 정하는 데만 쓰고, 권한은 서버가 요청마다 다시 검사한다.
+ */
+export function canUseTestFeatures(user: { role: Role; tester?: boolean } | null | undefined): boolean {
+  return user?.tester === true || hasRoleAtLeast(user?.role, "ADMIN");
+}
+
+/**
+ * `더보기`와 PC 헤더의 `시험 기능` 묶음에 보일 항목. 테스터에게만 있다.
+ * ADMIN 이상에게는 빈 목록이다: 같은 항목이 관리 메뉴에 이미 있어 두 번 보이지 않게 한다.
+ */
+export function visibleTestFeatures(user: { role: Role; tester?: boolean } | null | undefined): readonly TestFeature[] {
+  return user?.tester === true && !canSeeAdminMenu(user.role) ? TEST_FEATURES : [];
 }
 
 /** 관리 메뉴 줄 아이콘 이름. 그림은 AdminMenuIcon이 그린다. */
@@ -475,8 +501,8 @@ export const ADMIN_MENU_GROUPS: readonly AdminMenuGroup[] = [
       { href: "/table", titleKey: "Admin.menuTable", descriptionKey: "Admin.menuTableDesc", minRole: "ADMIN", icon: "table" },
       // 서열표 분석(D77): 공개 유저 기록을 곡별 숫자로 보여 주는 읽기 전용 도구. 곡·서열표 관리와 같은 ADMIN 이상
       { href: "/admin/chart-stats", titleKey: "Admin.menuChartStats", descriptionKey: "Admin.menuChartStatsDesc", minRole: "ADMIN", icon: "chartStats" },
-      // 다음 시즌 미리보기(D131): 다음 시즌 레이팅 규칙을 본인 기록으로만 계산해 보는 읽기 전용 화면. ADMIN 이상
-      { href: "/admin/next-season", titleKey: "Admin.menuNextSeason", descriptionKey: "Admin.menuNextSeasonDesc", minRole: "ADMIN", icon: "nextSeason" },
+      // 시험 기능(D132): 목록은 lib/test-features.ts 한 곳. ADMIN 이상은 테스터가 아니어도 여기로 들어간다
+      ...TEST_FEATURES.map((feature) => ({ ...feature, minRole: "ADMIN" as const })),
       // 곡 정보 정리(D91): 아티스트·검색 키워드가 빈 곡만 모아 채우는 화면. 곡·서열표 관리와 같은 ADMIN 이상
       { href: "/admin/song-meta", titleKey: "Admin.menuSongMeta", descriptionKey: "Admin.menuSongMetaDesc", minRole: "ADMIN", icon: "songMeta" },
       { href: "/admin/song-import", titleKey: "Admin.menuSongImport", descriptionKey: "Admin.menuSongImportDesc", minRole: "ROOT", icon: "songImport" },

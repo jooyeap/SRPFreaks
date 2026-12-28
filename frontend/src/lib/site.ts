@@ -16,6 +16,7 @@ export const PRIVATE_PATHS = [
   "/api",
   "/import",
   "/me",
+  "/next-season",
   "/notices",
   "/players",
   "/settings",
