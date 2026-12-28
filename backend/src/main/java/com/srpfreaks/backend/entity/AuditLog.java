@@ -22,6 +22,8 @@ import java.util.Map;
 /**
  * 관리 작업 기록. ROOT/ADMIN의 관리 작업(곡 등록, 서열표 수정, 설정 변경, 역할 변경 등)을 남긴다.
  * 쌓기만 하고 고치지 않으므로 setter/update 메서드가 없다. 작업한 사람이 탈퇴하면 actor가 NULL이 된다(D20).
+ * 대상이던 사용자가 탈퇴하면 target_id와 detail에서 그 번호를 지운다(UserProfileService.withdraw).
+ * 새 작업에서 사용자 번호를 남길 때는 target_type을 USER로 하고 target_id에만 넣는다. 다른 모양이면 탈퇴 처리도 함께 고친다.
  * detail에는 비밀번호·토큰·개인정보를 넣지 않는다.
  */
 @Getter
