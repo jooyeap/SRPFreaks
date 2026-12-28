@@ -254,6 +254,37 @@ public class SkillService {
         return result;
     }
 
+    /**
+     * 다음 시즌 미리보기(D131)의 재료: 지금 레이팅 + 후보 채보 전체 + 계산기 + 티어 구간표.
+     *
+     * 왜 한 번에 돌려주는가: 지금 목록과 다음 시즌 목록이 같은 후보에서 나오게 하고, 후보 쿼리를 한 번만 돌리려는 것이다.
+     * 지금 레이팅은 {@link #ratedAll}과 같은 코드(rateScored)로 낸다. 여기서 새로 계산하는 값은 없다.
+     */
+    public RatingBasis ratingBasis(Long userId) {
+        RatingConfig config = RatingConfig.from(ratingSettings());
+        RatingCalculator calculator = new RatingCalculator(config);
+        List<PlayerTier> tiers = playerTierRepository.findAllByOrderBySortOrderAsc().stream()
+                .sorted(Comparator.comparingInt(PlayerTier::getMinScore))
+                .toList();
+        List<Scored> scored = difficultyTableRepository
+                .findFirstByNoteOptionAndStatusOrderByIdAsc(config.noteOption(), TableStatus.ACTIVE)
+                .map(t -> score(userId, config, calculator, t))
+                .orElseGet(List::of);
+        return new RatingBasis(rateScored(scored, config, tiers).skill(),
+                scored.stream().map(s -> new ScoredChart(s.candidate(), s.pattern(), s.score())).toList(),
+                calculator, tiers);
+    }
+
+    /** {@link #ratingBasis}의 결과. charts의 점수는 반올림하지 않은 지금 점수이고, tiers는 min_score 오름차순이다. */
+    public record RatingBasis(SkillResponse skill, List<ScoredChart> charts, RatingCalculator calculator,
+                              List<PlayerTier> tiers) {
+
+        /** 합계(반올림 전)에 맞는 플레이어 티어. 지금 레이팅과 같은 구간표·같은 판정을 쓴다. */
+        public PlayerTierResponse tierOf(BigDecimal total) {
+            return playerTier(total, tiers);
+        }
+    }
+
     /** 한 채보의 후보 정보 + 속성 + 반올림하지 않은 채보 점수(라이벌 대시보드 집계용, D67). */
     public record ScoredChart(RatingCandidate candidate, PatternType pattern, BigDecimal score) {
     }

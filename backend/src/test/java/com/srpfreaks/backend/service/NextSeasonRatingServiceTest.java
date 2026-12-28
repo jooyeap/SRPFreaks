@@ -1,0 +1,292 @@
+package com.srpfreaks.backend.service;
+
+import com.srpfreaks.backend.common.error.ApiException;
+import com.srpfreaks.backend.dto.NextSeasonRatingResponse;
+import com.srpfreaks.backend.dto.NextSeasonRatingResponse.GroupResult;
+import com.srpfreaks.backend.dto.NextSeasonRatingResponse.Item;
+import com.srpfreaks.backend.dto.SkillResponse;
+import com.srpfreaks.backend.entity.AppSetting;
+import com.srpfreaks.backend.entity.DifficultyTable;
+import com.srpfreaks.backend.entity.NoteOption;
+import com.srpfreaks.backend.entity.PatternType;
+import com.srpfreaks.backend.entity.PlayerTier;
+import com.srpfreaks.backend.entity.Role;
+import com.srpfreaks.backend.entity.TableStatus;
+import com.srpfreaks.backend.entity.User;
+import com.srpfreaks.backend.mapper.RatingCandidate;
+import com.srpfreaks.backend.mapper.SkillMapper;
+import com.srpfreaks.backend.repository.AppSettingRepository;
+import com.srpfreaks.backend.repository.DifficultyTableRepository;
+import com.srpfreaks.backend.repository.PlayerTierRepository;
+import com.srpfreaks.backend.repository.UserRepository;
+import com.srpfreaks.backend.service.NextSeasonRatingRules.Group;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.beans.BeanUtils;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 다음 시즌 미리보기의 목록 선정·합계·차이(D131).
+ * 지금 점수는 실제 SkillService로 계산한다. 그래야 "지금 값은 그대로"와 "후보를 한 번만 읽음"을 함께 볼 수 있다.
+ */
+class NextSeasonRatingServiceTest {
+
+    private static final Long ACTOR = 7L;
+
+    private final AppSettingRepository settings = Mockito.mock(AppSettingRepository.class);
+    private final DifficultyTableRepository tables = Mockito.mock(DifficultyTableRepository.class);
+    private final PlayerTierRepository tiers = Mockito.mock(PlayerTierRepository.class);
+    private final SkillMapper mapper = Mockito.mock(SkillMapper.class);
+    private final UserRepository users = Mockito.mock(UserRepository.class);
+
+    private SkillService skillService;
+    private NextSeasonRatingService service;
+    private long nextId = 1;
+
+    @BeforeEach
+    void setUp() {
+        skillService = new SkillService(settings, tables, tiers, mapper);
+        service = new NextSeasonRatingService(skillService, users);
+        String[][] values = {{"pivot", "6.0"}, {"high_slope", "5"}, {"high_offset", "15"}, {"low_slope", "10"},
+                {"low_offset", "45"}, {"cap_rate", "80"}, {"max_rate", "95"}, {"bonus", "3.2"},
+                {"score_multiplier", "20"}, {"list_single", "15"}, {"list_other", "25"},
+                {"note_option", "SUPER_RANDOM_PLUS"}};
+        List<AppSetting> rows = new ArrayList<>();
+        for (String[] v : values) {
+            rows.add(AppSetting.create("rating." + v[0], v[1], null));
+        }
+        when(settings.findAll()).thenReturn(rows);
+        DifficultyTable table = DifficultyTable.create("SRN+ 서열표", null, NoteOption.SUPER_RANDOM_PLUS);
+        ReflectionTestUtils.setField(table, "id", 1L);
+        when(tables.findFirstByNoteOptionAndStatusOrderByIdAsc(NoteOption.SUPER_RANDOM_PLUS, TableStatus.ACTIVE))
+                .thenReturn(Optional.of(table));
+        List<PlayerTier> tierRows = List.of(tier(0, 1), tier(245, 2), tier(300, 3), tier(500, 4));
+        when(tiers.findAllByOrderBySortOrderAsc()).thenReturn(tierRows);
+        actor(Role.ADMIN);
+    }
+
+    private static PlayerTier tier(int minScore, int order) {
+        PlayerTier t = BeanUtils.instantiateClass(PlayerTier.class);
+        ReflectionTestUtils.setField(t, "tierKey", "T" + minScore);
+        ReflectionTestUtils.setField(t, "displayName", "Tier" + minScore);
+        ReflectionTestUtils.setField(t, "minScore", minScore);
+        ReflectionTestUtils.setField(t, "sortOrder", order);
+        return t;
+    }
+
+    private User actor(Role role) {
+        User user = User.create("sub-7", "u7@example.com", null, role);
+        when(users.findById(ACTOR)).thenReturn(Optional.of(user));
+        return user;
+    }
+
+    private void candidates(List<RatingCandidate> rows) {
+        when(mapper.findRatingCandidates(any(), any(), any(), any())).thenReturn(rows);
+    }
+
+    private RatingCandidate cand(PatternType pattern, String tier, String rate) {
+        return cand(pattern == null ? null : pattern.getLabel(), tier, rate, false);
+    }
+
+    private RatingCandidate cand(String pattern, String tier, String rate, boolean fc) {
+        long id = nextId++;
+        // 같은 곡(1번)의 다른 채보로 둔다: 곡당 1채보로 거르지 않는다
+        return new RatingCandidate(id, 1L, "곡", "GUITAR", "MASTER", new BigDecimal("9.50"),
+                tier == null ? null : new BigDecimal(tier), pattern, new BigDecimal(rate), fc, null);
+    }
+
+    private List<RatingCandidate> many(int count, PatternType pattern) {
+        List<RatingCandidate> rows = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            // 90.00부터 0.10씩 낮아진다 -> 만든 순서가 곧 점수 순서다
+            rows.add(cand(pattern, "6.0", new BigDecimal("90.00").subtract(new BigDecimal("0.10").multiply(BigDecimal.valueOf(i))).toString()));
+        }
+        return rows;
+    }
+
+    private static GroupResult group(NextSeasonRatingResponse r, Group key) {
+        return r.groups().stream().filter(g -> g.key() == key).findFirst().orElseThrow();
+    }
+
+    @Test
+    void 그룹마다_20_5_25개까지만_넣고_복합단일_6번째는_어디에도_없다() {
+        List<RatingCandidate> rows = new ArrayList<>();
+        rows.addAll(many(22, PatternType.SINGLE));
+        List<RatingCandidate> composite = many(7, PatternType.COMPOSITE_SINGLE);
+        rows.addAll(composite);
+        rows.addAll(many(10, PatternType.COMPOUND));
+        rows.addAll(many(10, PatternType.DOUBLE));
+        rows.addAll(many(7, PatternType.TRIPLE));
+        candidates(rows);
+
+        NextSeasonRatingResponse r = service.preview(ACTOR);
+
+        assertThat(r.groups()).extracting(GroupResult::key).containsExactly(Group.SINGLE, Group.COMPOSITE_SINGLE, Group.OTHER);
+        assertThat(r.groups()).extracting(GroupResult::limit).containsExactly(20, 5, 25);
+        assertThat(r.groups()).extracting(GroupResult::chartCount).containsExactly(20, 5, 25);
+        assertThat(r.next().chartCount()).isEqualTo(50);
+        assertThat(r.next().limit()).isEqualTo(50);
+        assertThat(r.current().chartCount()).isEqualTo(40);
+        assertThat(r.current().limit()).isEqualTo(40);
+
+        List<Long> listed = r.groups().stream().flatMap(g -> g.items().stream()).map(Item::songDifficultyId).toList();
+        assertThat(listed).doesNotContain(composite.get(5).songDifficultyId(), composite.get(6).songDifficultyId());
+        assertThat(group(r, Group.OTHER).items()).extracting(Item::pattern).doesNotContain("복합(단일)");
+        assertThat(group(r, Group.SINGLE).items()).extracting(Item::rank).startsWith(1, 2, 3).endsWith(20);
+    }
+
+    @Test
+    void 모자란_칸은_다른_그룹으로_채우지_않고_0점이다() {
+        List<RatingCandidate> rows = new ArrayList<>(many(30, PatternType.SINGLE));
+        rows.add(cand(PatternType.COMPOSITE_SINGLE, "6.0", "95.18"));   // 245.00
+        candidates(rows);
+
+        NextSeasonRatingResponse r = service.preview(ACTOR);
+
+        assertThat(group(r, Group.SINGLE).chartCount()).isEqualTo(20);
+        assertThat(group(r, Group.COMPOSITE_SINGLE).chartCount()).isEqualTo(1);
+        assertThat(group(r, Group.COMPOSITE_SINGLE).score()).isEqualByComparingTo("245.00");
+        assertThat(group(r, Group.OTHER).chartCount()).isZero();
+        assertThat(group(r, Group.OTHER).score()).isEqualByComparingTo("0");
+        assertThat(r.next().chartCount()).isEqualTo(21);
+    }
+
+    @Test
+    void 제외_속성_없음_기준_난이도_없음은_빠진다() {
+        candidates(List.of(
+                cand(PatternType.EXCLUDED, "7.0", "100.00"),
+                cand((PatternType) null, "7.0", "100.00"),
+                cand(PatternType.SINGLE, null, "100.00"),
+                cand(PatternType.SINGLE, "6.0", "80.00")));
+
+        NextSeasonRatingResponse r = service.preview(ACTOR);
+
+        assertThat(r.next().chartCount()).isEqualTo(1);
+        assertThat(r.next().totalScore()).isEqualByComparingTo("195.00");
+    }
+
+    @Test
+    void 점수가_같으면_채보_id가_작은_쪽이_먼저다() {
+        RatingCandidate first = cand(PatternType.SINGLE, "6.0", "95.00");
+        RatingCandidate second = cand(PatternType.SINGLE, "6.0", "99.00");   // 95 이상은 모두 245점
+        candidates(List.of(second, first));
+
+        assertThat(group(service.preview(ACTOR), Group.SINGLE).items()).extracting(Item::songDifficultyId)
+                .containsExactly(first.songDifficultyId(), second.songDifficultyId());
+    }
+
+    @Test
+    void 합계는_반올림_전_값으로_더한다() {
+        // T6.8, 72.47% = 214.3088점. 여섯 개를 더하면 1285.8528 -> 1285.85
+        // 반올림한 214.31을 여섯 번 더하면 1285.86이라 두 방식이 갈린다
+        List<RatingCandidate> rows = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            rows.add(cand(PatternType.SINGLE, "6.8", "72.47"));
+        }
+        candidates(rows);
+
+        NextSeasonRatingResponse r = service.preview(ACTOR);
+
+        assertThat(r.next().totalScore()).isEqualByComparingTo("1285.85");
+        assertThat(group(r, Group.SINGLE).score()).isEqualByComparingTo("1285.85");
+        assertThat(group(r, Group.SINGLE).items().get(0).score()).isEqualByComparingTo("214.31");
+    }
+
+    @Test
+    void 티어_경계는_정수부로_판정한다() {
+        candidates(List.of(cand(PatternType.SINGLE, "6.0", "94.99")));   // 242.97 -> 245 미만
+        assertThat(service.preview(ACTOR).next().tier().key()).isEqualTo("T0");
+
+        candidates(List.of(cand(PatternType.SINGLE, "6.0", "95.00")));   // 245.00
+        assertThat(service.preview(ACTOR).next().tier().key()).isEqualTo("T245");
+    }
+
+    @Test
+    void 차이는_새_점수에서_지금_점수의_80퍼센트를_뺀_값이다() {
+        candidates(List.of(cand(PatternType.SINGLE, "6.3", "89.50")));
+
+        NextSeasonRatingResponse r = service.preview(ACTOR);
+        Item item = group(r, Group.SINGLE).items().get(0);
+
+        // R=16.5. 새 점수 211.2 + 28.5 + 6 = 245.70
+        assertThat(item.base()).isEqualByComparingTo("211.20");
+        assertThat(item.over()).isEqualByComparingTo("28.50");
+        assertThat(item.overRate()).isEqualByComparingTo("9.50");
+        assertThat(item.reward()).isEqualByComparingTo("6");
+        assertThat(item.score()).isEqualByComparingTo("245.70");
+        // 지금 점수 (13.2 + 3.2 × 9.5/15) × 20 = 304.5333, 80% = 243.6267
+        assertThat(item.currentScore()).isEqualByComparingTo("304.53");
+        assertThat(item.currentScaled()).isEqualByComparingTo("243.63");
+        assertThat(item.diff()).isEqualByComparingTo("2.07");
+        assertThat(item.inCurrentList()).isTrue();
+        // 총점 차이는 80%를 곱하지 않는다: 245.70 − 304.5333
+        assertThat(r.totalDiff()).isEqualByComparingTo("-58.83");
+        assertThat(r.rules().comparePercent()).isEqualByComparingTo("80");
+    }
+
+    @Test
+    void 지금_목록에_없던_채보는_새로_포함으로_알린다() {
+        candidates(many(18, PatternType.SINGLE));   // 지금은 15곡까지만 들어간다
+
+        List<Item> items = group(service.preview(ACTOR), Group.SINGLE).items();
+
+        assertThat(items.subList(0, 15)).allMatch(Item::inCurrentList);
+        assertThat(items.subList(15, 18)).noneMatch(Item::inCurrentList);
+    }
+
+    @Test
+    void 지금_레이팅은_내_레이팅과_같고_후보는_한_번만_읽는다() {
+        List<RatingCandidate> rows = new ArrayList<>(many(17, PatternType.SINGLE));
+        rows.addAll(many(6, PatternType.COMPOSITE_SINGLE));
+        candidates(rows);
+
+        NextSeasonRatingResponse r = service.preview(ACTOR);
+        verify(mapper, times(1)).findRatingCandidates(eq(ACTOR), anyString(), any(), anyString());
+
+        SkillResponse skill = skillService.mySkill(ACTOR);
+        assertThat(r.current().totalScore()).isEqualByComparingTo(skill.totalScore());
+        assertThat(r.current().tier()).isEqualTo(skill.tier());
+        assertThat(r.current().chartCount()).isEqualTo(skill.single().size() + skill.other().size());
+    }
+
+    @Test
+    void 기록이_없으면_빈_목록과_0점이다() {
+        candidates(List.of());
+
+        NextSeasonRatingResponse r = service.preview(ACTOR);
+
+        assertThat(r.next().totalScore()).isEqualByComparingTo("0");
+        assertThat(r.totalDiff()).isEqualByComparingTo("0");
+        assertThat(r.groups()).allMatch(g -> g.items().isEmpty());
+    }
+
+    @Test
+    void DB의_역할이_USER이거나_차단됐거나_없으면_403이고_기록을_읽지_않는다() {
+        actor(Role.USER);
+        assertThatThrownBy(() -> service.preview(ACTOR)).isInstanceOf(ApiException.class);
+
+        actor(Role.ROOT).block();
+        assertThatThrownBy(() -> service.preview(ACTOR)).isInstanceOf(ApiException.class);
+
+        when(users.findById(ACTOR)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.preview(ACTOR)).isInstanceOf(ApiException.class);
+
+        verify(mapper, never()).findRatingCandidates(any(), any(), any(), any());
+    }
+}
