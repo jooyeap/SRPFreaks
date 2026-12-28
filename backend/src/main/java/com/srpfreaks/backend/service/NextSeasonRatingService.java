@@ -1,7 +1,5 @@
 package com.srpfreaks.backend.service;
 
-import com.srpfreaks.backend.common.error.ApiException;
-import com.srpfreaks.backend.common.error.ErrorCode;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.GroupResult;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.Item;
@@ -13,10 +11,7 @@ import com.srpfreaks.backend.dto.SkillResponse;
 import com.srpfreaks.backend.entity.AchievementStage;
 import com.srpfreaks.backend.entity.DifficultyType;
 import com.srpfreaks.backend.entity.InstrumentPart;
-import com.srpfreaks.backend.entity.Role;
-import com.srpfreaks.backend.entity.User;
 import com.srpfreaks.backend.mapper.RatingCandidate;
-import com.srpfreaks.backend.repository.UserRepository;
 import com.srpfreaks.backend.service.NextSeasonRatingRules.Breakdown;
 import com.srpfreaks.backend.service.NextSeasonRatingRules.Group;
 import com.srpfreaks.backend.service.SkillService.RatingBasis;
@@ -50,11 +45,11 @@ public class NextSeasonRatingService {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     private final SkillService skillService;
-    private final UserRepository userRepository;
+    private final TesterAccessPolicy testerAccessPolicy;
 
     /** actorId는 토큰의 본인이다. 다른 유저를 지정할 방법은 없다. */
     public NextSeasonRatingResponse preview(Long actorId) {
-        requireAdmin(actorId);
+        testerAccessPolicy.require(actorId);
         RatingBasis basis = skillService.ratingBasis(actorId);
         SkillResponse skill = basis.skill();
         Set<Long> currentIds = Stream.concat(skill.single().stream(), skill.other().stream())
@@ -131,14 +126,6 @@ public class NextSeasonRatingService {
                 b.floored(), RatingCalculator.display(b.score()), RatingCalculator.display(current),
                 RatingCalculator.display(scaled), RatingCalculator.display(b.score().subtract(scaled)),
                 currentIds.contains(c.songDifficultyId()));
-    }
-
-    /** DB의 현재 역할·상태로 ADMIN 이상인지 다시 본다(토큰을 받은 뒤 역할이 내려갔을 수 있다). 아니면 403. */
-    private void requireAdmin(Long actorId) {
-        User actor = actorId == null ? null : userRepository.findById(actorId).orElse(null);
-        if (actor == null || !actor.isActive() || (actor.getRole() != Role.ADMIN && actor.getRole() != Role.ROOT)) {
-            throw new ApiException(ErrorCode.FORBIDDEN);
-        }
     }
 
     /** 계산을 마친 후보 한 줄(내부용). */

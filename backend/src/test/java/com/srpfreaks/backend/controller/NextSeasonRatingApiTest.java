@@ -38,12 +38,13 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 다음 시즌 미리보기 API(D131)의 권한과 "본인 기록만"을 실제 서버 + 실제 MySQL로 확인한다.
- * 필터(토큰 종류) -> 주소 규칙 -> 메서드 권한 -> 서비스까지 한 번에 지나가야 해서 가짜 객체를 쓰지 않는다.
+ * 다음 시즌 미리보기 API(D131)와 테스터 표시(D132)의 권한, "본인 기록만"을 실제 서버 + 실제 MySQL로 확인한다.
+ * 필터(토큰 종류) -> 주소 규칙 -> 메서드 권한 -> 서비스(TesterAccessPolicy)까지 한 번에 지나가야 해서 가짜 객체를 쓰지 않는다.
  * Docker가 필요하다. 비밀값은 다른 통합 테스트와 같은 테스트용 더미 값이다.
  */
 @SpringBootTest(
@@ -58,7 +59,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class NextSeasonRatingApiTest {
 
     static final String SECRET = "test-only-secret-key-at-least-32-bytes-long";
-    private static final String PATH = "/api/v1/admin/next-season-rating";
+    private static final String PATH = "/api/v1/next-season-rating";
 
     @Container
     @ServiceConnection
@@ -153,5 +154,101 @@ class NextSeasonRatingApiTest {
                 .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
                 .compact();
         assertThat(get(PATH, refreshJwt).statusCode()).isEqualTo(401);
+    }
+
+    // ---- 테스터 (D132)
+
+    /** 테스트마다 새 유저를 쓴다. 테스터를 켜고 끄는 값이 다른 테스트로 새지 않게 하려는 것이다. */
+    private Long newUser(String key) {
+        return new TransactionTemplate(transactionManager).execute(status -> {
+            User user = User.create("sub-next-" + key, "next-" + key + "@example.com", "T" + key);
+            user.changeProfilePublic(true);
+            em.persist(user);
+            em.flush();
+            return user.getId();
+        });
+    }
+
+    private int patch(String path, String token, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token).header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(body)).build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    private int setTester(Long actorId, Long targetId, boolean tester) throws Exception {
+        return patch("/api/v1/admin/users/" + targetId + "/tester", jwtTokenProvider.generateAccessToken(actorId),
+                "{\"tester\": " + tester + "}");
+    }
+
+    @Test
+    void ROOT가_켜면_테스터가_볼_수_있고_끄면_같은_토큰으로_바로_403이다() throws Exception {
+        Long id = newUser("onoff");
+        String token = jwtTokenProvider.generateAccessToken(id);
+        assertThat(get(PATH, token).statusCode()).isEqualTo(403);
+
+        assertThat(setTester(rootId, id, true)).isEqualTo(200);
+        assertThat(get(PATH, token).statusCode()).isEqualTo(200);
+
+        assertThat(setTester(rootId, id, false)).isEqualTo(200);
+        assertThat(get(PATH, token).statusCode()).isEqualTo(403);
+
+        List<?> actions = em.createQuery("select a.action from AuditLog a where a.targetId = :id order by a.id")
+                .setParameter("id", String.valueOf(id)).getResultList();
+        assertThat(actions).isEqualTo(List.of("TESTER_GRANT", "TESTER_REVOKE"));
+    }
+
+    @Test
+    void 차단된_테스터는_쓸_수_없고_차단된_유저는_지정할_수_없다() throws Exception {
+        Long id = newUser("block");
+        String token = jwtTokenProvider.generateAccessToken(id);
+        assertThat(setTester(rootId, id, true)).isEqualTo(200);
+        String rootToken = jwtTokenProvider.generateAccessToken(rootId);
+        assertThat(patch("/api/v1/admin/users/" + id + "/status", rootToken, "{\"status\": \"BLOCKED\"}")).isEqualTo(200);
+
+        assertThat(get(PATH, token).statusCode()).isEqualTo(401);   // 차단된 유저는 인증 단계에서 이미 거절된다
+
+        assertThat(setTester(rootId, id, false)).isEqualTo(200);
+        assertThat(setTester(rootId, id, true)).isEqualTo(400);
+    }
+
+    @Test
+    void 테스터_지정은_ROOT만_하고_본인이_본인을_켤_수_없다() throws Exception {
+        Long id = newUser("self");
+        assertThat(setTester(adminId, id, true)).isEqualTo(403);
+        assertThat(setTester(id, id, true)).isEqualTo(403);
+        assertThat(setTester(rootId, rootId, true)).isEqualTo(403);
+        assertThat(patch("/api/v1/admin/users/" + id + "/tester", jwtTokenProvider.generateAccessToken(rootId), "{}")).isEqualTo(400);
+        assertThat(get(PATH, jwtTokenProvider.generateAccessToken(id)).statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void 테스터_표시는_본인_정보에만_있고_유저_목록과_상세에는_없다() throws Exception {
+        Long id = newUser("shown");
+        assertThat(setTester(rootId, id, true)).isEqualTo(200);
+
+        assertThat(get("/api/v1/users/me", jwtTokenProvider.generateAccessToken(id)).body()).contains("\"tester\":true");
+        String other = jwtTokenProvider.generateAccessToken(userId);
+        for (String path : new String[] {"/api/v1/players", "/api/v1/players/" + id}) {
+            HttpResponse<String> response = get(path, other);
+            assertThat(response.statusCode()).as(path).isEqualTo(200);
+            assertThat(response.body()).as(path).contains("Tshown").doesNotContain("\"tester\"");
+        }
+    }
+
+    @Test
+    void 탈퇴하면_테스터_표시도_유저와_함께_사라진다() throws Exception {
+        Long id = newUser("leave");
+        assertThat(setTester(rootId, id, true)).isEqualTo(200);
+        String token = jwtTokenProvider.generateAccessToken(id);
+
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/users/me"))
+                .header("Authorization", "Bearer " + token).DELETE().build();
+        assertThat(HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isBetween(200, 204);
+
+        Number rows = (Number) em.createNativeQuery("select count(*) from users where user_id = :id")
+                .setParameter("id", id).getSingleResult();
+        assertThat(rows.intValue()).isZero();
+        assertThat(get(PATH, token).statusCode()).isEqualTo(401);
     }
 }

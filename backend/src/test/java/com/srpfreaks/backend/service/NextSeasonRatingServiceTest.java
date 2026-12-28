@@ -62,7 +62,7 @@ class NextSeasonRatingServiceTest {
     @BeforeEach
     void setUp() {
         skillService = new SkillService(settings, tables, tiers, mapper);
-        service = new NextSeasonRatingService(skillService, users);
+        service = new NextSeasonRatingService(skillService, new TesterAccessPolicy(users));
         String[][] values = {{"pivot", "6.0"}, {"high_slope", "5"}, {"high_offset", "15"}, {"low_slope", "10"},
                 {"low_offset", "45"}, {"cap_rate", "80"}, {"max_rate", "95"}, {"bonus", "3.2"},
                 {"score_multiplier", "20"}, {"list_single", "15"}, {"list_other", "25"},
@@ -277,7 +277,7 @@ class NextSeasonRatingServiceTest {
     }
 
     @Test
-    void DB의_역할이_USER이거나_차단됐거나_없으면_403이고_기록을_읽지_않는다() {
+    void 테스터가_아닌_USER이거나_차단됐거나_없으면_403이고_기록을_읽지_않는다() {
         actor(Role.USER);
         assertThatThrownBy(() -> service.preview(ACTOR)).isInstanceOf(ApiException.class);
 

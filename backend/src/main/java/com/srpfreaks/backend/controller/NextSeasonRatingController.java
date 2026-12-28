@@ -11,16 +11,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 다음 시즌 레이팅 미리보기 API(D131, ROOT·ADMIN). 읽기 전용이라 감사 로그를 남기지 않는다.
+ * 다음 시즌 레이팅 미리보기 API(D131, D132로 테스터에게도 연다). 읽기 전용이라 감사 로그를 남기지 않는다.
  *
  * 대상은 토큰의 본인뿐이다. 유저 id를 받는 파라미터를 두지 않아 다른 사람의 기록을 볼 길이 없다.
- * 권한은 세 겹이다: 주소 규칙(/api/v1/admin/**), 이 클래스의 @PreAuthorize, 서비스의 DB 역할 확인.
+ * 여기서는 로그인만 확인한다. 테스터인지는 역할로 알 수 없어서 서비스가 TesterAccessPolicy로 판단한다(아니면 403).
  */
 @RestController
-@RequestMapping("/api/v1/admin/next-season-rating")
+@RequestMapping("/api/v1/next-season-rating")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
-public class NextSeasonRatingAdminController {
+@PreAuthorize("isAuthenticated()")
+public class NextSeasonRatingController {
 
     private final NextSeasonRatingService nextSeasonRatingService;
 

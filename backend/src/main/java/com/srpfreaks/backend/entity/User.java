@@ -89,6 +89,13 @@ public class User extends BaseTimeEntity {
     @Column(name = "tier_notify_cursor")
     private Long tierNotifyCursor;
 
+    /**
+     * 시험 기능을 쓸 수 있는 유저인지(D132). 역할이 아니라 표시이고, ROOT가 켜고 끈다. 기본 꺼짐.
+     * 쓸 수 있는지의 판단은 이 값을 직접 보지 말고 TesterAccessPolicy에 맡긴다(ADMIN 이상도 쓸 수 있고 차단된 유저는 못 쓴다).
+     */
+    @Column(name = "tester", nullable = false)
+    private boolean tester;
+
     private User(String googleSub, String email, String nickname, Role role) {
         this.googleSub = googleSub;
         this.email = email;
@@ -170,6 +177,16 @@ public class User extends BaseTimeEntity {
             throw new IllegalArgumentException("권한은 비워 둘 수 없습니다.");
         }
         this.role = role;
+    }
+
+    /** 테스터로 지정한다(D132). */
+    public void grantTester() {
+        this.tester = true;
+    }
+
+    /** 테스터 지정을 해제한다(D132). */
+    public void revokeTester() {
+        this.tester = false;
     }
 
     public void block() {

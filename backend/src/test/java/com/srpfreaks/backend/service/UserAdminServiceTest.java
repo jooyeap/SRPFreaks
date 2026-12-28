@@ -212,4 +212,82 @@ class UserAdminServiceTest {
         assertThatThrownBy(() -> service.changeStatus(1L, 99L, UserStatus.BLOCKED))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
     }
+
+    // ---- 테스터 지정/해제 (D132)
+
+    private void assertTesterRejected(Long userId, boolean tester, ErrorCode expected) {
+        assertThatThrownBy(() -> service.changeTester(1L, userId, tester))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getErrorCode()).isEqualTo(expected));
+        verify(auditLogRepository, never()).save(any(AuditLog.class));
+    }
+
+    @Test
+    void 테스터로_지정하면_역할은_그대로이고_감사_로그를_남긴다() {
+        assertThat(member.isTester()).isFalse();   // 처음에는 꺼져 있다
+
+        AdminUserResponse response = service.changeTester(1L, 2L, true);
+
+        assertThat(response.tester()).isTrue();
+        assertThat(response.role()).isEqualTo(Role.USER);
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(captor.capture());
+        AuditLog log = captor.getValue();
+        assertThat(log.getAction()).isEqualTo("TESTER_GRANT");
+        assertThat(log.getTargetId()).isEqualTo("2");
+        assertThat(log.getDetail()).containsEntry("before", false).containsEntry("after", true);
+        assertThat(log.getDetail().toString()).doesNotContain("@");
+    }
+
+    @Test
+    void 테스터를_해제하면_해제_로그를_남긴다() {
+        member.grantTester();
+
+        assertThat(service.changeTester(1L, 2L, false).tester()).isFalse();
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogRepository).save(captor.capture());
+        assertThat(captor.getValue().getAction()).isEqualTo("TESTER_REVOKE");
+    }
+
+    @Test
+    void ROOT는_스스로를_포함해_테스터로_바꿀_수_없다() {
+        assertTesterRejected(1L, true, ErrorCode.FORBIDDEN);
+        assertThat(root.isTester()).isFalse();
+    }
+
+    @Test
+    void ADMIN과_차단된_유저는_새로_지정할_수_없다() {
+        member.changeRole(Role.ADMIN);
+        assertTesterRejected(2L, true, ErrorCode.BAD_REQUEST);
+
+        member.changeRole(Role.USER);
+        member.block();
+        assertTesterRejected(2L, true, ErrorCode.BAD_REQUEST);
+        assertThat(member.isTester()).isFalse();
+    }
+
+    @Test
+    void 지정된_뒤_차단되거나_ADMIN이_된_유저도_해제할_수_있다() {
+        member.grantTester();
+        member.block();
+        assertThat(service.changeTester(1L, 2L, false).tester()).isFalse();
+
+        member.activate();
+        member.grantTester();
+        member.changeRole(Role.ADMIN);
+        assertThat(service.changeTester(1L, 2L, false).tester()).isFalse();
+    }
+
+    @Test
+    void 이미_같은_테스터_상태면_로그를_남기지_않는다() {
+        service.changeTester(1L, 2L, false);
+
+        verify(auditLogRepository, never()).save(any(AuditLog.class));
+    }
+
+    @Test
+    void 없는_사용자의_테스터_지정은_404다() {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertTesterRejected(99L, true, ErrorCode.NOT_FOUND);
+    }
 }
