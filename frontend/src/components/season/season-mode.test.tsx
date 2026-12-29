@@ -246,8 +246,10 @@ describe("모드의 마이페이지", () => {
     const other = screen.getByRole("region", { name: "복합·이중·삼중" });
     expect(other).toHaveTextContent("1/25");
     expect(within(other).getByText("230.00")).toHaveAttribute("data-tier", "HSB");
-    // 지금 시즌 값만 있는 도구와 저장은 없다
-    for (const name of [/목표 추산/, /예상 값/, /카드 이미지/, "저장"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    // 지금 시즌 값만 있는 도구와 저장은 없고, 카드 이미지는 다음 시즌 값으로 그린다
+    for (const name of [/목표 추산/, /예상 값/, "저장"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByRole("button", { name: "카드 이미지" })).toBeInTheDocument();
+    expect(screen.getByText("저장, 목표 추산, 예상 값은 다음 시즌 기준으로 준비 중입니다.")).toBeInTheDocument();
     expect(called("/skills/me")).toBe(false);
   });
 

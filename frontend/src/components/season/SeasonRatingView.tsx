@@ -7,6 +7,7 @@ import { ErrorRetry } from "@/components/ErrorRetry";
 import { RatingGroup } from "@/components/rating/RatingGroup";
 import { RATING_PANEL_ID, RatingTabs, ratingTabId } from "@/components/rating/RatingTabs";
 import { ScrollTopButton } from "@/components/ScrollTopButton";
+import { SeasonCardButton } from "@/components/season/SeasonCardButton";
 import { SeasonCandidates } from "@/components/season/SeasonCandidates";
 import { SeasonPending } from "@/components/season/SeasonPending";
 import { SeasonRatingSummary } from "@/components/season/SeasonRatingSummary";
@@ -76,8 +77,11 @@ function Lists({ data }: { data: NextSeasonRatingResponse }) {
   const t = useTranslations();
   return (
     <>
-      {/* 저장 줄과 도구 칩 셋은 지금 시즌 값이라 숨기고 이유를 한 줄로 알린다 */}
-      <p className="break-keep px-1 text-xs text-fg-sub">{t("Season.toolsPending")}</p>
+      {/* 저장 줄과 도구 칩 둘(목표 추산, 예상 값)은 지금 시즌 값이라 숨기고 이유를 한 줄로 알린다. 카드 이미지는 다음 시즌 값으로 그린다 */}
+      <div className="flex items-center gap-3">
+        <p className="min-w-0 flex-1 break-keep px-1 text-xs text-fg-sub">{t("Season.toolsPending")}</p>
+        <SeasonCardButton data={data} />
+      </div>
       {data.next.chartCount === 0 ? (
         <p className="text-sm text-fg-sub">
           {t("Rating.noRatedRecords")}{" "}

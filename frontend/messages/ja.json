@@ -1999,6 +1999,8 @@
   "RatingCard": {
     "title": "SRN+ レーティング",
     "sectionSingle": "単色 {n}曲",
+    "sectionCompositeSingle": "複合(単色) {n}曲",
+    "songCount": "{n}曲",
     "sectionOther": "複合・二色・三色 {n}曲",
     "footer": "非公式ファンプロジェクト · KONAMIとは無関係",
     "open": "カード画像を保存",
@@ -2675,7 +2677,7 @@
     "bannerTag": "試験",
     "leave": "今のシーズンへ",
     "pending": "次シーズン基準は準備中です。画面上の「今のシーズンへ」を押すと、今のシーズンの値を見られます。",
-    "toolsPending": "保存、目標推定、予想値、カード画像は次シーズン基準で準備中です。",
+    "toolsPending": "保存、目標推定、予想値は次シーズン基準で準備中です。",
     "changeTitle": "レーティングの変化",
     "emptyCompositeSingle": "属性が複合(単色)の譜面の記録がまだありません。",
     "currentChip": "今のシーズン",

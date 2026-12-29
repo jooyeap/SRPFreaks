@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useOptionalUser } from "@/components/AuthProvider";
+import type { Translator } from "@/i18n/translator";
 import type { SkillResponse } from "@/lib/api-types";
-import { buildCardModel, CARD_LAYOUTS, cardFileName, type CardLayout } from "@/lib/rating-card";
+import { buildCardModel, CARD_LAYOUTS, cardFileName, type CardLayout, type CardOptions } from "@/lib/rating-card";
 import { renderRatingCard } from "@/lib/rating-card-draw";
 import { useJackets } from "@/lib/jackets";
 import { useHistoryClose } from "@/lib/use-history-close";
@@ -17,13 +18,22 @@ import { useExitPresence, type ExitPresence, ownEvent } from "@/lib/use-exit-pre
  * 저장은 `toBlob` + 임시 <a download> 클릭이다. iOS Safari처럼 download가 안 먹는 브라우저를 위해 "이미지를 길게 눌러 저장" 안내를 둔다.
  */
 export function RatingCardButton({ skill, className, label }: { skill: SkillResponse; className?: string; label?: string }) {
+  const render = useCallback<CardRenderer>((layout, t, options) => renderRatingCard(buildCardModel(layout, skill, t, options)), [skill]);
+  if (skill.single.length + skill.other.length === 0) {
+    return null;
+  }
+  return <CardImageButton render={render} className={className} label={label} />;
+}
+
+/** 고른 배치와 옵션으로 카드를 그린다. 값이 같으면 같은 함수여야 한다(바뀌면 다시 그린다). */
+export type CardRenderer = (layout: CardLayout, t: Translator, options: CardOptions) => Promise<HTMLCanvasElement>;
+
+/** 버튼과 창. 무엇을 그리는지만 다르고 지금 시즌 카드와 다음 시즌 모드의 카드(D133)가 함께 쓴다. */
+export function CardImageButton({ render, className, label }: { render: CardRenderer; className?: string; label?: string }) {
   const t = useTranslations("RatingCard");
   const [open, setOpen] = useState(false);
   // 닫힘 모션(D82, 모션 PR 4): 닫아도 나가는 모션이 끝날 때까지 창을 남긴다(Hook은 early return 앞에서 부른다)
   const exit = useExitPresence(open, { onRequestClose: () => setOpen(false) });
-  if (skill.single.length + skill.other.length === 0) {
-    return null;
-  }
   return (
     <>
       <button
@@ -33,7 +43,7 @@ export function RatingCardButton({ skill, className, label }: { skill: SkillResp
       >
         {label ?? t("open")}
       </button>
-      {exit.present ? <RatingCardDialog skill={skill} open={open} dialogProps={exit.dialogProps} onClose={() => setOpen(false)} /> : null}
+      {exit.present ? <RatingCardDialog render={render} open={open} dialogProps={exit.dialogProps} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -41,12 +51,12 @@ export function RatingCardButton({ skill, className, label }: { skill: SkillResp
 type Status = "preparing" | "ready" | "failed";
 
 function RatingCardDialog({
-  skill,
+  render,
   open,
   dialogProps,
   onClose,
 }: {
-  skill: SkillResponse;
+  render: CardRenderer;
   open: boolean;
   dialogProps: ExitPresence["dialogProps"];
   onClose: () => void;
@@ -88,8 +98,7 @@ function RatingCardDialog({
   useEffect(() => {
     let cancelled = false;
     // 재킷(D54): 화면에 재킷이 보이는 설정일 때만 카드에도 그린다
-    const model = buildCardModel(layout, skill, translate, { nickname, now, jacketUrlOf: jacketsVisible ? jacketUrlOf : undefined });
-    renderRatingCard(model)
+    render(layout, translate, { nickname, now, jacketUrlOf: jacketsVisible ? jacketUrlOf : undefined })
       .then((canvas) => {
         if (cancelled) return;
         canvasRef.current = canvas;
@@ -101,7 +110,7 @@ function RatingCardDialog({
     return () => {
       cancelled = true;
     };
-  }, [key, layout, nickname, skill, now, translate, jacketsVisible, jacketUrlOf]);
+  }, [key, layout, nickname, render, now, translate, jacketsVisible, jacketUrlOf]);
 
   function download() {
     const canvas = canvasRef.current;

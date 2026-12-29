@@ -77,9 +77,9 @@ export function tierStyleOf(key: string): CardTierStyle {
   return TIER_STYLES[key] ?? TIER_STYLES.WHITE;
 }
 
-/** 곡 하나의 점수가 속한 티어 색 (lib/chart-tier.ts의 "곡 점수 ≥ 티어 최소 점수 ÷ 40" 규칙). */
-export function songScoreStyle(score: number): CardTierStyle {
-  return tierStyleOf(chartTier(score).key);
+/** 곡 하나의 점수가 속한 티어 색 (lib/chart-tier.ts의 "곡 점수 ≥ 티어 최소 점수 ÷ 곡 수" 규칙). 곡 수를 생략하면 지금 시즌의 40이다. */
+export function songScoreStyle(score: number, chartCount?: number): CardTierStyle {
+  return tierStyleOf(chartTier(score, chartCount).key);
 }
 
 /** 달성 단계 글자색(다크 테마의 `--stage-*-text`). */
@@ -213,7 +213,10 @@ export interface CardModel {
 
 /** 단계별 곡 수 (머리글 오른쪽에 EXC / FC / SS / S+ / S로 보인다). 레이팅 목록 40곡 전체가 대상이다. */
 export function stageCounts(skill: SkillResponse): CardCountView[] {
-  const entries = [...skill.single, ...skill.other];
+  return countStages([...skill.single, ...skill.other]);
+}
+
+export function countStages(entries: readonly { stage: AchievementStage }[]): CardCountView[] {
   return (["EXC", "FC", "SS", "S+", "S"] as const).map((stage) => ({
     label: stage,
     count: entries.filter((entry) => entry.stage === stage).length,
@@ -289,11 +292,13 @@ export function accentColor(tier: CardTierStyle): string {
   return [...tier.stops].sort((a, b) => luminance(b) - luminance(a))[0];
 }
 
-function tileView(
-  entry: SkillEntryResponse,
+/** 채보 하나 → 카드에 쓸 글자와 색. 다음 시즌 카드(lib/season-card.ts)도 쓰며, 그때는 점수 색의 기준 곡 수(50)를 넘긴다. */
+export function tileView(
+  entry: Omit<SkillEntryResponse, "value">,
   box: { x: number; y: number; w: number; h: number },
   t: Translator,
   options: CardOptions,
+  chartCount?: number,
 ): CardTileView {
   const jacket = options.jacketUrlOf !== undefined;
   const scoreText = formatScore(entry.score);
@@ -314,7 +319,7 @@ function tileView(
     scoreText,
     scoreIntText: dot < 0 ? scoreText : scoreText.slice(0, dot),
     scoreDecText: dot < 0 ? "" : scoreText.slice(dot),
-    tier: songScoreStyle(entry.score),
+    tier: songScoreStyle(entry.score, chartCount),
   };
 }
 
