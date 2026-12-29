@@ -219,6 +219,32 @@ export const SEASON_GROUP_TITLES = {
   OTHER: "Rating.groupOther",
 } as const satisfies Record<NextSeasonGroupKey, MessageKey>;
 
+/**
+ * 상단 카드와 카드 이미지의 두 칸(D133): 단일과 복합(단일)을 한 칸으로 더한다. 정원이 따로인 것은 아래 목록에서만 나눠 보인다.
+ */
+export const SEASON_SUMMARY_PARTS = {
+  single: { labelKey: "Rating.groupSingles", groups: ["SINGLE", "COMPOSITE_SINGLE"] },
+  other: { labelKey: "Rating.groupOther", groups: ["OTHER"] },
+} as const satisfies Record<string, { labelKey: MessageKey; groups: readonly NextSeasonGroupKey[] }>;
+
+export interface SeasonSummaryPart {
+  key: keyof typeof SEASON_SUMMARY_PARTS;
+  score: number;
+  /** 채운 곡 수와 정원 */
+  count: number;
+  limit: number;
+}
+
+/** 두 칸의 값. 서버가 준 그룹 값을 더하기만 한다. */
+export function seasonSummaryParts(groups: readonly NextSeasonGroup[]): SeasonSummaryPart[] {
+  return (["single", "other"] as const).map((key) => {
+    const keys: readonly NextSeasonGroupKey[] = SEASON_SUMMARY_PARTS[key].groups;
+    const mine = groups.filter((group) => keys.includes(group.key));
+    const sum = (of: (group: NextSeasonGroup) => number) => mine.reduce((total, group) => total + of(group), 0);
+    return { key, score: sum((g) => g.score), count: sum((g) => g.items.length), limit: sum((g) => g.limit) };
+  });
+}
+
 export type NextSeasonTab = "single" | "other";
 
 /**

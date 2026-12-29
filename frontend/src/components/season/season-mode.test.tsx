@@ -196,7 +196,7 @@ describe("다음 시즌 모드 켜고 끄기 (D133)", () => {
 });
 
 describe("모드의 홈", () => {
-  it("총점·티어·소계 2개(단일은 복합(단일)과 합산)가 다음 시즌 값이고, 지금 시즌 값은 요청하지도 보이지도 않는다", async () => {
+  it("총점·티어·두 칸(단일은 복합(단일)과 합산)이 다음 시즌 값이고, 지금 시즌 값은 요청하지도 보이지도 않는다", async () => {
     enterSeasonMode(7);
     localStorage.setItem("srp.playResult.start.7", JSON.stringify({ version: 1, userId: 7, startedAt: 1, totalScore: 1, tier: currentSkill.tier, charts: {}, scores: {} }));
     serve(seasonUser());
@@ -204,7 +204,7 @@ describe("모드의 홈", () => {
     const card = await screen.findByRole("region", { name: "내 레이팅" });
     expect(card).toHaveAttribute("data-tier", "SIX_FINGERS");
     expect(card).toHaveTextContent("10181.56");
-    expect(card).toHaveTextContent("단일·복합(단일) 5060.90복합·이중·삼중 5120.66");
+    expect(card).toHaveTextContent("단일·복합(단일) 2/255060.90복합·이중·삼중 1/255120.66");
     expect(card).toHaveTextContent("Mutant까지 318.44");
     expect(called("snapshot")).toBe(false);
     expect(urls().some((url) => url.endsWith("/skills/me"))).toBe(false);

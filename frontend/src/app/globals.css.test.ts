@@ -49,6 +49,18 @@ describe("globals.css 컨트롤 테두리(--ctl-line)", () => {
   });
 });
 
+describe("다음 시즌 레이팅 카드의 비율 막대 색(--split-*, D133)", () => {
+  for (const [name, selector] of [["다크", ":root {"], ["라이트(직접 선택)", ':root[data-theme="light"] {'], ["라이트(시스템)", ":root:not([data-theme]) {"]]) {
+    it(`${name}: 두 색이 다르고 카드와 칸 바탕에서 대비 3:1 이상이다`, () => {
+      const vars = varsOf(selector);
+      expect(vars["--split-single"]).not.toBe(vars["--split-other"]);
+      for (const color of ["--split-single", "--split-other"]) {
+        for (const bg of ["--card", "--page"]) expect(contrast(vars[color], vars[bg]), `${color} on ${bg}`).toBeGreaterThanOrEqual(3);
+      }
+    });
+  }
+});
+
 describe("globals.css 포커스 링", () => {
   it(":focus-visible 전역 규칙이 @layer base 안에 있다 (Tailwind 유틸리티의 outline-none이 이길 수 있게)", () => {
     const layerStart = css.indexOf("@layer base {");

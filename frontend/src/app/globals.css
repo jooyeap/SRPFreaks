@@ -46,6 +46,8 @@
   --done: #4ade80; --done-text: #86efac;
   /* 라이벌 막대(승)의 바탕. 열세(--weak-tint)와 짝 */
   --done-tint: rgb(74 222 128 / 0.14);
+  /* 다음 시즌 레이팅 카드의 비율 막대와 칸 이름 앞 네모(D133): 단일·복합(단일) / 복합·이중·삼중. 이름과 합산이 글자로 같이 있다 */
+  --split-single: #7dd3fc; --split-other: #fda4af;
 
   /* 단계 (docs/DESIGN-UI.md 2·4장). bar = 행 막대, text = 달성률 숫자, name = 곡명(EXC/FC만 다름), tint = 행 배경 틴트 */
   --stage-chip-fg: #10131a;
@@ -112,6 +114,7 @@
   --danger: #b91c1c;
   --done: #16a34a; --done-text: #15803d;
   --done-tint: rgb(22 163 74 / 0.10);
+  --split-single: #0284c7; --split-other: #e11d48;
   /* 라이트에서는 난이도 색(연한 파스텔)이 흰 배경에서 글자로 읽히지 않아 더 진한 글자색을 따로 둔다 */
   --diff-text-bas: #166534; --diff-text-adv: #854d0e; --diff-text-ext: #b91c1c; --diff-text-mas: #6d28d9;
 
@@ -159,6 +162,7 @@
     --danger: #b91c1c;
   --done: #16a34a; --done-text: #15803d;
   --done-tint: rgb(22 163 74 / 0.10);
+  --split-single: #0284c7; --split-other: #e11d48;
     --diff-text-bas: #166534; --diff-text-adv: #854d0e; --diff-text-ext: #b91c1c; --diff-text-mas: #6d28d9;
 
     --stage-s-bar: #16a34a; --stage-s-text: #147638;
@@ -204,6 +208,8 @@
   --color-done: var(--done);
   --color-done-text: var(--done-text);
   --color-done-tint: var(--done-tint);
+  --color-split-single: var(--split-single);
+  --color-split-other: var(--split-other);
   --color-weak: var(--weak-line);
   --color-weak-text: var(--weak-text);
   --color-weak-tint: var(--weak-tint);
