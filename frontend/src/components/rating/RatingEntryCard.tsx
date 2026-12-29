@@ -60,7 +60,8 @@ export function RatingEntryCard<T extends Omit<SkillEntryResponse, "value">>({
             <span
               title={patternText}
               data-testid="pattern-chip"
-              className="absolute -left-1.5 -top-[5px] z-[1] max-w-[84px] truncate whitespace-nowrap rounded-[7px] border border-ctl bg-page px-[5px] text-[10px] font-semibold leading-[15px] text-fg shadow-sm"
+              // 다음 시즌 목록은 `複合(単色)`가 한 구역이라 늘 보인다. 360px 미만에서 곡명에 닿지 않게 칩 안쪽 여백만 줄인다
+              className={`absolute -left-1.5 -top-[5px] z-[1] max-w-[84px] truncate whitespace-nowrap rounded-[7px] border border-ctl bg-page px-[5px] text-[10px] font-semibold leading-[15px] text-fg shadow-sm ${chartCount === RATED_CHART_COUNT ? "" : "max-[359px]:px-[3px]"}`}
             >
               {patternText}
             </span>
