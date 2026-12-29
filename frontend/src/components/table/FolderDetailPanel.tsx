@@ -9,6 +9,7 @@ import { groupAverage } from "@/lib/difficulty-table";
 import { splitByPattern } from "@/lib/folder-pattern-stats";
 import { formatTier } from "@/lib/format";
 import { patternLabel } from "@/lib/chart-labels";
+import { useSeasonMode } from "@/lib/season-mode";
 import { useTranslations } from "next-intl";
 
 /**
@@ -31,6 +32,7 @@ export function FolderDetailPanel({
   showThreshold: boolean;
 }) {
   const t = useTranslations();
+  const seasonOn = useSeasonMode(); // 임계 안내는 지금 시즌 목록으로 계산한다(D133)
   const title = t("Progress.sectionAria", { name: formatTier(group.tier, t) });
   const parts = splitByPattern(group);
   return (
@@ -79,7 +81,7 @@ export function FolderDetailPanel({
       </section>
 
       {/* 이 구간을 몇 % 이상 치면 내 레이팅에 반영되는지(로그인했을 때만, 홈 진행도 카드 안내와 같은 계산) */}
-      {showThreshold && rawGroup.tier !== null ? <FolderThresholdNote userId={userId} tier={rawGroup.tier} entries={rawGroup.entries} /> : null}
+      {showThreshold && !seasonOn && rawGroup.tier !== null ? <FolderThresholdNote userId={userId} tier={rawGroup.tier} entries={rawGroup.entries} /> : null}
     </div>
   );
 }

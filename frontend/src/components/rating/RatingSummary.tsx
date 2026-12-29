@@ -2,7 +2,7 @@ import { BarFill } from "@/components/BarFill";
 import { TierBadge } from "@/components/rating/TierBadge";
 import { ValueSwap } from "@/components/ValueSwap";
 import { formatScore } from "@/lib/format";
-import type { SkillResponse } from "@/lib/api-types";
+import type { PlayerTierResponse, SkillResponse } from "@/lib/api-types";
 import { tierProgress } from "@/lib/rating";
 import { useTranslations } from "next-intl";
 
@@ -13,31 +13,51 @@ import { useTranslations } from "next-intl";
  * 티어 배지는 TierBadge다: 10,000 이상 4티어(D87)는 검정 금속 칩(알약/육각), 그 아래는 예전 칩.
  */
 export function RatingSummary({ skill }: { skill: SkillResponse }) {
+  return (
+    <RatingSummaryCard
+      totalScore={skill.totalScore}
+      tier={skill.tier}
+      parts={[
+        { labelKey: "Rating.labelSingle", score: skill.singleScore },
+        { labelKey: "Rating.labelOther", score: skill.otherScore },
+      ]}
+    />
+  );
+}
+
+/** 카드의 모양. 지금 시즌(소계 2개)과 다음 시즌 모드(소계 3개, D133)가 함께 쓴다. 값은 모두 서버가 준 것이다. */
+export function RatingSummaryCard({
+  totalScore,
+  tier,
+  parts,
+}: {
+  totalScore: number;
+  /** 구간표가 비어 있으면 null(다음 시즌 응답). 배지와 진행 막대를 그리지 않는다 */
+  tier: PlayerTierResponse | null;
+  parts: readonly { labelKey: "Rating.labelSingle" | "Rating.labelCompositeSingle" | "Rating.labelOther"; score: number }[];
+}) {
   const t = useTranslations();
-  const progress = tierProgress(skill.totalScore, skill.tier);
+  const progress = tier ? tierProgress(totalScore, tier) : null;
   return (
     <section
       aria-label={t("Rating.mine")}
-      data-tier={skill.tier.key}
+      data-tier={tier?.key}
       className="tier-card flex flex-col gap-3 rounded-2xl bg-card p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs text-fg-dim">{t("Rating.summaryTitle")}</p>
-          <ValueSwap as="div" value={skill.totalScore}>
-            <p className="tier-score font-num text-3xl font-bold">{formatScore(skill.totalScore)}</p>
+          <ValueSwap as="div" value={totalScore}>
+            <p className={`${tier ? "tier-score" : "text-fg"} font-num text-3xl font-bold`}>{formatScore(totalScore)}</p>
           </ValueSwap>
         </div>
-        <TierBadge tier={skill.tier} />
+        {tier ? <TierBadge tier={tier} /> : null}
       </div>
 
       <p className="flex flex-wrap gap-x-4 text-sm text-fg-sub">
-        <span>
-          {t.rich("Rating.labelSingle", { n: (c) => <span className="font-num text-fg">{c}</span>, score: formatScore(skill.singleScore) })}
-        </span>
-        <span>
-          {t.rich("Rating.labelOther", { n: (c) => <span className="font-num text-fg">{c}</span>, score: formatScore(skill.otherScore) })}
-        </span>
+        {parts.map((part) => (
+          <span key={part.labelKey}>{t.rich(part.labelKey, { n: (c) => <span className="font-num text-fg">{c}</span>, score: formatScore(part.score) })}</span>
+        ))}
       </p>
 
       {progress ? (
@@ -56,9 +76,9 @@ export function RatingSummary({ skill }: { skill: SkillResponse }) {
             {t.rich("Rating.untilText", { n: (c) => <span className="font-num text-fg">{c}</span>, name: progress.nextDisplayName, score: formatScore(progress.remaining) })}
           </p>
         </div>
-      ) : (
+      ) : tier ? (
         <p className="text-sm font-semibold text-fg">{t("Rating.topTier")}</p>
-      )}
+      ) : null}
     </section>
   );
 }

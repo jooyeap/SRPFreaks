@@ -4,7 +4,7 @@ import { SongJacket } from "@/components/SongJacket";
 import { useJackets } from "@/lib/jackets";
 import { ChartBadge } from "@/components/table/Badges";
 import { StageRatePill } from "@/components/table/StageRatePill";
-import { chartTierAttrs } from "@/lib/chart-tier";
+import { chartTierAttrs, RATED_CHART_COUNT } from "@/lib/chart-tier";
 import { patternLabel } from "@/lib/chart-labels";
 import { EMPTY_MARK, formatScore, formatTier } from "@/lib/format";
 import type { SkillEntryResponse } from "@/lib/api-types";
@@ -15,19 +15,23 @@ import { useTranslations } from "next-intl";
  * 모든 채보는 기록이 있으므로 단계가 항상 있다. 모든 단계(C~EXC)에 왼쪽 4px 띠와 배경 틴트를 단계 색으로 주고,
  * FC/EXC는 곡명 색도 바꾼다 (서열표 행과 같은 규칙. 예전에는 FC/EXC만 효과가 있었다).
  */
-export function RatingEntryCard({
+export function RatingEntryCard<T extends Omit<SkillEntryResponse, "value">>({
   entry,
   onDelete,
   footer,
   leading,
+  chartCount = RATED_CHART_COUNT,
 }: {
-  entry: SkillEntryResponse;
+  /** 지금 시즌의 V(value)는 쓰지 않는다. 그래서 다음 시즌 목록의 항목도 그대로 받는다 */
+  entry: T;
+  /** 점수 색의 기준이 되는 레이팅 곡 수. 다음 시즌 점수는 50으로 넘긴다(D133) */
+  chartCount?: number;
   /** 있으면 카드 맨 왼쪽(띠 바로 오른쪽)에 그린다. 후보곡 탭의 순위 번호(D112). 레이팅 목록은 넘기지 않는다. */
   leading?: ReactNode;
   /** 있으면 오른쪽 칸 맨 아래(달성률 알약 아래)에 그린다. 후보곡 탭의 `보더까지 N점`(D112)에 쓴다. 레이팅 목록은 넘기지 않는다. */
   footer?: ReactNode;
   /** 있으면 `삭제` 버튼을 그린다(관리자가 남의 기록을 지울 때만, D29). 카드 전체를 덮는 링크보다 위(z-10)에 둔다. */
-  onDelete?: (entry: SkillEntryResponse) => void;
+  onDelete?: (entry: T) => void;
 }) {
   const t = useTranslations();
   const nameAccent = entry.stage === "FC" || entry.stage === "EXC";
@@ -41,7 +45,7 @@ export function RatingEntryCard({
       className="stage-tint relative flex items-center gap-3 overflow-hidden rounded-2xl border border-line bg-card py-2 pl-4 pr-3 max-[359px]:gap-2 max-[359px]:pl-3 max-[359px]:pr-2"
     >
       {/* 왼쪽 띠는 점수의 플레이어 티어 색 하나다(상수표 칸과 같은 색, lib/chart-tier.ts). 색만으로 전달하지 않는다: 점수 숫자가 오른쪽에 있다 */}
-      <span {...chartTierAttrs(entry.score)} className="tier-bar tier-bar-v absolute inset-y-0 left-0 w-1.5" aria-hidden="true" />
+      <span {...chartTierAttrs(entry.score, chartCount)} className="tier-bar tier-bar-v absolute inset-y-0 left-0 w-1.5" aria-hidden="true" />
       {leading}
       {/* 재킷(D54): 52px 둥근 썸네일을 카드 가운데에, 띠와 여백을 두고 둔다(360px 미만 44px). 보일 때는 곡명을 13px 한 줄로 줄인다 */}
       {/* 속성은 재킷이 보일 때 재킷 왼쪽 위 모서리 칩으로 옮긴다(2026-11-08): 정보 줄에 두면 일본어 `複合(単色)`가 중간 칸(약 150px)에 안 들어가 그 줄만 꺾이고 카드가 커졌다.
@@ -97,7 +101,7 @@ export function RatingEntryCard({
       {/* 오른쪽: 점수(위) / `[SS | 95.75]` 랭크·달성률 알약(아래). 서열표 줄의 오른쪽 칸과 같은 모양이다(2026-11-02, 시안 `레이팅 카드 알약 통일` A) */}
       <div className={`flex flex-col items-end gap-1 ${footer ? "max-[359px]:shrink-0" : "shrink-0"}`}>
         {/* 곡 점수는 플레이어 티어 색 글자다(lib/chart-tier.ts). 숫자가 그대로 보이므로 색만으로 전달하지 않는다. 하수봉 기준을 넘으면 빛이 더해진다 */}
-        <p {...chartTierAttrs(entry.score)} className="tier-score font-num pr-1 text-lg font-semibold leading-6 tabular-nums">
+        <p {...chartTierAttrs(entry.score, chartCount)} className="tier-score font-num pr-1 text-lg font-semibold leading-6 tabular-nums">
           {formatScore(entry.score)}
         </p>
         <StageRatePill stage={entry.stage} rate={entry.achievementRate} align="end" />

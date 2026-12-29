@@ -69,16 +69,16 @@ export interface GuideRow {
   cells: { rate: number; score: number }[];
 }
 
-/** 상수표 행들(높은 난이도 먼저). score는 정수로 반올림한 표시값이다. */
-export function guideRows(c: RatingCoefficients = DEFAULT_COEFFICIENTS): GuideRow[] {
+/** 상수표 행들(높은 난이도 먼저). score는 정수로 반올림한 표시값이다. 다음 시즌 표는 곡 점수 계산(scoreOf)만 바꿔 쓴다(next-season-guide.ts). */
+export function guideRows(scoreOf: (tenths: number, rate: number) => number = chartScore): GuideRow[] {
   const rows: GuideRow[] = [];
   for (let tenths = GUIDE_TIER_MAX; tenths >= GUIDE_TIER_MIN; tenths--) {
-    const r = ratingConstant(tenths, c);
+    const r = ratingConstant(tenths);
     rows.push({
       tier: (tenths / 10).toFixed(1),
       constant: Number.isInteger(r) ? String(r) : r.toFixed(1),
       // 1e-9: 15.5처럼 정확히 .5인 값이 부동소수 때문에 내림되는 것을 막는다
-      cells: GUIDE_RATES.map((rate) => ({ rate, score: Math.round(chartScore(tenths, rate, c) + 1e-9) })),
+      cells: GUIDE_RATES.map((rate) => ({ rate, score: Math.round(scoreOf(tenths, rate) + 1e-9) })),
     });
   }
   return rows;

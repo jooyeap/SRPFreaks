@@ -17,6 +17,7 @@ import { ChartBadge } from "@/components/table/Badges";
 import { StageRatePill } from "@/components/table/StageRatePill";
 import { ApiError } from "@/lib/api";
 import { patternLabel } from "@/lib/chart-labels";
+import { chartTierAttrs } from "@/lib/chart-tier";
 import { formatScore, formatTier } from "@/lib/format";
 import { useJackets } from "@/lib/jackets";
 import {
@@ -55,7 +56,7 @@ export interface NextSeasonMoves {
  * 다음 시즌 레이팅 미리보기 (D131, 테스터와 ADMIN 이상, 시안 season-3 C안·tester-share A안).
  *
  * 지금 레이팅에는 영향이 없는 시험 화면이다. 점수와 차이는 서버 값을 그대로 보여 준다.
- * 새 점수에는 플레이어 티어 색을 입히지 않는다. 티어 색 기준은 지금 점수에 맞춘 값이라 뜻이 달라진다.
+ * 새 점수의 티어 색은 다음 시즌 곡 수(서버의 정원 50)로 나눈 기준을 쓴다(D133). 지금 기준(÷ 40)을 쓰면 뜻이 달라진다.
  * 탭은 `내 점수`와 `테스터`이고, 테스터 상세는 내 점수와 같은 본문(Body)을 쓴다.
  */
 export function NextSeasonView({
@@ -87,6 +88,10 @@ export function NextSeasonView({
         <p className="break-keep text-xs text-fg-sub">
           {t("lead")} {t("shareNote")}
         </p>
+        {/* 이 화면에서는 다음 시즌 모드가 켜져 있어 설명서의 점수표도 다음 시즌 것이다(D133) */}
+        <Link href="/guide#score-table" className="inline-flex min-h-11 items-center self-start text-[13px] font-semibold text-fg underline underline-offset-4">
+          {t("scoreTableLink")}
+        </Link>
       </div>
       {place.view === "testers" && place.userId !== null ? (
         <TesterDetail key={place.userId} viewerId={viewerId} userId={place.userId} tab={place.tab} moves={moves} />
@@ -260,7 +265,7 @@ function Body({ data, tab, onTabChange }: { data: NextSeasonRatingResponse; tab:
       </div>
 
       <p className="break-keep text-xs text-fg-sub">{t("diffNote", { percent: data.rules.comparePercent })}</p>
-      <TabList key={tab} groups={groupsOf(tab)} rules={data.rules} />
+      <TabList key={tab} groups={groupsOf(tab)} rules={data.rules} chartCount={data.next.limit} />
     </>
   );
 }
@@ -289,7 +294,7 @@ function Total({ label, summary }: { label: ReactNode; summary: NextSeasonSummar
   return (
     <div className="min-w-0">
       <p className="text-xs text-fg-sub">{label}</p>
-      <p className="font-num text-[22px] font-bold leading-[1.3] text-fg max-[359px]:text-xl">{formatTotalScore(summary.totalScore)}</p>
+      <p data-tier={summary.tier?.key} className={`${summary.tier ? "tier-score" : "text-fg"} font-num text-[22px] font-bold leading-[1.3] max-[359px]:text-xl`}>{formatTotalScore(summary.totalScore)}</p>
       {summary.tier ? <p className="text-xs text-fg-sub">{summary.tier.displayName}</p> : null}
     </div>
   );
@@ -299,19 +304,19 @@ function Total({ label, summary }: { label: ReactNode; summary: NextSeasonSummar
  * 고른 탭의 목록. 그룹이 둘이면(단일·복합(단일)) 그룹마다 제목과 목록을 나누고 순위도 1위부터 매긴다.
  * 그룹이 하나뿐인 탭은 탭 이름이 곧 그룹 이름이라 제목을 되풀이하지 않는다.
  */
-function TabList({ groups, rules }: { groups: NextSeasonGroup[]; rules: NextSeasonRules }) {
+function TabList({ groups, rules, chartCount }: { groups: NextSeasonGroup[]; rules: NextSeasonRules; chartCount: number }) {
   const tAll = useTranslations();
   return (
     <div className="flex flex-col gap-5">
       {groups.map((g) => (
-        <GroupList key={g.key} group={g} label={tAll(NEXT_SEASON_GROUP_LABELS[g.key])} showTitle={groups.length > 1} rules={rules} />
+        <GroupList key={g.key} group={g} label={tAll(NEXT_SEASON_GROUP_LABELS[g.key])} showTitle={groups.length > 1} rules={rules} chartCount={chartCount} />
       ))}
     </div>
   );
 }
 
 /** 한 그룹의 목록. 순서는 서버가 정한 점수 순이다. 모자란 칸은 한 줄로 알린다(빈 줄을 그리지 않는다). */
-function GroupList({ group, label, showTitle, rules }: { group: NextSeasonGroup; label: string; showTitle: boolean; rules: NextSeasonRules }) {
+function GroupList({ group, label, showTitle, rules, chartCount }: { group: NextSeasonGroup; label: string; showTitle: boolean; rules: NextSeasonRules; chartCount: number }) {
   const t = useTranslations("NextSeason");
   return (
     <section aria-label={label} className="flex flex-col gap-3">
@@ -325,7 +330,7 @@ function GroupList({ group, label, showTitle, rules }: { group: NextSeasonGroup;
         // items-start: PC 2열에서 한 줄을 펼쳐도 옆 줄의 카드가 같이 늘어나지 않게 한다
         <ul aria-label={t("listAria", { group: label })} className="grid gap-3 lg:grid-cols-2 lg:items-start">
           {group.items.map((item, i) => (
-            <Row key={item.songDifficultyId} item={item} rank={i + 1} rules={rules} />
+            <Row key={item.songDifficultyId} item={item} rank={i + 1} rules={rules} chartCount={chartCount} />
           ))}
         </ul>
       ) : (
@@ -343,7 +348,7 @@ function GroupList({ group, label, showTitle, rules }: { group: NextSeasonGroup;
  * 360px 미만에서는 재킷을 줄이고 화살표를 순위 아래로 옮긴다.
  * 그래야 채보 칩(약 114px)이 점수 칸과 겹치지 않는다.
  */
-function Row({ item, rank, rules }: { item: NextSeasonItem; rank: number; rules: NextSeasonRules }) {
+function Row({ item, rank, rules, chartCount }: { item: NextSeasonItem; rank: number; rules: NextSeasonRules; chartCount: number }) {
   const t = useTranslations("NextSeason");
   const tAll = useTranslations();
   const jackets = useJackets();
@@ -403,9 +408,11 @@ function Row({ item, rank, rules }: { item: NextSeasonItem; rank: number; rules:
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-0.5">
-          <p className="font-num text-lg font-bold leading-[22px] tabular-nums text-fg">
+          <p className="font-num text-lg font-bold leading-[22px] tabular-nums">
             <span className="sr-only">{t("scoreAria")} </span>
-            {formatScore(item.score)}
+            <span {...chartTierAttrs(item.score, chartCount)} className="tier-score">
+              {formatScore(item.score)}
+            </span>
           </p>
           <StageRatePill stage={item.stage} rate={item.achievementRate} align="end" />
           <p className="whitespace-nowrap text-xs text-fg-sub">{t.rich("diff", { n: num, value: formatSigned(item.diff) })}</p>

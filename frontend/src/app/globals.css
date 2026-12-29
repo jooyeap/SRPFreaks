@@ -963,3 +963,6 @@ div.motion-value-swap { display: block; }
 .rs-title-b i { color: transparent; background: var(--tier-fill); -webkit-background-clip: text; background-clip: text; }
 :root[data-theme="light"] .rs-title-b i { filter: brightness(0.6) saturate(1.5); }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) .rs-title-b i { filter: brightness(0.6) saturate(1.5); } }
+
+/* 다음 시즌 모드(D133)로 새로고침하면 로그인 확인이 끝날 때까지 지금 시즌 점수표를 감춘다. 모드를 켜지 않은 탭에는 이 속성이 없다 */
+:root[data-season-pending] .season-wait { visibility: hidden; }

@@ -1,12 +1,14 @@
 "use client";
 
 import { RatingView } from "@/components/rating/RatingView";
+import { SeasonPending } from "@/components/season/SeasonPending";
 import { MyListsTab } from "@/components/mylists/MyListsTab";
 import { SetlistTab } from "@/components/setlist/SetlistTab";
 import { AnalysisTab } from "@/components/mypage/AnalysisTab";
 import { StatsTab } from "@/components/mypage/StatsTab";
 import { RivalTab } from "@/components/rivals/RivalTab";
 import { MY_PAGE_SUB_VIEWS, MY_PAGE_TABS, hasSubViews, type MyPageState } from "@/lib/my-page";
+import { useSeasonMode } from "@/lib/season-mode";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -19,6 +21,8 @@ import { useTranslations } from "next-intl";
 export function MyPageView({ userId, state, onStateChange }: { userId: number; state: MyPageState; onStateChange: (state: MyPageState) => void }) {
   const t = useTranslations();
   const { tab } = state;
+  // 분석과 라이벌은 지금 시즌 점수로만 계산한다. 다음 시즌 모드(D133)에서는 안내로 바꾼다
+  const seasonOn = useSeasonMode();
   const subViews = MY_PAGE_SUB_VIEWS[tab];
   const tabLabelKey = MY_PAGE_TABS.find((item) => item.value === tab)?.labelKey ?? "MyPage.tabRating";
 
@@ -102,7 +106,7 @@ export function MyPageView({ userId, state, onStateChange }: { userId: number; s
       <div role="tabpanel" id="mypage-panel" key={`${tab}:${state.view ?? ""}`} aria-labelledby={`mypage-tab-${tab}`} className="motion-swap">
         {tab === "rating" ? (
           state.view === "analysis" ? (
-            <AnalysisTab userId={userId} />
+            seasonOn ? <SeasonPending /> : <AnalysisTab userId={userId} />
           ) : (
             <RatingView userId={userId} tab={state.ratingTab ?? "list"} onTabChange={(ratingTab) => onStateChange({ ...state, ratingTab })} />
           )
@@ -113,7 +117,7 @@ export function MyPageView({ userId, state, onStateChange }: { userId: number; s
             <SetlistTab userId={userId} tab={state.setlistTab ?? "mine"} onTabChange={(setlistTab) => onStateChange({ ...state, setlistTab })} />
           )
         ) : tab === "rival" ? (
-          <RivalTab userId={userId} />
+          seasonOn ? <SeasonPending /> : <RivalTab userId={userId} />
         ) : (
           <StatsTab
             userId={userId}

@@ -9,7 +9,7 @@ import type { PlayerTierResponse, SkillEntryResponse, SkillResponse } from "@/li
 import { buildStartSnapshot, type PlayRow, type PlaySettlement } from "@/lib/play-result";
 import { appendLog, readLog, readStart, writeStart } from "@/lib/play-result-store";
 
-vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user: { id: 1 } }) }));
+vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user: { id: 1 } }), useOptionalUser: () => null }));
 
 const GOLD: PlayerTierResponse = { key: "GOLD", displayName: "Gold", minScore: 9000, nextDisplayName: "Rainbow", nextMinScore: 10000 };
 const SILVER: PlayerTierResponse = { key: "SILVER", displayName: "Silver", minScore: 8000, nextDisplayName: "Gold", nextMinScore: 9000 };

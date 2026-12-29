@@ -11,15 +11,18 @@ import { countImproved, formatElapsed, formatSigned, hasUpdates, totalDelta, typ
 import { createSettlement, fetchTouchedRecords } from "@/lib/play-result-api";
 import { appendLog, clearStart, usePlayStart } from "@/lib/play-result-store";
 import { fetchMySkill, skillKeys } from "@/lib/rating";
+import { useSeasonMode } from "@/lib/season-mode";
 
 /**
  * 플레이 중 상단 바와 결산 시트의 집(D129). 공통 헤더 바로 아래(layout)에 한 번만 둔다.
  * 시트를 바 안이 아니라 여기서 들고 있는 이유: `결산하기`를 누르면 시작 스냅샷을 지우고 바가 사라지는데, 그 뒤에도 시트는 남아 있어야 해서다.
  * 로그인하지 않았으면 아무것도 그리지 않는다. 사용자가 바뀌면 key로 상태를 새로 시작한다.
+ * 다음 시즌 모드(D133)에서도 그리지 않는다(지금 시즌 점수라서). 진행 중인 플레이는 기기에 남아 있어 모드를 끄면 그대로 이어진다.
  */
 export function PlayResultHost() {
   const { user } = useAuth();
-  return user ? <PlayResultLayer key={user.id} userId={user.id} /> : null;
+  const seasonOn = useSeasonMode();
+  return user && !seasonOn ? <PlayResultLayer key={user.id} userId={user.id} /> : null;
 }
 
 /**

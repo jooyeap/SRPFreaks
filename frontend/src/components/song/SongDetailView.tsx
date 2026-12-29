@@ -17,6 +17,7 @@ import { RivalRecordsCard } from "@/components/rivals/RivalRecordsCard";
 import { ChartStatsCard } from "@/components/song/ChartStatsCard";
 import { PeerStatsCard } from "@/components/song/PeerStatsCard";
 import { RatingCutlineCard } from "@/components/song/RatingCutlineCard";
+import { SeasonPending } from "@/components/season/SeasonPending";
 import { SongRankingCard } from "@/components/song/SongRankingCard";
 import { TierHistorySection } from "@/components/song/TierHistorySection";
 import { SongNavBar } from "@/components/song/SongNavBar";
@@ -40,6 +41,7 @@ import { ErrorRetry } from "@/components/ErrorRetry";
 import { runAfterHistorySettled } from "@/lib/history-layers";
 import { DEFAULT_SONG_DETAIL_TAB, songDetailTabsFor, visibleSongDetailTab, type SongDetailTab } from "@/lib/song-detail-tab";
 import { useCollapsingHeader, useSongBarScrollPadding } from "@/lib/use-collapsing-header";
+import { useSeasonMode } from "@/lib/season-mode";
 import { isLoggedInViewer } from "@/lib/viewer";
 import { useTranslations } from "next-intl";
 import { LoginLink } from "@/components/LoginLink";
@@ -88,6 +90,7 @@ export function SongDetailView({
 }) {
   const t = useTranslations();
   const router = useRouter();
+  const seasonOn = useSeasonMode();
   // 처음 받은 값만 기억하고 주소에서는 지운다: 새로고침·뒤로 가기로 다시 열면 평소 화면이다.
   // useState의 처음 값은 첫 렌더 때만 쓰이므로, 주소가 바뀌어 prop이 null이 돼도 이 화면에 있는 동안은 남는다.
   const [arrival] = useState(tierArrival);
@@ -279,7 +282,7 @@ export function SongDetailView({
             {/* 라이벌 기록(D56): 라이벌이 없으면 카드가 스스로 그리지 않는다 */}
             <RivalRecordsCard viewerId={userId} songDifficultyId={chart.id} />
             {/* 같은 티어 유저 기록(D53): 곡 목록에서 왔거나 서열표에 있는 채보일 때 */}
-            {!isTable || found ? <PeerStatsCard chartId={chart.id} userId={userId} /> : null}
+            {!isTable || found ? seasonOn ? <SeasonPending title={t("PeerStats.title")} /> : <PeerStatsCard chartId={chart.id} userId={userId} /> : null}
             {/* 플레이어 통계(D77): ROOT·ADMIN에게만. 공개 유저 기록의 인원·평균·폴더 대비를 숫자로만 보여 준다(서버도 ADMIN 미만은 403) */}
             {canEditTable && (!isTable || found) ? <ChartStatsCard chartId={chart.id} viewerId={userId} /> : null}
           </>
@@ -289,7 +292,7 @@ export function SongDetailView({
       key: "rating",
       label: t("Song.tabRating"),
       // 레이팅 보더 · 목표 달성률 시뮬레이션(D71): 레이팅 대상이 아니면 카드를 숨기고 안내 한 줄만 보인다
-      render: () => (chart ? <RatingCutlineCard chartId={chart.id} userId={userId} /> : null),
+      render: () => (chart ? seasonOn ? <SeasonPending title={t("Cutline.title")} /> : <RatingCutlineCard chartId={chart.id} userId={userId} /> : null),
     },
     songs: {
       key: "songs",

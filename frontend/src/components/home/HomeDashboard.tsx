@@ -11,6 +11,7 @@ import { HomeNews } from "@/components/home/HomeNews";
 import { HomePlayCard } from "@/components/home/HomePlayCard";
 import { ProgressCard, type ProgressPanel } from "@/components/home/ProgressCard";
 import { RatingSummary } from "@/components/rating/RatingSummary";
+import { SeasonRatingSummary } from "@/components/season/SeasonRatingSummary";
 import { HomeSnapshotLine } from "@/components/home/HomeSnapshotLine";
 import {
   allGroupsKey,
@@ -28,6 +29,8 @@ import {
   useProgressPattern,
 } from "@/lib/progress-pattern";
 import { fetchMyPlayLevel, fetchMySkill, skillKeys } from "@/lib/rating";
+import { useSeasonMode } from "@/lib/season-mode";
+import { useSeasonRating } from "@/lib/use-season-rating";
 import { useWelcomeHidden } from "@/lib/welcome-guide";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { useTranslations } from "next-intl";
@@ -49,12 +52,18 @@ export function HomeDashboard({ userId, name }: { userId: number; name: string }
   const t = useTranslations("Home");
   // 서열표 진행도 같은 공용 계산 함수는 전체 경로(`Ns.key`) 번역기를 받는다
   const tRoot = useTranslations();
+  // 다음 시즌 모드(D133)면 레이팅 카드만 다음 시즌 값으로 바꾼다. 두 쿼리 중 하나만 요청한다
+  const seasonOn = useSeasonMode();
+  const season = useSeasonRating(userId, seasonOn);
   const skill = useQuery({
     queryKey: skillKeys.me(userId),
     queryFn: ({ signal }) => fetchMySkill(signal),
+    enabled: !seasonOn,
   });
+  const rating = seasonOn ? season : skill;
+  const ratedCharts = seasonOn ? season.data?.next.chartCount : skill.data && skill.data.single.length + skill.data.other.length;
   // 레이팅 요약이 스켈레톤을 거쳐 나타날 때만 서서히 나타난다(모션 PR 6)
-  const ratingFade = useSkeletonFade(skill.isPending);
+  const ratingFade = useSkeletonFade(rating.isPending);
   // 내 평균 난이도: 폴더 카드와, 진행도 난이도 표에서 기록 없는 높은 구간을 접는 기준이다. 못 받거나 READY가 아니면 폴더 카드가 없고 접지도 않는다
   const playLevel = useQuery({
     queryKey: skillKeys.playLevel(userId),
@@ -78,7 +87,7 @@ export function HomeDashboard({ userId, name }: { userId: number; name: string }
 
   // 시작 안내: 레이팅 목록이 비어 있고(= 레이팅에 반영되는 기록이 아직 없고) 숨기지 않았을 때만. 기록이 생기면 저절로 사라진다
   const welcomeHidden = useWelcomeHidden();
-  const showWelcome = !welcomeHidden && skill.data !== undefined && skill.data.single.length + skill.data.other.length === 0;
+  const showWelcome = !welcomeHidden && ratedCharts === 0;
 
   const tablePanel: ProgressPanel = groups.data
     // 기준 난이도가 없는 `미정` 묶음은 서열표 화면과 같이 홈 서열표 진행도에서도 뺀다(합계·칸 지도 모두)
@@ -98,19 +107,19 @@ export function HomeDashboard({ userId, name }: { userId: number; name: string }
 
       {showWelcome ? <WelcomeGuide /> : null}
 
-      {skill.data ? (
+      {rating.data ? (
         <Link href="/me" className={`block rounded-2xl hover:opacity-95 ${ratingFade}`} aria-label={t("toMyPage")}>
-          <RatingSummary skill={skill.data} />
+          {seasonOn ? season.data && <SeasonRatingSummary data={season.data} /> : skill.data && <RatingSummary skill={skill.data} />}
         </Link>
-      ) : skill.isError ? (
-        <ErrorRetry onRetry={() => void skill.refetch()} retrying={skill.isFetching}>
+      ) : rating.isError ? (
+        <ErrorRetry onRetry={() => void rating.refetch()} retrying={rating.isFetching}>
           {t("ratingLoadFailed")}
         </ErrorRetry>
       ) : (
         <Skeleton label={t("ratingLoading")} className="h-[7.5rem]" />
       )}
-      {/* 레이팅 기록 한 줄(점수가 바뀌었을 때만 보인다). 레이팅을 불러온 뒤에만 그린다 */}
-      {skill.data ? <HomeSnapshotLine userId={userId} /> : null}
+      {/* 레이팅 기록 한 줄(점수가 바뀌었을 때만 보인다). 레이팅을 불러온 뒤에만 그린다. 다음 시즌 모드에서는 지금 시즌 점수만 저장되는 기능이라 뺀다 */}
+      {skill.data && !seasonOn ? <HomeSnapshotLine userId={userId} /> : null}
 
       {/* 시작 안내에 가져오기가 이미 있으면 중복이라 가져오기 칸을 뺀다 */}
       <HomePlayCard userId={userId} showImport={!showWelcome} />

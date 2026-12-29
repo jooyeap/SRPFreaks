@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { ConstantTable } from "@/components/guide/ConstantTable";
+import { CurrentSeasonChip, GuideScoreTable, GuideSeasonNotice } from "@/components/guide/GuideSeason";
 import { GuideTabs } from "@/components/guide/GuideTabs";
 import { RivalGuide } from "@/components/guide/RivalGuide";
 import { DEFAULT_COEFFICIENTS, pointsPerPercentAboveCap } from "@/lib/rating-guide";
@@ -58,11 +59,16 @@ function RatingGuide() {
         <p className="text-sm leading-relaxed text-fg-sub">{t("Guide.lead")}</p>
       </header>
 
+      <GuideSeasonNotice />
+
       <section aria-label={t("Guide.summaryAria")} className="grid gap-2.5 sm:grid-cols-3">
         {SUMMARY.map((item) => (
           <div key={item.text} className="flex items-center gap-3.5 rounded-2xl border border-line bg-card px-4 py-3.5 sm:flex-col sm:items-start sm:gap-2">
             <span className="font-num w-[76px] shrink-0 text-xl font-bold text-fg sm:w-auto">{item.head ? t(item.head) : "SRN+"}</span>
-            <span className="text-[13px] leading-relaxed text-fg-sub">{t(item.text)}</span>
+            <span className="text-[13px] leading-relaxed text-fg-sub">
+              {t(item.text)}
+              {item.text === "Guide.sum40Text" ? <CurrentSeasonChip /> : null}
+            </span>
           </div>
         ))}
       </section>
@@ -114,7 +120,7 @@ function RatingGuide() {
         </div>
 
         <div className="space-y-2.5 rounded-2xl border border-line bg-card p-4">
-          <h3 className="text-[15px] font-bold text-fg">{t("Guide.selectHeading")}</h3>
+          <h3 className="text-[15px] font-bold text-fg">{t("Guide.selectHeading")}<CurrentSeasonChip /></h3>
           <ul className="list-disc space-y-2 pl-[18px] text-[13px] leading-relaxed text-fg-sub">
             {SELECTION.map((line) => (
               <li key={line}>{t(line)}</li>
@@ -140,8 +146,10 @@ function RatingGuide() {
         ))}
       </section>
 
-      <section aria-label={t("Guide.constAria")} className="space-y-3">
+      {/* id: 다음 시즌 화면이 이 표로 바로 온다. season-wait: 다음 시즌 모드로 새로고침할 때만 로그인 확인 전까지 감춘다(globals.css) */}
+      <section id="score-table" aria-label={t("Guide.constAria")} className="season-wait space-y-3">
         <h2 className="text-lg font-bold text-fg">{t("Guide.constHeading")}</h2>
+        <GuideScoreTable>
         <p className="text-[13px] leading-relaxed text-fg-sub">{t("Guide.constP1")}</p>
         <p className="text-[13px] leading-relaxed text-fg-sub">{t.rich("Guide.constP2", b)}</p>
         <p className="text-[13px] leading-relaxed text-fg-sub">{t.rich("Guide.constP3", n)}</p>
@@ -163,6 +171,7 @@ function RatingGuide() {
           </ul>
         </div>
         <p className="text-xs leading-relaxed text-fg-dim">{t("Guide.footnote")}</p>
+        </GuideScoreTable>
       </section>
     </article>
   );

@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import type { NotificationResponse, RivalNotificationResponse, TierNotificationResponse } from "@/lib/api-types";
 import { formatRate, formatScore, formatTier, MINUS } from "@/lib/format";
+import { useSeasonMode } from "@/lib/season-mode";
 import {
   NOTIFICATION_POLL_MS,
   badgeText,
@@ -388,6 +389,7 @@ function TierTitle({ item }: { item: TierNotificationResponse }) {
 function TierChips({ item }: { item: TierNotificationResponse }) {
   const t = useTranslations("Notify");
   const tc = useTranslations();
+  const seasonOn = useSeasonMode(); // 알림의 점수는 지금 시즌 값이라 다음 시즌 모드(D133)에서는 뺀다
   if (isBundle(item)) {
     return <span className="text-xs text-fg-sub">{t("tierBundledSub", { title: item.title, n: item.songCount - 1 })}</span>;
   }
@@ -397,7 +399,7 @@ function TierChips({ item }: { item: TierNotificationResponse }) {
     <>
       <ChartChip part={item.part} difficulty={item.difficulty} />
       <TextChip>{t("tierChangeChip", { before: formatTier(item.beforeTier, tc), after: formatTier(item.afterTier, tc) })}</TextChip>
-      {item.scoreDiff === null ? (
+      {seasonOn ? null : item.scoreDiff === null ? (
         <TextChip>{t("tierScoreChipNoDiff", { before: score(item.beforeScore), after: score(item.afterScore) })}</TextChip>
       ) : (
         <DiffChip text={t("tierScoreChip", { diff: formatScoreDiff(item.scoreDiff) })} sign={diffTone} />
