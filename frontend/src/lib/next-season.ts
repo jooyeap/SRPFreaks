@@ -83,16 +83,79 @@ export interface NextSeasonTesterDetail {
   rating: NextSeasonRatingResponse;
 }
 
+/** 목록 바로 다음 순위의 후보곡(GET /next-season-rating/candidates, D133). entryLine이 null이면 목록이 덜 차 후보곡이 없다. */
+export interface NextSeasonCandidateGroup {
+  key: NextSeasonGroupKey;
+  limit: number;
+  entryLine: number | null;
+  items: { entry: NextSeasonItem; gapToEntry: number }[];
+}
+export interface NextSeasonCandidatesResponse {
+  chartCount: number; // 점수 색의 기준 곡 수(50)
+  groups: NextSeasonCandidateGroup[];
+}
+
+/** 채보 하나의 다음 시즌 점수(GET /next-season-rating/charts?tier=). 기록이 있고 레이팅 대상인 채보만 온다. */
+export interface NextSeasonChartScore {
+  songDifficultyId: number;
+  score: number;
+  group: NextSeasonGroupKey;
+  limit: number;
+  rank: number; // 그룹 안 전체 순위. 목록 밖이어도 이어서 센다
+  inList: boolean;
+  entryLine: number | null; // 목록이 덜 찼으면 null
+  gapToEntry: number | null; // 목록 안이면 null
+}
+export interface NextSeasonChartsResponse {
+  chartCount: number;
+  charts: NextSeasonChartScore[];
+}
+
+/** 입력 중인 달성률을 저장하면 어떻게 되는지(GET /next-season-rating/preview). 저장하지 않는다. 대상이 아니면 score가 null이다. */
+export interface NextSeasonPreviewResponse {
+  notRatedReason: string | null;
+  chartCount: number;
+  score: number | null;
+  group: NextSeasonGroupKey | null;
+  limit: number;
+  rank: number;
+  inList: boolean;
+  entered: boolean;
+  totalBefore: number | null;
+  totalAfter: number | null;
+  change: number | null;
+  currentRate: number | null;
+}
+
 /** 앞부분이 "skill"이라 기록을 저장·수정·삭제하면 내 레이팅과 함께 새로 받는다(records.ts). */
 export const nextSeasonKeys = {
   preview: (viewerId: number) => ["skill", viewerId, "next-season"] as const,
   // 내 기록을 바꾸면 목록의 내 줄도 바뀌므로 같은 앞부분을 쓴다
   testers: (viewerId: number, page: number) => ["skill", viewerId, "next-season", "testers", page] as const,
   tester: (viewerId: number, userId: number) => ["skill", viewerId, "next-season", "tester", userId] as const,
+  candidates: (viewerId: number) => ["skill", viewerId, "next-season", "candidates"] as const,
+  charts: (viewerId: number, tier: number) => ["skill", viewerId, "next-season", "charts", tier] as const,
+  recordPreview: (viewerId: number, chartId: number, rate: number, fullCombo: boolean) =>
+    ["skill", viewerId, "next-season", "record-preview", chartId, rate, fullCombo] as const,
 };
 
 export function fetchNextSeasonRating(signal?: AbortSignal): Promise<NextSeasonRatingResponse> {
   return apiFetch<NextSeasonRatingResponse>("/next-season-rating", { signal });
+}
+
+export function fetchNextSeasonCandidates(signal?: AbortSignal): Promise<NextSeasonCandidatesResponse> {
+  return apiFetch<NextSeasonCandidatesResponse>("/next-season-rating/candidates", { signal });
+}
+
+export function fetchNextSeasonCharts(tier: number, signal?: AbortSignal): Promise<NextSeasonChartsResponse> {
+  return apiFetch<NextSeasonChartsResponse>("/next-season-rating/charts", { query: { tier }, signal });
+}
+
+export function fetchNextSeasonPreview(songDifficultyId: number, rate: number, fullCombo: boolean, signal?: AbortSignal): Promise<NextSeasonPreviewResponse> {
+  return apiFetch<NextSeasonPreviewResponse>("/next-season-rating/preview", {
+    query: { songDifficultyId, achievement: rate.toFixed(2), fullCombo: String(fullCombo) },
+    signal,
+  });
 }
 
 export const TESTERS_PAGE_SIZE = 20;
@@ -148,6 +211,13 @@ export const NEXT_SEASON_GROUP_LABELS: Record<NextSeasonGroupKey, MessageKey> = 
   COMPOSITE_SINGLE: "NextSeason.groupCompositeSingle",
   OTHER: "NextSeason.groupOther",
 };
+
+/** 다음 시즌 모드(D133)의 구역 이름. 지금 화면의 이름을 그대로 쓴다(미리보기의 `그 외`와 다르다). */
+export const SEASON_GROUP_TITLES = {
+  SINGLE: "Chart.patternSingle",
+  COMPOSITE_SINGLE: "Chart.patternCompoundSingle",
+  OTHER: "Rating.groupOther",
+} as const satisfies Record<NextSeasonGroupKey, MessageKey>;
 
 export type NextSeasonTab = "single" | "other";
 

@@ -26,13 +26,16 @@ import {
 import { chartTierAttrs, previewScore } from "@/lib/chart-tier";
 import { buildRatingSheet } from "@/lib/rating-sheet";
 import type { SaveOutcome } from "@/components/record/SaveResultCard";
+import { SeasonRecordPreview } from "@/components/season/SeasonRecordPreview";
 import { RatingPreviewLine } from "@/components/record/RatingPreviewLine";
 import { EMPTY_MARK, formatRate, formatScore, rateFromInput } from "@/lib/format";
 import { achievementStage } from "@/lib/stage";
 import type { SkillResponse } from "@/lib/api-types";
 import { entryGroupOf } from "@/lib/rating-preview";
 import { fetchMySkill, skillKeys } from "@/lib/rating";
+import { cachedSeasonState, loadSeasonState, type SeasonState } from "@/lib/season-change";
 import { useSeasonMode } from "@/lib/season-mode";
+import { useSeasonCharts, useSeasonRating } from "@/lib/use-season-rating";
 import type { DifficultyType, InstrumentPart } from "@/lib/types";
 import { useTranslations } from "next-intl";
 
@@ -137,8 +140,13 @@ export function RecordForm({
         : { achievementRate: "", fullCombo: false, playedDate: todaySeoul(), memo: "" },
     [record],
   );
-  // 다음 시즌 모드(D133): 저장 요청은 같고, 지금 시즌 점수로 만든 미리보기와 결과만 보이지 않는다
+  // 다음 시즌 모드(D133): 저장 요청은 같고, 미리보기와 결과만 다음 시즌 값으로 바꾼다.
+  // 저장하기 전 값은 폼이 열릴 때 미리 받아 둔다(저장 버튼을 누른 뒤에 받으면 저장이 늦어진다)
   const seasonOn = useSeasonMode();
+  const chartTier = chart.tier ?? null;
+  useSeasonRating(userId ?? 0, seasonOn && userId !== undefined);
+  useSeasonCharts(userId, chartTier, seasonOn);
+  const seasonBeforeRef = useRef<SeasonState | null>(null);
   const { requestDelete } = useRecordDelete();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // 메모는 접어 두고, 적힌 메모가 있으면 처음부터 펼친다
@@ -200,6 +208,7 @@ export function RecordForm({
     },
     onMutate: () => {
       const best = myRecords ? bestRecordOf(myRecords) : undefined;
+      seasonBeforeRef.current = seasonOn && userId !== undefined ? cachedSeasonState(queryClient, userId, chart.songDifficultyId, chartTier) : null;
       bestBeforeRef.current = best ? { rate: best.achievementRate, fullCombo: best.fullCombo } : best;
     },
     onSuccess: async (saved) => {
@@ -210,6 +219,7 @@ export function RecordForm({
       // 레이팅 변화 결과 시트(D119)용 저장 후 레이팅: 위 무효화가 화면에 있는 레이팅 쿼리를 이미 다시 받았으면 그 값을 쓰고,
       // 아니면(쿼리가 비활성이었다면) 한 번 받아 온다. 저장 전 값(skill)이 없거나 받기에 실패하면 시트 없이 기존 결과 카드만 보인다.
       const skillAfter = await loadSkillAfter(queryClient, userId, skill, saved.ratingChange?.totalAfter);
+      const seasonAfter = seasonOn && userId !== undefined ? await loadSeasonState(queryClient, userId, chart.songDifficultyId, chartTier) : null;
       // 창이 바로 닫히므로 저장됐다는 확인을 남긴다. 수정이면 달성률이 어떻게 바뀌었는지도 같이 알려 준다
       const savedText = record
         ? record.achievementRate === saved.achievementRate
@@ -230,6 +240,7 @@ export function RecordForm({
         tier: chart.tier ?? null,
         ratingChange: saved.ratingChange ?? null,
         entry: entryGroupOf(skill, chart.pattern),
+        season: seasonAfter ? { before: seasonBeforeRef.current, after: seasonAfter } : null,
         ratingSheet: buildRatingSheet({
           before: skill,
           after: skillAfter,
@@ -305,6 +316,9 @@ export function RecordForm({
         {rateError !== null ? <FieldError id="achievementRate-error" message={rateError} /> : null}
       </div>
 
+      {seasonOn && userId !== undefined && chartTier !== null ? (
+        <SeasonRecordPreview userId={userId} chart={chart} rate={rateNumber} fullCombo={fullCombo} record={record} />
+      ) : null}
       {!seasonOn && chart.tier !== undefined && chart.tier !== null ? (
         <div aria-live="polite" className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="text-[13px] text-fg-sub">{t("Record.expected")}</span>

@@ -260,7 +260,6 @@ describe("모드의 마이페이지", () => {
   });
 
   it.each([
-    ["후보곡", { ratingTab: "candidates" }],
     ["저장 내역", { ratingTab: "history" }],
     ["플레이 결산", { ratingTab: "playResult" }],
     ["분석", { view: "analysis" }],
@@ -358,6 +357,8 @@ describe("새로고침 직후", () => {
 describe("문구", () => {
   it("한국어와 일본어의 항목이 같고 자리표시(n)도 같다", () => {
     expect(Object.keys(ja.Season)).toEqual(Object.keys(ko.Season));
+    const marks = (text: string) => (text.match(/\{\w+\}|<\/?\w+>/g) ?? []).sort();
+    for (const [key, text] of Object.entries(ko.Season)) expect(marks(ja.Season[key as keyof typeof ja.Season]), key).toEqual(marks(text));
     expect(ja.Season.banner).toBe("次シーズンで表示中");
     expect(ja.Season.tableLegend).toContain("÷ 50");
   });

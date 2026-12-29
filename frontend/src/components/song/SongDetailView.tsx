@@ -17,6 +17,7 @@ import { RivalRecordsCard } from "@/components/rivals/RivalRecordsCard";
 import { ChartStatsCard } from "@/components/song/ChartStatsCard";
 import { PeerStatsCard } from "@/components/song/PeerStatsCard";
 import { RatingCutlineCard } from "@/components/song/RatingCutlineCard";
+import { SeasonScoreCard } from "@/components/season/SeasonScoreCard";
 import { SeasonPending } from "@/components/season/SeasonPending";
 import { SongRankingCard } from "@/components/song/SongRankingCard";
 import { TierHistorySection } from "@/components/song/TierHistorySection";
@@ -292,7 +293,7 @@ export function SongDetailView({
       key: "rating",
       label: t("Song.tabRating"),
       // 레이팅 보더 · 목표 달성률 시뮬레이션(D71): 레이팅 대상이 아니면 카드를 숨기고 안내 한 줄만 보인다
-      render: () => (chart ? seasonOn ? <SeasonPending title={t("Cutline.title")} /> : <RatingCutlineCard chartId={chart.id} userId={userId} /> : null),
+      render: () => (chart ? seasonOn ? <SeasonScoreCard chartId={chart.id} userId={userId} tier={found?.group.tier ?? null} recorded={found?.entry.mine != null} /> : <RatingCutlineCard chartId={chart.id} userId={userId} /> : null),
     },
     songs: {
       key: "songs",

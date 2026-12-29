@@ -2,6 +2,12 @@ package com.srpfreaks.backend.service;
 
 import com.srpfreaks.backend.common.error.ApiException;
 import com.srpfreaks.backend.common.error.ErrorCode;
+import com.srpfreaks.backend.dto.NextSeasonCandidatesResponse;
+import com.srpfreaks.backend.dto.NextSeasonCandidatesResponse.Candidate;
+import com.srpfreaks.backend.dto.NextSeasonCandidatesResponse.GroupCandidates;
+import com.srpfreaks.backend.dto.NextSeasonChartsResponse;
+import com.srpfreaks.backend.dto.NextSeasonChartsResponse.ChartScore;
+import com.srpfreaks.backend.dto.NextSeasonPreviewResponse;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.GroupResult;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.Item;
@@ -10,14 +16,19 @@ import com.srpfreaks.backend.dto.NextSeasonRatingResponse.Rules;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.Summary;
 import com.srpfreaks.backend.dto.NextSeasonTesterDetailResponse;
 import com.srpfreaks.backend.dto.NextSeasonTesterResponse;
+import com.srpfreaks.backend.dto.NotRatedReason;
 import com.srpfreaks.backend.dto.PageResponse;
 import com.srpfreaks.backend.dto.SkillEntryResponse;
 import com.srpfreaks.backend.dto.SkillResponse;
 import com.srpfreaks.backend.entity.AchievementStage;
 import com.srpfreaks.backend.entity.DifficultyType;
 import com.srpfreaks.backend.entity.InstrumentPart;
+import com.srpfreaks.backend.entity.LabeledEnum;
+import com.srpfreaks.backend.entity.PatternType;
 import com.srpfreaks.backend.entity.User;
+import com.srpfreaks.backend.mapper.ChartRatingRow;
 import com.srpfreaks.backend.mapper.RatingCandidate;
+import com.srpfreaks.backend.repository.SongDifficultyRepository;
 import com.srpfreaks.backend.service.NextSeasonRatingRules.Breakdown;
 import com.srpfreaks.backend.service.NextSeasonRatingRules.Group;
 import com.srpfreaks.backend.service.SkillService.RatingBasis;
@@ -55,6 +66,7 @@ public class NextSeasonRatingService {
 
     private final SkillService skillService;
     private final TesterAccessPolicy testerAccessPolicy;
+    private final SongDifficultyRepository songDifficultyRepository;
 
     /** actorId는 토큰의 본인이다. 다른 유저를 지정할 방법은 없다. */
     public NextSeasonRatingResponse preview(Long actorId) {
@@ -99,25 +111,145 @@ public class NextSeasonRatingService {
         return new NextSeasonTesterDetailResponse(user.getId(), user.getNickname(), calculate(skillService.ratingBasis(user.getId())));
     }
 
-    private static NextSeasonRatingResponse calculate(RatingBasis basis) {
-        SkillResponse skill = basis.skill();
-        Set<Long> currentIds = Stream.concat(skill.single().stream(), skill.other().stream())
+    /** 목록 바로 다음 순위의 후보곡(D133). 곡 수는 지금 시즌 후보곡과 같다. 정원을 넘친 복합(단일)도 자기 그룹의 후보다. */
+    public NextSeasonCandidatesResponse candidates(Long actorId) {
+        testerAccessPolicy.require(actorId);
+        RatingBasis basis = skillService.ratingBasis(actorId);
+        List<Rated> rated = rate(basis);
+        Set<Long> currentIds = currentIds(basis);
+        List<GroupCandidates> groups = new ArrayList<>();
+        for (Group group : Group.values()) {
+            List<Rated> ranked = ranked(rated, group);
+            BigDecimal line = entryLine(ranked, group);
+            List<Candidate> items = new ArrayList<>();
+            int end = Math.min(ranked.size(), group.limit() + SkillService.CANDIDATE_SIZE);
+            for (int i = group.limit(); i < end; i++) {
+                items.add(new Candidate(item(i + 1, ranked.get(i), currentIds), gap(line, ranked.get(i))));
+            }
+            groups.add(new GroupCandidates(group, group.limit(), display(line), items));
+        }
+        return new NextSeasonCandidatesResponse(NextSeasonRatingRules.totalLimit(), groups);
+    }
+
+    /**
+     * 기준 난이도 하나에 속한 내 채보의 점수(D133). 서열표 폴더 한 화면이 한 번에 쓰는 양이라 페이지를 나누지 않는다.
+     * 순위와 보더는 그 난이도 안이 아니라 그룹 전체로 센다.
+     */
+    public NextSeasonChartsResponse charts(Long actorId, BigDecimal tier) {
+        testerAccessPolicy.require(actorId);
+        List<Rated> rated = rate(skillService.ratingBasis(actorId));
+        List<ChartScore> charts = new ArrayList<>();
+        for (Group group : Group.values()) {
+            List<Rated> ranked = ranked(rated, group);
+            BigDecimal line = entryLine(ranked, group);
+            for (int i = 0; i < ranked.size(); i++) {
+                Rated r = ranked.get(i);
+                if (r.chart().candidate().tier().compareTo(tier) == 0) {
+                    boolean inList = i < group.limit();
+                    charts.add(new ChartScore(r.id(), display(r.result().score()), group, group.limit(), i + 1, inList,
+                            display(line), inList ? null : gap(line, r)));
+                }
+            }
+        }
+        return new NextSeasonChartsResponse(NextSeasonRatingRules.totalLimit(), charts);
+    }
+
+    /**
+     * 달성률과 풀콤보를 넣어 본 결과(D133). 아무것도 저장하지 않는다.
+     * 서버는 최고 달성률과 "한 번이라도 풀콤보"로 점수를 내므로, 합계도 저장한 뒤와 같은 방식으로 합쳐서 낸다.
+     */
+    public NextSeasonPreviewResponse previewRecord(Long actorId, Long chartId, BigDecimal rate, boolean fullCombo) {
+        testerAccessPolicy.require(actorId);
+        songDifficultyRepository.findByIdAndDeletedFalse(chartId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+        ChartRatingRow row = skillService.chartRatingRow(actorId, chartId, skillService.ratingConfig());
+        NotRatedReason reason = row == null ? NotRatedReason.NOT_RATED : SkillService.notRatedReason(row);
+        if (reason != null) {
+            return NextSeasonPreviewResponse.notRated(reason, NextSeasonRatingRules.totalLimit());
+        }
+        RatingBasis basis = skillService.ratingBasis(actorId);
+        List<Rated> before = rate(basis);
+        Rated mine = before.stream().filter(r -> r.id().equals(chartId)).findFirst().orElse(null);
+        PatternType pattern = LabeledEnum.fromLabel(PatternType.class, row.pattern());
+        Group group = NextSeasonRatingRules.groupOf(pattern);
+        BigDecimal constant = basis.calculator().constant(row.tier());
+
+        BigDecimal bestRate = mine == null ? rate : rate.max(mine.chart().candidate().bestRate());
+        boolean bestFullCombo = fullCombo || (mine != null && mine.chart().candidate().fullCombo());
+        // 순위와 합계만 내는 자리라 곡 이름 같은 화면용 값은 비워 둔다
+        RatingCandidate candidate = new RatingCandidate(chartId, null, null, null, null, null, row.tier(), row.pattern(),
+                bestRate, bestFullCombo, null);
+        Rated entered = new Rated(new ScoredChart(candidate, pattern, null), group, constant,
+                NextSeasonRatingRules.calculate(constant, bestRate, bestFullCombo));
+        List<Rated> after = new ArrayList<>(before.stream().filter(r -> r != mine).toList());
+        after.add(entered);
+
+        int rank = ranked(after, group).indexOf(entered) + 1;
+        boolean inList = rank <= group.limit();
+        boolean wasInList = mine != null && top(before, group).contains(mine);
+        BigDecimal totalBefore = total(before);
+        BigDecimal totalAfter = total(after);
+        return new NextSeasonPreviewResponse(null, NextSeasonRatingRules.totalLimit(),
+                display(NextSeasonRatingRules.calculate(constant, rate, fullCombo).score()), group, group.limit(), rank,
+                inList, inList && !wasInList, display(totalBefore), display(totalAfter),
+                display(totalAfter.subtract(totalBefore)), mine == null ? null : mine.chart().candidate().bestRate());
+    }
+
+    private static BigDecimal total(List<Rated> rated) {
+        BigDecimal sum = BigDecimal.ZERO;
+        for (Group group : Group.values()) {
+            sum = sum.add(sum(top(rated, group)));
+        }
+        return sum;
+    }
+
+    private static BigDecimal sum(List<Rated> top) {
+        return top.stream().map(r -> r.result().score()).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** 레이팅 보더: 정원의 마지막 자리 점수(반올림 전). 목록이 덜 찼으면 null. */
+    private static BigDecimal entryLine(List<Rated> ranked, Group group) {
+        return ranked.size() < group.limit() ? null : ranked.get(group.limit() - 1).result().score();
+    }
+
+    private static BigDecimal gap(BigDecimal line, Rated r) {
+        return display(line.subtract(r.result().score()));
+    }
+
+    private static BigDecimal display(BigDecimal value) {
+        return value == null ? null : RatingCalculator.display(value);
+    }
+
+    private static Set<Long> currentIds(RatingBasis basis) {
+        return Stream.concat(basis.skill().single().stream(), basis.skill().other().stream())
                 .map(SkillEntryResponse::songDifficultyId)
                 .collect(Collectors.toSet());
+    }
 
+    /** 후보 채보마다 새 규칙의 점수를 낸다. 어느 그룹에도 들지 않는 채보는 뺀다. */
+    private static List<Rated> rate(RatingBasis basis) {
         List<Rated> rated = new ArrayList<>();
-        // 지금 총점은 목록에 든 채보의 반올림 전 점수로 다시 더한다(차이를 반올림한 값끼리 빼지 않으려고)
-        BigDecimal currentTotal = BigDecimal.ZERO;
         for (ScoredChart chart : basis.charts()) {
             RatingCandidate c = chart.candidate();
-            if (currentIds.contains(c.songDifficultyId())) {
-                currentTotal = currentTotal.add(chart.score());
-            }
             Group group = NextSeasonRatingRules.groupOf(chart.pattern());
             if (group != null) {
                 BigDecimal constant = basis.calculator().constant(c.tier());
                 rated.add(new Rated(chart, group, constant,
                         NextSeasonRatingRules.calculate(constant, c.bestRate(), c.fullCombo())));
+            }
+        }
+        return rated;
+    }
+
+    private static NextSeasonRatingResponse calculate(RatingBasis basis) {
+        SkillResponse skill = basis.skill();
+        Set<Long> currentIds = currentIds(basis);
+        List<Rated> rated = rate(basis);
+
+        // 지금 총점은 목록에 든 채보의 반올림 전 점수로 다시 더한다(차이를 반올림한 값끼리 빼지 않으려고)
+        BigDecimal currentTotal = BigDecimal.ZERO;
+        for (ScoredChart chart : basis.charts()) {
+            if (currentIds.contains(chart.candidate().songDifficultyId())) {
+                currentTotal = currentTotal.add(chart.score());
             }
         }
 
@@ -126,7 +258,7 @@ public class NextSeasonRatingService {
         int nextCount = 0;
         for (Group group : Group.values()) {
             List<Rated> top = top(rated, group);
-            BigDecimal sum = top.stream().map(r -> r.result().score()).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal sum = sum(top);
             nextTotal = nextTotal.add(sum);
             nextCount += top.size();
             groups.add(new GroupResult(group, group.limit(), top.size(), RatingCalculator.display(sum),
@@ -143,13 +275,16 @@ public class NextSeasonRatingService {
                 groups);
     }
 
-    /** 새 점수 높은 순, 같으면 채보 id가 작은 쪽이 먼저다(지금 목록과 같은 고정 기준). */
     private static List<Rated> top(List<Rated> rated, Group group) {
+        return ranked(rated, group).stream().limit(group.limit()).toList();
+    }
+
+    /** 한 그룹 전체. 새 점수 높은 순, 같으면 채보 id가 작은 쪽이 먼저다(지금 목록과 같은 고정 기준). */
+    private static List<Rated> ranked(List<Rated> rated, Group group) {
         return rated.stream()
                 .filter(r -> r.group() == group)
                 .sorted(Comparator.comparing((Rated r) -> r.result().score()).reversed()
-                        .thenComparing(r -> r.chart().candidate().songDifficultyId()))
-                .limit(group.limit())
+                        .thenComparing(Rated::id))
                 .toList();
     }
 
@@ -183,5 +318,9 @@ public class NextSeasonRatingService {
 
     /** 계산을 마친 후보 한 줄(내부용). */
     private record Rated(ScoredChart chart, Group group, BigDecimal constant, Breakdown result) {
+
+        Long id() {
+            return chart.candidate().songDifficultyId();
+        }
     }
 }

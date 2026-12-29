@@ -156,6 +156,47 @@ class NextSeasonRatingApiTest {
         assertThat(get(PATH, refreshJwt).statusCode()).isEqualTo(401);
     }
 
+    // ---- 모드용 조회 (D133)
+
+    private Long chartOf(String title) {
+        return em.createQuery("select d.id from SongDifficulty d where d.song.title = :title", Long.class)
+                .setParameter("title", title).getSingleResult();
+    }
+
+    @Test
+    void 모드용_조회는_비로그인_401_USER_403_ADMIN은_본인_기록만이다() throws Exception {
+        String preview = "/preview?songDifficultyId=" + chartOf("관리자 곡") + "&achievement=95.18";
+        for (String path : new String[] {"/candidates", "/charts?tier=6.0", preview}) {
+            assertThat(get(PATH + path, null).statusCode()).as(path).isEqualTo(401);
+            assertThat(get(PATH + path, jwtTokenProvider.generateAccessToken(userId)).statusCode()).as(path).isEqualTo(403);
+            HttpResponse<String> response = get(PATH + path + (path.contains("?") ? "&" : "?") + "userId=" + userId,
+                    jwtTokenProvider.generateAccessToken(adminId));
+            assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+            assertThat(response.body()).as(path).doesNotContain("유저 곡");
+        }
+        String charts = get(PATH + "/charts?tier=6.0", jwtTokenProvider.generateAccessToken(adminId)).body();
+        assertThat(charts).contains("\"songDifficultyId\":" + chartOf("관리자 곡")).contains("\"score\":245.00")
+                .doesNotContain("\"songDifficultyId\":" + chartOf("유저 곡"));
+    }
+
+    @Test
+    void 예상은_기록을_저장하지_않고_잘못된_달성률은_400이다() throws Exception {
+        String token = jwtTokenProvider.generateAccessToken(adminId);
+        String base = PATH + "/preview?songDifficultyId=" + chartOf("유저 곡") + "&achievement=";
+        long before = em.createQuery("select count(r) from OptionRecord r", Long.class).getSingleResult();
+
+        HttpResponse<String> ok = get(base + "80.00&fullCombo=true", token);
+        assertThat(ok.body()).contains("\"score\":196.00").contains("\"entered\":true").contains("\"currentRate\":null");
+
+        for (String rate : new String[] {"-0.01", "100.01", "90.123", "abc"}) {
+            assertThat(get(base + rate, token).statusCode()).as(rate).isEqualTo(400);
+        }
+        assertThat(get(base + "0.00", token).statusCode()).isEqualTo(200);
+        assertThat(get(base + "100.00", token).statusCode()).isEqualTo(200);
+        assertThat(get(PATH + "/preview?songDifficultyId=999999&achievement=90", token).statusCode()).isEqualTo(404);
+        assertThat(em.createQuery("select count(r) from OptionRecord r", Long.class).getSingleResult()).isEqualTo(before);
+    }
+
     // ---- 테스터 (D132)
 
     /** 테스트마다 새 유저를 쓴다. 테스터를 켜고 끄는 값이 다른 테스트로 새지 않게 하려는 것이다. */

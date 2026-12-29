@@ -4,13 +4,14 @@ import { useEffect, useRef } from "react";
 import { RateBox } from "@/components/record/RateBox";
 import { ratePercent } from "@/components/record/RecordList";
 import { StageProgress } from "@/components/song/MyRecordCard";
-import { SeasonPending } from "@/components/season/SeasonPending";
+import { SeasonSaveResult } from "@/components/season/SeasonChangeRows";
 import { StageBadge } from "@/components/table/StageBadge";
 import { chartTierAttrs, previewScore } from "@/lib/chart-tier";
 import { formatRate, formatScore, MINUS } from "@/lib/format";
 import { notBestText, ratingChangeText, type RatingChange } from "@/lib/records";
 import type { EntryGroup } from "@/lib/rating-preview";
 import type { RatingSheetData } from "@/lib/rating-sheet";
+import type { SeasonSaveChange } from "@/lib/season-change";
 import { useSeasonMode } from "@/lib/season-mode";
 import { achievementStage, isHigherStage } from "@/lib/stage";
 import { useTranslations } from "next-intl";
@@ -38,6 +39,8 @@ export interface SaveOutcome {
   entry?: EntryGroup | null;
   /** 레이팅 변화 결과 시트(D119)에 그릴 값. 시트를 띄울 조건이 아니거나 값을 만들 수 없으면 없다(결과 카드만 보인다) */
   ratingSheet?: RatingSheetData | null;
+  /** 다음 시즌 모드(D133)의 저장 앞뒤 값. 모드가 꺼져 있거나 받지 못했으면 null */
+  season?: SeasonSaveChange | null;
 }
 
 const ROW = "flex min-h-12 items-center justify-between gap-3 border-b border-row-line last:border-b-0";
@@ -121,8 +124,7 @@ export function SaveResultCard({
         progress={<StageProgress rate={after.rate} />}
       />
       {seasonOn ? (
-        // 점수와 목록 변화는 지금 시즌 값이라 보이지 않는다(D133)
-        <SeasonPending title={t("Season.changeTitle")} />
+        <SeasonSaveResult change={outcome.season ?? null} tier={tier} />
       ) : (
         <>
           <dl className="flex flex-col">
