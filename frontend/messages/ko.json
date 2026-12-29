@@ -1999,6 +1999,8 @@
   "RatingCard": {
     "title": "SRN+ 레이팅",
     "sectionSingle": "단일 {n}곡",
+    "sectionCompositeSingle": "복합(단일) {n}곡",
+    "songCount": "{n}곡",
     "sectionOther": "복합·이중·삼중 {n}곡",
     "footer": "비공식 팬 프로젝트 · KONAMI와 무관",
     "open": "카드 이미지 저장",
@@ -2675,7 +2677,7 @@
     "bannerTag": "시험",
     "leave": "지금 시즌으로",
     "pending": "다음 시즌 기준은 준비 중입니다. 화면 위의 「지금 시즌으로」를 누르면 지금 시즌 값을 볼 수 있습니다.",
-    "toolsPending": "저장, 목표 추산, 예상 값, 카드 이미지는 다음 시즌 기준으로 준비 중입니다.",
+    "toolsPending": "저장, 목표 추산, 예상 값은 다음 시즌 기준으로 준비 중입니다.",
     "changeTitle": "레이팅 변화",
     "emptyCompositeSingle": "속성이 복합(단일)인 채보의 기록이 아직 없습니다.",
     "currentChip": "지금 시즌",

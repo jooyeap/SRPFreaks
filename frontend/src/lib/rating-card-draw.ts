@@ -22,7 +22,7 @@ export const LINE = "#2a3142";
 export const TEXT = "#eef0f6";
 export const TEXT_SUB = "#c5cbda";
 export const TEXT_MUTED = "#a0a9bc";
-const DIFF_TEXT = "#12151c";
+export const DIFF_TEXT = "#12151c";
 
 export interface CardFonts {
   sans: string;
@@ -43,9 +43,6 @@ export function readCardFonts(): CardFonts {
  * 실패해도 시스템 글꼴로 그려지므로 던지지 않는다.
  */
 export async function loadCardFonts(model: CardModel, fonts: CardFonts): Promise<void> {
-  if (typeof document === "undefined" || !document.fonts) {
-    return;
-  }
   const texts = new Set<string>();
   texts.add(model.header.brand);
   texts.add(model.footerLeft);
@@ -56,6 +53,14 @@ export async function loadCardFonts(model: CardModel, fonts: CardFonts): Promise
       texts.add(tile.patternText);
       texts.add(tile.partText);
     }
+  }
+  await loadFontsFor(texts, fonts);
+}
+
+/** 넘긴 글자가 쓰는 글꼴 조각을 받는다. 카드 이미지 두 가지(지금 시즌, 다음 시즌 모드)가 함께 쓴다. */
+export async function loadFontsFor(texts: Iterable<string>, fonts: CardFonts): Promise<void> {
+  if (typeof document === "undefined" || !document.fonts) {
+    return;
   }
   const sample = Array.from(texts).join(" ");
   try {
@@ -72,7 +77,7 @@ export async function loadCardFonts(model: CardModel, fonts: CardFonts): Promise
 
 type Ctx = CanvasRenderingContext2D;
 
-function gradient(ctx: Ctx, tier: CardTierStyle, x0: number, y0: number, x1: number, y1: number): string | CanvasGradient {
+export function gradient(ctx: Ctx, tier: CardTierStyle, x0: number, y0: number, x1: number, y1: number): string | CanvasGradient {
   if (tier.stops.length === 1) {
     return tier.stops[0];
   }
@@ -81,12 +86,12 @@ function gradient(ctx: Ctx, tier: CardTierStyle, x0: number, y0: number, x1: num
   return grad;
 }
 
-function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number): void {
+export function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 }
 
-function text(ctx: Ctx, value: string, x: number, y: number, font: string, fill: string | CanvasGradient, align: CanvasTextAlign = "left"): void {
+export function text(ctx: Ctx, value: string, x: number, y: number, font: string, fill: string | CanvasGradient, align: CanvasTextAlign = "left"): void {
   ctx.font = font;
   ctx.fillStyle = fill;
   ctx.textAlign = align;
@@ -260,7 +265,7 @@ export const CARD_JACKET_COMPACT = 56;
 export const JACKET_COLOR = "#3b4660";
 
 /** 카드에 쓸 재킷 이미지를 미리 불러온다(같은 출처라 캔버스에 그려도 내려받기가 막히지 않는다). 못 불러온 것은 빠진다 */
-export async function loadCardJackets(model: CardModel): Promise<Map<string, HTMLImageElement>> {
+export async function loadCardJackets(model: { sections: readonly { tiles: readonly Pick<CardTileView, "jacketUrl">[] }[] }): Promise<Map<string, HTMLImageElement>> {
   const urls = new Set<string>();
   for (const section of model.sections) {
     for (const tile of section.tiles) {
