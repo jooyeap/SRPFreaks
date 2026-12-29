@@ -5,12 +5,13 @@ import { koT } from "@/i18n/ko-translator";
 import type { NextSeasonGroupKey, NextSeasonRatingResponse } from "@/lib/next-season";
 import { CARD_FRAME, PART_TEXT_COLORS, STAGE_COLORS, TIER_STYLES } from "@/lib/rating-card";
 import { JACKET_COLOR, TEXT } from "@/lib/rating-card-draw";
-import { buildSeasonCardModel, JACKET_SOURCE, SEASON_CARD, type SeasonCardModel, type SeasonCardTile } from "@/lib/season-card";
+import { buildSeasonCardModel, JACKET_SOURCE, SEASON_CARD, seasonCardLayouts, type SeasonCardModel, seasonCardStyle, type SeasonCardStyle, type SeasonCardTile } from "@/lib/season-card";
 import { drawSeasonCard, JACKET_SHADE } from "@/lib/season-card-draw";
 import { TIER_CHIPS } from "@/lib/tier-chip";
 
 const NOW = new Date("2026-12-28T15:30:00Z"); // 서울은 12-29
 const PATTERNS: Record<NextSeasonGroupKey, string[]> = { SINGLE: ["단일"], COMPOSITE_SINGLE: ["복합(단일)"], OTHER: ["복합", "이중", "삼중"] };
+const STYLES = Object.keys(SEASON_CARD) as SeasonCardStyle[];
 const LONG = "아주 긴 곡 이름이 들어가는 샘플 곡 夜明けのテスト曲 ~Long Version~ and more and more";
 
 function rating(single: number, composite: number, other: number, next: Partial<NextSeasonRatingResponse["next"]> = {}): NextSeasonRatingResponse {
@@ -28,8 +29,8 @@ function rating(single: number, composite: number, other: number, next: Partial<
     })),
   };
 }
-const build = (layout: "landscape" | "portrait", data = rating(20, 5, 25), t = koT, jacket = true) =>
-  buildSeasonCardModel(layout, data, t, { nickname: "sample", now: NOW, ...(jacket ? { jacketUrlOf: (id: number) => (id % 2 ? null : `/jackets/${id}.webp`) } : {}) });
+const build = (style: SeasonCardStyle, data = rating(20, 5, 25), t = koT, jacket = true) =>
+  buildSeasonCardModel(style, data, t, { nickname: "sample", now: NOW, ...(jacket ? { jacketUrlOf: (id: number) => (id % 2 ? null : `/jackets/${id}.webp`) } : {}) });
 const tiles = (m: SeasonCardModel) => m.sections.flatMap((s) => s.tiles);
 const section = (m: SeasonCardModel, key: NextSeasonGroupKey) => m.sections.find((s) => s.key === key)!;
 const end = (list: SeasonCardTile[]) => Math.max(...list.map((tile) => tile.y + tile.h));
@@ -51,7 +52,7 @@ function expectNoOverlap(m: SeasonCardModel): void {
 
 describe("50곡 카드의 배치 (D133)", () => {
   it("가로: 두 판이 5×5이고 왼쪽은 단일 20 + 복합(단일) 5, 끝 높이가 같다", () => {
-    const m = build("landscape");
+    const m = build("jacket-landscape");
     expect(m.width).toBe(1920);
     expect(m.sections.map((s) => [s.key, s.title, s.tiles.length])).toEqual([
       ["SINGLE", "단일 20곡", 20],
@@ -73,7 +74,7 @@ describe("50곡 카드의 배치 (D133)", () => {
   });
 
   it("세로: 좌우 25줄이고 두 칸이 목록 위에 같은 폭으로 있다. 오른쪽 목록은 따로 제목이 없다", () => {
-    const m = build("portrait");
+    const m = build("list-portrait");
     expect(m.width).toBe(1080);
     expect(m.sections.map((s) => s.title)).toEqual(["단일 20곡", "복합(단일) 5곡", null]);
     const [left, right] = m.parts;
@@ -85,27 +86,70 @@ describe("50곡 카드의 배치 (D133)", () => {
     expectNoOverlap(m);
   });
 
+  it("디자인과 방향: 목록은 세로만 있고, 고른 방향과 상관없이 세로로 그린다", () => {
+    expect(seasonCardLayouts("list")).toEqual(["portrait"]);
+    expect(seasonCardLayouts("basic")).toEqual(["landscape", "portrait"]);
+    expect(seasonCardStyle("list", "landscape")).toBe("list-portrait");
+    expect(seasonCardStyle("jacket", "portrait")).toBe("jacket-portrait");
+    for (const style of STYLES) expect(`${build(style).design}-${build(style).layout}`).toBe(style);
+  });
+
+  // 직접 계산: 첫 칸의 y = 안쪽 위 46 + 머리(211 또는 150) + 제목 39
+  it.each([
+    // 칸 폭 (960 − 36) / 5, 줄 수 4·1·5
+    ["jacket-portrait", 1080, 5, 184.8, 178, 296, 2354],
+    // 칸 폭 (1800 − 40) / 5, 줄 수 4·1·5
+    ["basic-landscape", 1920, 5, 352, 84, 235, 1350],
+    // 칸 폭 (960 − 10) / 2, 줄 수 10·3·13
+    ["basic-portrait", 1080, 2, 475, 84, 296, 2915],
+  ] as const)("%s: 단일 → 복합(단일) → 복합·이중·삼중을 위에서 아래로 쌓고 구역마다 제목이 있다", (style, width, cols, w, h, top, height) => {
+    const m = build(style);
+    expect([m.width, m.height]).toEqual([width, height]);
+    expect(m.sections.map((s) => s.title)).toEqual(["단일 20곡", "복합(단일) 5곡", "복합·이중·삼중 25곡"]);
+    const first = m.sections[0].tiles;
+    expect(first[0]).toMatchObject({ x: 60, y: top, h });
+    expect(first[0].w).toBeCloseTo(w, 5);
+    expect(first[cols - 1].y).toBe(top);
+    expect(first[cols]).toMatchObject({ x: 60, y: top + h + SEASON_CARD[style].itemGap });
+    for (const [i, s] of m.sections.entries()) {
+      expect(s.x).toBe(60);
+      if (i > 0) expect(s.y).toBeGreaterThan(end(m.sections[i - 1].tiles));
+    }
+    // 휴대폰 캔버스 한도(iOS Safari 한 변 4096, 넓이 16,777,216) 안이다
+    expect(Math.max(m.width, m.height)).toBeLessThanOrEqual(4096);
+    expectNoOverlap(m);
+  });
+
+  it("기본 디자인의 타일은 지금 시즌처럼 파트를 다 적고 모든 곡에 속성을 적으며, 재킷을 끄면 재킷 칸이 없다", () => {
+    for (const style of ["basic-landscape", "basic-portrait"] as const) {
+      expect(build(style).sections.map((s) => [s.tiles[0].partText, s.tiles[0].patternText])).toEqual([["Guitar", "단일"], ["Guitar", "복합(단일)"], ["Guitar", "복합"]]);
+      expect(tiles(build(style, undefined, koT, false)).every((tile) => !tile.jacket)).toBe(true);
+      expect(draw(build(style, undefined, koT, false)).plain).toHaveLength(0);
+    }
+    expect(section(build("jacket-portrait"), "OTHER").tiles[0]).toMatchObject({ partText: "G", patternText: "복합" });
+  });
+
   it.each([
     [20, 3, 25], [7, 2, 8], [1, 0, 12], [20, 5, 1], [0, 5, 25], [1, 1, 1], [0, 0, 6], [3, 0, 0], [0, 1, 0],
   ])("덜 찬 목록(%i/%i/%i): 있는 곡만 그리고 칸을 늘리지 않으며 빈 구역은 제목도 없다", (a, b, c) => {
-    for (const layout of ["landscape", "portrait"] as const) {
-      const m = build(layout, rating(a, b, c));
+    for (const style of STYLES) {
+      const m = build(style, rating(a, b, c));
       expect(tiles(m)).toHaveLength(a + b + c);
       expect(m.sections).toHaveLength([a, b, c].filter(Boolean).length);
-      for (const tile of tiles(m)) expect(tile.h).toBe(SEASON_CARD[layout].itemH);
+      for (const tile of tiles(m)) expect(tile.h).toBe(SEASON_CARD[style].itemH);
       expectNoOverlap(m);
-      expect(m.height).toBeLessThanOrEqual(build(layout).height);
+      expect(m.height).toBeLessThanOrEqual(build(style).height);
       // 카드 높이는 더 긴 쪽에 맞춘다
-      expect(m.height).toBe(end(tiles(m)) + SEASON_CARD[layout].footH + CARD_FRAME);
+      expect(m.height).toBe(end(tiles(m)) + SEASON_CARD[style].footH + CARD_FRAME);
     }
   });
 
   it("한쪽이 비면 다른 쪽이 전체 폭을 쓰고, 두 칸은 0.00과 함께 그대로 있다", () => {
-    const land = build("landscape", rating(0, 0, 11));
+    const land = build("jacket-landscape", rating(0, 0, 11));
     expect(land.parts.map((p) => [p.countText, p.sumText])).toEqual([["0곡", "0.00"], ["11곡", "5120.66"]]);
     expect(land.sections[0].tiles[9].y).toBe(land.sections[0].tiles[0].y);
     expect(land.sections[0].tiles[10].y).toBeGreaterThan(land.sections[0].tiles[0].y);
-    const port = build("portrait", rating(0, 0, 11));
+    const port = build("list-portrait", rating(0, 0, 11));
     expect(port.sections[0].tiles[0].w).toBe(960);
     // 두 칸 아래에 목록이 하나뿐이면 어느 칸의 목록인지 제목으로 적는다
     expect(port.sections[0].title).toBe("복합·이중·삼중 11곡");
@@ -113,13 +157,13 @@ describe("50곡 카드의 배치 (D133)", () => {
 
   it("재킷 타일은 원본(200px)보다 크지 않다", () => {
     for (const data of [rating(20, 5, 25), rating(0, 0, 25), rating(20, 5, 0)]) {
-      for (const tile of tiles(build("landscape", data))) expect(Math.max(tile.w, tile.h)).toBeLessThanOrEqual(JACKET_SOURCE);
+      for (const tile of [...tiles(build("jacket-landscape", data)), ...tiles(build("jacket-portrait", data))]) expect(Math.max(tile.w, tile.h)).toBeLessThanOrEqual(JACKET_SOURCE);
     }
   });
 
   it("재킷을 켜고 꺼도 배치는 같고 주소만 다르다", () => {
     const box = (m: SeasonCardModel) => tiles(m).map(({ x, y, w, h }) => [x, y, w, h]);
-    const [on, off] = [build("landscape"), build("landscape", undefined, koT, false)];
+    const [on, off] = [build("jacket-landscape"), build("jacket-landscape", undefined, koT, false)];
     expect(box(on)).toEqual(box(off));
     expect(tiles(on)[0].jacketUrl).toBe("/jackets/0.webp");
     expect(tiles(off).every((tile) => tile.jacketUrl === null)).toBe(true);
@@ -128,7 +172,7 @@ describe("50곡 카드의 배치 (D133)", () => {
 
 describe("50곡 카드의 글자와 색", () => {
   it("두 칸의 합산, 총점, 단계 개수, 날짜", () => {
-    const m = build("landscape");
+    const m = build("jacket-landscape");
     expect(m.parts.map((p) => [p.label, p.countText, p.sumText])).toEqual([
       ["단일·복합(단일)", "25곡", "5060.90"],
       ["복합·이중·삼중", "25곡", "5120.66"],
@@ -140,17 +184,17 @@ describe("50곡 카드의 글자와 색", () => {
   });
 
   it("일본어", () => {
-    const m = build("portrait", undefined, jaT);
+    const m = build("list-portrait", undefined, jaT);
     expect(m.parts.map((p) => `${p.label} ${p.countText}`)).toEqual(["単色・複合(単色) 25曲", "複合・二色・三色 25曲"]);
-    expect(build("landscape", undefined, jaT).sections.map((s) => s.title)).toEqual(["単色 20曲", "複合(単色) 5曲", "複合・二色・三色 25曲"]);
+    expect(build("jacket-landscape", undefined, jaT).sections.map((s) => s.title)).toEqual(["単色 20曲", "複合(単色) 5曲", "複合・二色・三色 25曲"]);
     expect(section(m, "OTHER").tiles.slice(0, 3).map((tile) => tile.patternText)).toEqual(["複合", "二色", "三色"]);
   });
 
   it("속성은 복합·이중·삼중 구역에만 적고, 가로의 파트는 한 글자다", () => {
-    const land = build("landscape");
+    const land = build("jacket-landscape");
     expect(land.sections[0].tiles.concat(land.sections[1].tiles).every((tile) => tile.patternText === "")).toBe(true);
     expect(section(land, "OTHER").tiles.slice(0, 3).map((tile) => [tile.partText, tile.patternText])).toEqual([["G", "복합"], ["B", "이중"], ["G", "삼중"]]);
-    expect(section(build("portrait"), "OTHER").tiles[1].partText).toBe("Bass");
+    expect(section(build("list-portrait"), "OTHER").tiles[1].partText).toBe("Bass");
     expect(section(land, "OTHER").tiles[0].tierText).toBe("6.0");
   });
 
@@ -159,13 +203,15 @@ describe("50곡 카드의 글자와 색", () => {
     const scores = [230, 229.99, 200, 199.99, 140, 139.99];
     const data = rating(6, 0, 0);
     data.groups[0].items.forEach((item, i) => (item.score = scores[i]));
-    expect(tiles(build("landscape", data)).map((tile) => tile.tier)).toEqual(
-      ["HSB", "ALIEN", "SIX_FINGERS", "IRIDESCENT", "BRONZE", "RED_GRADIENT"].map((key) => TIER_STYLES[key]),
-    );
+    for (const style of STYLES) {
+      expect(tiles(build(style, data)).map((tile) => tile.tier)).toEqual(
+        ["HSB", "ALIEN", "SIX_FINGERS", "IRIDESCENT", "BRONZE", "RED_GRADIENT"].map((key) => TIER_STYLES[key]),
+      );
+    }
   });
 
   it("티어 구간표가 비어 있으면(null) 칩 없이 그린다", () => {
-    const m = build("landscape", rating(1, 0, 0, { tier: null }));
+    const m = build("jacket-landscape", rating(1, 0, 0, { tier: null }));
     expect(m.header.tierChip).toBeNull();
     expect(draw(m).drawn.map((d) => d.text)).toContain("Song 0");
   });
@@ -208,10 +254,10 @@ function draw(m: SeasonCardModel, images = new Map<string, HTMLImageElement>()) 
 }
 
 describe("50곡 카드 그리기", () => {
-  const cases = [["가로 ko", "landscape", koT], ["가로 ja", "landscape", jaT], ["세로 ko", "portrait", koT], ["세로 ja", "portrait", jaT]] as const;
+  const cases = STYLES.flatMap((style) => [[`${style} ko`, style, koT], [`${style} ja`, style, jaT]] as const);
 
-  it.each(cases)("%s: 한 칸 안의 글자가 서로 겹치지 않고 칸을 넘지 않는다", (_name, layout, t) => {
-    const m = build(layout, undefined, t);
+  it.each(cases)("%s: 한 칸 안의 글자가 서로 겹치지 않고 칸을 넘지 않는다", (_name, style, t) => {
+    const m = build(style, undefined, t);
     const { drawn } = draw(m);
     for (const tile of tiles(m)) {
       const mine = drawn.filter((d) => d.left >= tile.x && d.left < tile.x + tile.w && d.y > tile.y && d.y <= tile.y + tile.h);
@@ -228,9 +274,9 @@ describe("50곡 카드 그리기", () => {
     expect(drawn.some((d) => d.text.endsWith("…") && LONG.startsWith(d.text.slice(0, -1)))).toBe(true);
   });
 
-  it.each(cases)("%s: 긴 닉네임은 줄여서 머리의 다른 글자와 겹치지 않는다", (_name, layout, t) => {
+  it.each(cases)("%s: 긴 닉네임은 줄여서 머리의 다른 글자와 겹치지 않는다", (_name, style, t) => {
     const data = rating(20, 5, 25, { totalScore: 11999.99 });
-    const m = buildSeasonCardModel(layout, data, t, { nickname: "ながいニックネームのひとながいニックネーム", now: NOW });
+    const m = buildSeasonCardModel(style, data, t, { nickname: "ながいニックネームのひとながいニックネーム", now: NOW });
     const { drawn } = draw(m);
     const head = drawn.filter((d) => d.y < m.sections[0].y);
     const name = head.find((d) => d.text.startsWith("ながい"))!;
@@ -238,11 +284,11 @@ describe("50곡 카드 그리기", () => {
     const chip = head.find((d) => d.text === "6 Fingers")!;
     const total = head.find((d) => d.text === "11999.99")!;
     expect(name.right).toBeLessThan(chip.left);
-    expect(chip.right).toBeLessThan(layout === "landscape" ? m.parts[0].x : total.left);
+    expect(chip.right).toBeLessThan(m.layout === "landscape" ? m.parts[0].x : total.left);
   });
 
   it("닉네임을 끄면 이름을 그리지 않고 칩이 왼쪽 끝에 온다", () => {
-    const m = buildSeasonCardModel("landscape", rating(1, 0, 1), koT, { nickname: null, now: NOW });
+    const m = buildSeasonCardModel("jacket-landscape", rating(1, 0, 1), koT, { nickname: null, now: NOW });
     const { drawn, strokes } = draw(m);
     expect(drawn.map((d) => d.text)).not.toContain("sample");
     expect(drawn.find((d) => d.text === "6 Fingers")!.left).toBeLessThan(m.contentX + 193);
@@ -252,7 +298,7 @@ describe("50곡 카드 그리기", () => {
   it("불러온 재킷만 이미지로, 없거나 못 불러온 곡과 재킷을 끈 카드는 단색 칸으로 그린다", () => {
     const img = { naturalWidth: 200, naturalHeight: 200 } as HTMLImageElement;
     // 짝수 곡만 주소가 있고 그중 0번만 불러왔다(세 구역에 한 번씩)
-    const some = draw(build("landscape"), new Map([["/jackets/0.webp", img]]));
+    const some = draw(build("jacket-landscape"), new Map([["/jackets/0.webp", img]]));
     expect(some.jackets).toHaveLength(3);
     expect(some.plain).toHaveLength(47);
     // 비율을 지킨다: 잘라 낸 원본과 칸의 가로세로 비가 같고, 원본을 벗어나지 않는다
@@ -261,14 +307,14 @@ describe("50곡 카드 그리기", () => {
       expect(sx + sw).toBeLessThanOrEqual(200.001);
       expect(sy + sh).toBeLessThanOrEqual(200.001);
     }
-    const off = draw(build("portrait", undefined, koT, false), new Map([["/jackets/0.webp", img]]));
+    const off = draw(build("list-portrait", undefined, koT, false), new Map([["/jackets/0.webp", img]]));
     expect(off.jackets).toHaveLength(0);
     expect(off.plain).toHaveLength(50);
   });
 
   it("레이팅 막대와 비율 막대가 없다: 다음 티어까지 남은 점수도 그리지 않는다", () => {
-    for (const layout of ["landscape", "portrait"] as const) {
-      expect(draw(build(layout)).drawn.some((d) => d.text.includes("까지") || d.text.includes("Mutant"))).toBe(false);
+    for (const style of STYLES) {
+      expect(draw(build(style)).drawn.some((d) => d.text.includes("까지") || d.text.includes("Mutant"))).toBe(false);
     }
   });
 });
@@ -290,7 +336,7 @@ describe("흰 재킷 위의 글자 대비", () => {
   const WHITE = [255, 255, 255];
 
   it("곡명과 달성률은 4.5 이상이다 (글자의 가장 위쪽, 가장 옅은 곳 기준)", () => {
-    for (const h of [166, 176]) {
+    for (const h of [166, 176, 178]) {
       expect(contrast(rgb(TEXT), over(shadeAt((h - 56 - 13) / h), WHITE))).toBeGreaterThanOrEqual(4.5);
       const rate = over(shadeAt((h - 15 - 11) / h), WHITE);
       for (const [stage, color] of Object.entries(STAGE_COLORS)) expect(contrast(rgb(color), rate), stage).toBeGreaterThanOrEqual(4.5);
