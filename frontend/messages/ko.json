@@ -2684,6 +2684,18 @@
     "tableBonus": "표에 없는 점수가 있습니다. 풀콤보는 <n>+1점</n>, 달성률 100%는 풀콤보를 포함해 <n>+2점</n>을 더합니다.",
     "tableExample": "예를 들어 Gold는 합계 8,000점이라 한 곡당 8,000 ÷ 50 = <n>160점</n>이고, 점수가 160 이상인 칸이 Gold 색입니다.",
     "tableCaption": "다음 시즌 레이팅 점수표: 슈랜플 난이도와 달성률별 채보 점수",
-    "tableLegend": "칸 색 기준 · 곡 점수 (플레이어 티어 최소 점수 ÷ 50)"
+    "tableLegend": "칸 색 기준 · 곡 점수 (플레이어 티어 최소 점수 ÷ 50)",
+    "expected": "다음 시즌 예상 점수",
+    "changeBasis": "다음 시즌 기준입니다.",
+    "changeFailed": "다음 시즌 변화를 불러오지 못했습니다. 기록은 저장됐습니다.",
+    "changedSongs": "바뀐 곡",
+    "moreSongs": "외 {count}곡",
+    "rankInList": "{group} {rank}위",
+    "outOfList": "{group} {rank}위 · 목록 밖",
+    "candidatesCompositeSingle": "복합(단일) {from}–{to}위",
+    "scoreCardTitle": "다음 시즌 레이팅",
+    "gapLabel": "보더까지 남은 점수",
+    "noScoreYet": "기록을 등록하면 다음 시즌 점수를 볼 수 있습니다.",
+    "simulationPending": "필요 달성률과 목표 달성률 계산은 다음 시즌 기준으로 준비 중입니다."
   }
 }

@@ -7,23 +7,24 @@ import { ErrorRetry } from "@/components/ErrorRetry";
 import { RatingGroup } from "@/components/rating/RatingGroup";
 import { RATING_PANEL_ID, RatingTabs, ratingTabId } from "@/components/rating/RatingTabs";
 import { ScrollTopButton } from "@/components/ScrollTopButton";
+import { SeasonCandidates } from "@/components/season/SeasonCandidates";
 import { SeasonPending } from "@/components/season/SeasonPending";
 import { SeasonRatingSummary } from "@/components/season/SeasonRatingSummary";
 import { Skeleton } from "@/components/Skeleton";
 import { TermHelp } from "@/components/TermHelp";
 import { ApiError } from "@/lib/api";
 import type { RatingTabKey } from "@/lib/my-page";
-import type { NextSeasonGroup, NextSeasonGroupKey, NextSeasonRatingResponse } from "@/lib/next-season";
+import { SEASON_GROUP_TITLES, type NextSeasonGroup, type NextSeasonGroupKey, type NextSeasonRatingResponse } from "@/lib/next-season";
 import type { TermKey } from "@/lib/term-help";
 import { useSeasonRating } from "@/lib/use-season-rating";
 import { useSkeletonFade } from "@/lib/use-skeleton-fade";
 
 const GROUPS = {
-  SINGLE: { titleKey: "Chart.patternSingle", emptyKey: "Rating.emptySingle", term: "nextSingle" },
+  SINGLE: { emptyKey: "Rating.emptySingle", term: "nextSingle" },
   // `?`가 없다: 복합(단일)이 어떤 채보인지 정해 둔 설명 문구가 없다
-  COMPOSITE_SINGLE: { titleKey: "Chart.patternCompoundSingle", emptyKey: "Season.emptyCompositeSingle", term: null },
-  OTHER: { titleKey: "Rating.groupOther", emptyKey: "Rating.emptyOther", term: "nextOther" },
-} as const satisfies Record<NextSeasonGroupKey, { titleKey: string; emptyKey: string; term: TermKey | null }>;
+  COMPOSITE_SINGLE: { emptyKey: "Season.emptyCompositeSingle", term: null },
+  OTHER: { emptyKey: "Rating.emptyOther", term: "nextOther" },
+} as const satisfies Record<NextSeasonGroupKey, { emptyKey: string; term: TermKey | null }>;
 
 /**
  * 마이페이지 레이팅 탭의 다음 시즌 모드(D133). 지금 화면과 같은 부품에 서버의 다음 시즌 값(`/next-season-rating`)을 넣는다.
@@ -64,7 +65,7 @@ export function SeasonRatingView({
       <SeasonRatingSummary data={data} />
       <RatingTabs value={tab} onChange={(next) => (onTabChange ? onTabChange(next) : setLocalTab(next))} />
       <div role="tabpanel" id={RATING_PANEL_ID} aria-labelledby={ratingTabId(tab)} className="flex flex-col gap-3">
-        {tab === "list" ? <Lists data={data} /> : <SeasonPending />}
+        {tab === "list" ? <Lists data={data} /> : tab === "candidates" ? <SeasonCandidates userId={userId} /> : <SeasonPending />}
       </div>
       <ScrollTopButton />
     </div>
@@ -96,8 +97,8 @@ function Lists({ data }: { data: NextSeasonRatingResponse }) {
 
 function SeasonGroup({ group, chartCount }: { group: NextSeasonGroup; chartCount: number }) {
   const t = useTranslations();
-  const { titleKey, emptyKey, term } = GROUPS[group.key];
-  const title = t(titleKey);
+  const { emptyKey, term } = GROUPS[group.key];
+  const title = t(SEASON_GROUP_TITLES[group.key]);
   return (
     <RatingGroup
       title={title}

@@ -24,9 +24,11 @@ import {
 } from "@/lib/record-import";
 import { ImportRatingSheet } from "@/components/import/ImportRatingSheet";
 import { ImportSnapshotPrompt } from "@/components/import/ImportSnapshotPrompt";
-import { SeasonPending } from "@/components/season/SeasonPending";
+import { SeasonImportResult } from "@/components/season/SeasonChangeRows";
 import { PhotoEntryLink } from "@/components/recognize/PhotoEntryLink";
 import { AFFECTED_QUERY_KEYS } from "@/lib/records";
+import { fetchNextSeasonRating, nextSeasonKeys, type NextSeasonRatingResponse } from "@/lib/next-season";
+import { seasonListChange, type SeasonListChange } from "@/lib/season-change";
 import { useSeasonMode } from "@/lib/season-mode";
 import { useTranslations } from "next-intl";
 import type { Translator } from "@/i18n/translator";
@@ -113,6 +115,8 @@ export interface DoneInfo {
    * 한 번만 뜨게 한다(이미 본 뒤에는 다시 그려져도 뜨지 않는다).
    */
   sheet?: ImportSheetData | null;
+  /** 다음 시즌 모드(D133)에서 저장했을 때의 앞뒤 비교. 받지 못했으면 null */
+  season?: SeasonListChange | null;
 }
 
 export function ratingLine(done: DoneInfo, t: Translator): string | null {
@@ -150,10 +154,16 @@ export function ImportProcessor({ userId, done, onDone, onClose }: { userId: num
       // 다음 시즌 모드(D133)에서는 지금 시즌 점수를 쓰지 않으므로 받지 않는다
       const read = (): Promise<SkillResponse | null> =>
         seasonOn ? Promise.resolve(null) : queryClient.fetchQuery({ queryKey: skillKeys.me(userId), queryFn: ({ signal }) => fetchMySkill(signal), staleTime: 0 }).then((s) => s, () => null);
-      const beforeSkill = await read();
+      const readSeason = (): Promise<NextSeasonRatingResponse | null> =>
+        seasonOn
+          ? queryClient.fetchQuery({ queryKey: nextSeasonKeys.preview(userId), queryFn: ({ signal }) => fetchNextSeasonRating(signal), staleTime: 0 }).then((s) => s, () => null)
+          : Promise.resolve(null);
+      const [beforeSkill, beforeSeason] = await Promise.all([read(), readSeason()]);
       const result = await commitRecentPlays(selected);
       await Promise.all(AFFECTED_QUERY_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey: [...queryKey] })));
       const afterSkill = result.saved > 0 ? await read() : beforeSkill;
+      const afterSeason = result.saved > 0 ? await readSeason() : null;
+      const season = beforeSeason && afterSeason ? seasonListChange(beforeSeason, afterSeason) : null;
       // 시트 계산에서 예외가 나도 저장은 이미 끝났으므로 결과 화면은 그대로 보여 준다(시트만 생략)
       let sheet: ImportSheetData | null = null;
       try {
@@ -161,7 +171,7 @@ export function ImportProcessor({ userId, done, onDone, onClose }: { userId: num
       } catch {
         sheet = null;
       }
-      return { saved: result.saved, before: beforeSkill?.totalScore ?? null, after: afterSkill?.totalScore ?? null, sheet };
+      return { saved: result.saved, before: beforeSkill?.totalScore ?? null, after: afterSkill?.totalScore ?? null, sheet, season };
     },
     onSuccess: (info) => {
       onDone(info);
@@ -199,7 +209,7 @@ export function ImportProcessor({ userId, done, onDone, onClose }: { userId: num
             {line}
           </p>
         )}
-        {done && done.saved > 0 ? seasonOn ? <SeasonPending title={t("Season.changeTitle")} /> : <ImportSnapshotPrompt userId={userId} /> : null}
+        {done && done.saved > 0 ? seasonOn ? <SeasonImportResult change={done.season ?? null} /> : <ImportSnapshotPrompt userId={userId} /> : null}
         {/* 가져오기는 최근 20곡만 읽으므로, 놓친 곡을 사진으로 넣는 길을 같이 보여 준다(D55, 쓸 수 있는 사람에게만) */}
         {done ? <PhotoEntryLink onNavigate={onClose} /> : null}
         <div className="flex gap-2">

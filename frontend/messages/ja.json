@@ -2684,6 +2684,18 @@
     "tableBonus": "表にないスコアがあります。フルコンボは<n>+1点</n>、達成率100%はフルコンボを含めて<n>+2点</n>を加えます。",
     "tableExample": "たとえばGoldは合計8,000点なので、1曲あたり8,000 ÷ 50 = <n>160点</n>で、スコアが160以上のマスがGoldの色です。",
     "tableCaption": "次シーズンのレーティングスコア表: スラプラ難易度と達成率ごとの譜面スコア",
-    "tableLegend": "マスの色の基準 · 曲スコア（プレイヤーティアの最低スコア ÷ 50）"
+    "tableLegend": "マスの色の基準 · 曲スコア（プレイヤーティアの最低スコア ÷ 50）",
+    "expected": "次シーズンの予想スコア",
+    "changeBasis": "次シーズン基準です。",
+    "changeFailed": "次シーズンの変化を読み込めませんでした。記録は保存されています。",
+    "changedSongs": "変わった曲",
+    "moreSongs": "ほか{count}曲",
+    "rankInList": "{group} {rank}位",
+    "outOfList": "{group} {rank}位 · 圏外",
+    "candidatesCompositeSingle": "複合(単色) {from}–{to}位",
+    "scoreCardTitle": "次シーズンのレーティング",
+    "gapLabel": "ボーダーまでの残りスコア",
+    "noScoreYet": "記録を登録すると次シーズンのスコアを見られます。",
+    "simulationPending": "必要達成率と目標達成率の計算は次シーズン基準で準備中です。"
   }
 }
