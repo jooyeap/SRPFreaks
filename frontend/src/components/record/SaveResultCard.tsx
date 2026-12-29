@@ -4,12 +4,14 @@ import { useEffect, useRef } from "react";
 import { RateBox } from "@/components/record/RateBox";
 import { ratePercent } from "@/components/record/RecordList";
 import { StageProgress } from "@/components/song/MyRecordCard";
+import { SeasonPending } from "@/components/season/SeasonPending";
 import { StageBadge } from "@/components/table/StageBadge";
 import { chartTierAttrs, previewScore } from "@/lib/chart-tier";
 import { formatRate, formatScore, MINUS } from "@/lib/format";
 import { notBestText, ratingChangeText, type RatingChange } from "@/lib/records";
 import type { EntryGroup } from "@/lib/rating-preview";
 import type { RatingSheetData } from "@/lib/rating-sheet";
+import { useSeasonMode } from "@/lib/season-mode";
 import { achievementStage, isHigherStage } from "@/lib/stage";
 import { useTranslations } from "next-intl";
 
@@ -56,6 +58,7 @@ export function SaveResultCard({
   onNext?: () => void;
 }) {
   const t = useTranslations();
+  const seasonOn = useSeasonMode();
   const { before, after, tier, ratingChange, entry } = outcome;
   // 서버가 레이팅 대상이 아닌 이유를 주면 그것이 이긴다. 없으면(구버전 응답) 기준 난이도 유무로 1단계처럼 판정한다.
   const reason = ratingChange?.notRatedReason ?? null;
@@ -117,77 +120,84 @@ export function SaveResultCard({
         }
         progress={<StageProgress rate={after.rate} />}
       />
-      <dl className="flex flex-col">
-        {afterScore !== null ? (
-          <div className={ROW}>
-            <dt className="text-sm text-fg-sub">{t("Record.songScore")}</dt>
-            <dd className="flex items-baseline gap-1.5 font-num text-[17px] font-bold">
-              {beforeScore !== null ? (
-                <>
-                  <span className="text-[13px] font-medium text-fg-dim">{formatScore(beforeScore)}</span>
-                  <span aria-hidden="true" className="text-[13px] text-fg-dim">
-                    →
-                  </span>
-                </>
-              ) : null}
-              <span className="tier-score" {...chartTierAttrs(afterScore)}>
-                {formatScore(afterScore)}
-              </span>
-              {scoreDiff !== null && scoreDiff !== 0 ? (
-                <span className="motion-delta text-xs text-done-text">
-                  {scoreDiff > 0 ? "+" : MINUS}
-                  {formatScore(Math.abs(scoreDiff))}
-                </span>
-              ) : null}
-            </dd>
-          </div>
-        ) : null}
-        {total ? (
-          <div className={ROW}>
-            <dt className="text-sm text-fg-sub">{t("Record.ratingTotal")}</dt>
-            <dd className="flex flex-col items-end gap-0.5 font-num">
-              {total.change === 0 ? (
-                <span className="text-base font-bold text-fg">{t("Record.noChange")}</span>
-              ) : (
-                <b className={`motion-delta text-lg leading-tight ${total.change > 0 ? "text-done-text" : "text-danger"}`}>
-                  <span aria-hidden="true">{total.change > 0 ? "▲ " : "▼ "}</span>
-                  <span>{`${total.change > 0 ? "+" : MINUS}${formatScore(Math.abs(total.change))}`}</span>
-                </b>
-              )}
-              <span className="text-xs text-fg-dim">
-                {formatScore(total.totalBefore)} <span aria-hidden="true">→</span>{" "}
-                <span className="tier-score font-bold" {...chartTierAttrs(total.totalAfter)}>
-                  {formatScore(total.totalAfter)}
-                </span>
-              </span>
-            </dd>
-          </div>
-        ) : null}
-        {ratingChange && !notRated ? (
-          <div className={ROW}>
-            <dt className="text-sm text-fg-sub">{t("Record.ratingList")}</dt>
-            <dd className="flex items-center gap-2 text-[13px] font-bold text-fg">
-              {ratingChange.entered ? (
-                <span className="rounded bg-chip-on-bg px-1.5 py-0.5 font-num text-[11px] text-chip-on-fg">NEW</span>
-              ) : null}
-              {ratingChange.entered
-                ? entryGroup
-                  ? t(entryGroup.group === "single" ? "Record.enteredSingle" : "Record.enteredOther", { limit: entryGroup.limit })
-                  : t("Record.entered")
-                : ratingChange.inList ? t("Record.inList") : t("Record.notInList")}
-            </dd>
-          </div>
-        ) : null}
-      </dl>
-      {undecided ? (
-        <p className="break-keep text-xs text-fg-dim">{t("Record.tierUndecidedNote")}</p>
-      ) : excluded ? (
-        <p className="break-keep text-xs text-fg-dim">{t("Record.excludedNote")}</p>
+      {seasonOn ? (
+        // 점수와 목록 변화는 지금 시즌 값이라 보이지 않는다(D133)
+        <SeasonPending title={t("Season.changeTitle")} />
       ) : (
         <>
-          {/* 최고 기록 아님 안내가 있으면 `레이팅은 그대로입니다.` 계열 문구를 대신한다 */}
-          {notBest ? <p className="text-xs text-fg-dim">{notBest}</p> : notice && !ratingChange?.inList ? <p className="text-xs text-fg-dim">{notice}</p> : null}
-          {pointsText ? <p className="font-num text-xs text-fg-dim">{pointsText}</p> : null}
+          <dl className="flex flex-col">
+            {afterScore !== null ? (
+              <div className={ROW}>
+                <dt className="text-sm text-fg-sub">{t("Record.songScore")}</dt>
+                <dd className="flex items-baseline gap-1.5 font-num text-[17px] font-bold">
+                  {beforeScore !== null ? (
+                    <>
+                      <span className="text-[13px] font-medium text-fg-dim">{formatScore(beforeScore)}</span>
+                      <span aria-hidden="true" className="text-[13px] text-fg-dim">
+                        →
+                      </span>
+                    </>
+                  ) : null}
+                  <span className="tier-score" {...chartTierAttrs(afterScore)}>
+                    {formatScore(afterScore)}
+                  </span>
+                  {scoreDiff !== null && scoreDiff !== 0 ? (
+                    <span className="motion-delta text-xs text-done-text">
+                      {scoreDiff > 0 ? "+" : MINUS}
+                      {formatScore(Math.abs(scoreDiff))}
+                    </span>
+                  ) : null}
+                </dd>
+              </div>
+            ) : null}
+            {total ? (
+              <div className={ROW}>
+                <dt className="text-sm text-fg-sub">{t("Record.ratingTotal")}</dt>
+                <dd className="flex flex-col items-end gap-0.5 font-num">
+                  {total.change === 0 ? (
+                    <span className="text-base font-bold text-fg">{t("Record.noChange")}</span>
+                  ) : (
+                    <b className={`motion-delta text-lg leading-tight ${total.change > 0 ? "text-done-text" : "text-danger"}`}>
+                      <span aria-hidden="true">{total.change > 0 ? "▲ " : "▼ "}</span>
+                      <span>{`${total.change > 0 ? "+" : MINUS}${formatScore(Math.abs(total.change))}`}</span>
+                    </b>
+                  )}
+                  <span className="text-xs text-fg-dim">
+                    {formatScore(total.totalBefore)} <span aria-hidden="true">→</span>{" "}
+                    <span className="tier-score font-bold" {...chartTierAttrs(total.totalAfter)}>
+                      {formatScore(total.totalAfter)}
+                    </span>
+                  </span>
+                </dd>
+              </div>
+            ) : null}
+            {ratingChange && !notRated ? (
+              <div className={ROW}>
+                <dt className="text-sm text-fg-sub">{t("Record.ratingList")}</dt>
+                <dd className="flex items-center gap-2 text-[13px] font-bold text-fg">
+                  {ratingChange.entered ? (
+                    <span className="rounded bg-chip-on-bg px-1.5 py-0.5 font-num text-[11px] text-chip-on-fg">NEW</span>
+                  ) : null}
+                  {ratingChange.entered
+                    ? entryGroup
+                      ? t(entryGroup.group === "single" ? "Record.enteredSingle" : "Record.enteredOther", { limit: entryGroup.limit })
+                      : t("Record.entered")
+                    : ratingChange.inList ? t("Record.inList") : t("Record.notInList")}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+          {undecided ? (
+            <p className="break-keep text-xs text-fg-dim">{t("Record.tierUndecidedNote")}</p>
+          ) : excluded ? (
+            <p className="break-keep text-xs text-fg-dim">{t("Record.excludedNote")}</p>
+          ) : (
+            <>
+              {/* 최고 기록 아님 안내가 있으면 `레이팅은 그대로입니다.` 계열 문구를 대신한다 */}
+              {notBest ? <p className="text-xs text-fg-dim">{notBest}</p> : notice && !ratingChange?.inList ? <p className="text-xs text-fg-dim">{notice}</p> : null}
+              {pointsText ? <p className="font-num text-xs text-fg-dim">{pointsText}</p> : null}
+            </>
+          )}
         </>
       )}
       <div className="flex gap-2">

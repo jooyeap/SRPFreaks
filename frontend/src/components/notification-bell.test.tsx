@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 let authed = true;
 vi.mock("@/components/AuthProvider", () => ({
   useAuth: () => (authed ? { status: "authenticated", user: { id: 1 } } : { status: "anonymous", user: null }),
+  useOptionalUser: () => null, // 다음 시즌 모드(D133)가 읽는다. 없으면 꺼진 상태다
 }));
 
 function json(body: unknown, status = 200): Response {

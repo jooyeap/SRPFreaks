@@ -9,8 +9,11 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { PlayResultHost } from "@/components/play-result/PlayResultHost";
 import { NicknameNotice } from "@/components/NicknameNotice";
+import { SeasonBanner } from "@/components/season/SeasonBanner";
+import { SeasonGate } from "@/components/season/SeasonGate";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { seasonInitScript } from "@/lib/season-init";
 import { themeInitScript } from "@/lib/theme";
 import { Providers } from "./providers";
 import "./globals.css";
@@ -68,17 +71,21 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: seasonInitScript }} />
       </head>
       <body className="flex min-h-full flex-col bg-page pb-[var(--tabbar-h)] font-sans text-fg">
         <NextIntlClientProvider>
         <Providers>
           <SiteHeader />
+          <SeasonBanner />
           <PlayResultHost />
           <OfflineBanner />
           <NicknameNotice />
           <InstallPrompt />
           <ImportHandoff />
-          <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6">{children}</main>
+          <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6">
+            <SeasonGate>{children}</SeasonGate>
+          </main>
           <SiteFooter />
           <MobileTabBar />
         </Providers>

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { TodaySongCard } from "@/components/home/TodaySongCard";
 import { PlayResultStart } from "@/components/play-result/PlayResultStart";
 import { usePlayStart } from "@/lib/play-result-store";
+import { useSeasonMode } from "@/lib/season-mode";
 
 /**
  * 홈의 `지금 칠 것` 묶음 카드: 위는 오늘의 노래 한 줄, 아래는 `플레이 시작`과 `최근 플레이 가져오기`.
@@ -18,7 +19,9 @@ import { usePlayStart } from "@/lib/play-result-store";
  */
 export function HomePlayCard({ userId, showImport }: { userId: number; showImport: boolean }) {
   const t = useTranslations("Import");
-  const showStart = usePlayStart(userId) === null;
+  // 플레이 결산은 지금 시즌 점수로 센다. 다음 시즌 모드(D133)에서는 시작 칸을 뺀다
+  const seasonOn = useSeasonMode();
+  const showStart = usePlayStart(userId) === null && !seasonOn;
   return (
     <div className="divide-y divide-row-line overflow-hidden rounded-2xl border border-line bg-card empty:hidden">
       <TodaySongCard userId={userId} />

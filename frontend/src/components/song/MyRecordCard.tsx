@@ -1,6 +1,7 @@
 import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { StageBadge } from "@/components/table/StageBadge";
 import { EMPTY_MARK, formatPlayedDate, formatRate, formatScore, partLabel, difficultyLabel, formatLevel, toHundredths } from "@/lib/format";
+import { useSeasonMode } from "@/lib/season-mode";
 import { STAGE_THRESHOLDS, stageGap } from "@/lib/stage";
 import type { MyRecord } from "@/lib/api-types";
 import type { RecordResponse } from "@/lib/records";
@@ -39,7 +40,8 @@ export function MyRecordCard({
   onRecord: () => void;
 }) {
   const t = useTranslations();
-  const scoreChanged = arrival !== null && arrival.beforeScore !== arrival.afterScore;
+  const seasonOn = useSeasonMode(); // 알림이 가져온 점수는 지금 시즌 값이다(D133)
+  const scoreChanged = !seasonOn && arrival !== null && arrival.beforeScore !== arrival.afterScore;
   const stage = mine?.stage ?? null;
   const fancy = stage === "FC" || stage === "EXC";
   const gap = mine && stage ? stageGap(mine.rate, stage) : null;

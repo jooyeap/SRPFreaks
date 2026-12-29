@@ -32,6 +32,7 @@ import { achievementStage } from "@/lib/stage";
 import type { SkillResponse } from "@/lib/api-types";
 import { entryGroupOf } from "@/lib/rating-preview";
 import { fetchMySkill, skillKeys } from "@/lib/rating";
+import { useSeasonMode } from "@/lib/season-mode";
 import type { DifficultyType, InstrumentPart } from "@/lib/types";
 import { useTranslations } from "next-intl";
 
@@ -136,6 +137,8 @@ export function RecordForm({
         : { achievementRate: "", fullCombo: false, playedDate: todaySeoul(), memo: "" },
     [record],
   );
+  // 다음 시즌 모드(D133): 저장 요청은 같고, 지금 시즌 점수로 만든 미리보기와 결과만 보이지 않는다
+  const seasonOn = useSeasonMode();
   const { requestDelete } = useRecordDelete();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // 메모는 접어 두고, 적힌 메모가 있으면 처음부터 펼친다
@@ -201,7 +204,7 @@ export function RecordForm({
     },
     onSuccess: async (saved) => {
       // 진입 안내(단일 15 / 그 외 25)용 설정 개수. 무효화하면 목록이 다시 받아지므로 그 전에 캐시에서 읽는다(없으면 안내는 기존 문구)
-      const skill = userId === undefined ? undefined : queryClient.getQueryData<SkillResponse>(skillKeys.me(userId));
+      const skill = userId === undefined || seasonOn ? undefined : queryClient.getQueryData<SkillResponse>(skillKeys.me(userId));
       // 서열표(내 기록, 칩, 평균)와 기록 목록이 바로 바뀌도록 관련 캐시를 무효화한다
       await Promise.all(AFFECTED_QUERY_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
       // 레이팅 변화 결과 시트(D119)용 저장 후 레이팅: 위 무효화가 화면에 있는 레이팅 쿼리를 이미 다시 받았으면 그 값을 쓰고,
@@ -214,7 +217,7 @@ export function RecordForm({
           : t("Record.editedRateChange", { before: formatRate(record.achievementRate), after: formatRate(saved.achievementRate) })
         : t("Record.registered");
       // 레이팅이 어떻게 바뀌었는지(새로 들어갔으면 NEW)를 같이 보여 준다. 서버가 못 주면 저장 문구만 보인다
-      const ratingText = ratingChangeText(saved.ratingChange, t, saved.achievementRate);
+      const ratingText = seasonOn ? null : ratingChangeText(saved.ratingChange, t, saved.achievementRate);
       toast(ratingText ? `${savedText} ${ratingText}` : savedText);
       // 결과 카드용 값: 달성률/FC 전후(수정일 때만 이전 값을 안다)와 레이팅 변화. 단계·점수는 카드가 계산한다
       if (!mountedRef.current) {
@@ -302,7 +305,7 @@ export function RecordForm({
         {rateError !== null ? <FieldError id="achievementRate-error" message={rateError} /> : null}
       </div>
 
-      {chart.tier !== undefined && chart.tier !== null ? (
+      {!seasonOn && chart.tier !== undefined && chart.tier !== null ? (
         <div aria-live="polite" className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="text-[13px] text-fg-sub">{t("Record.expected")}</span>
           {preview !== null ? (

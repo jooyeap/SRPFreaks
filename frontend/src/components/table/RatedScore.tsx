@@ -2,6 +2,7 @@ import { chartTierAttrs, ratedScore } from "@/lib/chart-tier";
 import { EMPTY_MARK, formatScore } from "@/lib/format";
 import { HIT_CHIP } from "@/lib/hit-area";
 import type { TableEntryResponse } from "@/lib/api-types";
+import { useSeasonMode } from "@/lib/season-mode";
 import { useTranslations } from "next-intl";
 
 /**
@@ -22,7 +23,11 @@ export function RatedScore({
   smallDecimal?: boolean;
 }) {
   const t = useTranslations();
+  const seasonOn = useSeasonMode();
   const score = ratedScore(tier, entry.mine?.rate, entry);
+  if (seasonOn) {
+    return null; // 지금 시즌 점수라 다음 시즌 모드(D133)에서는 비운다
+  }
   if (score === null) {
     return (
       <span aria-label={t("Table.noRatingScore")} className="font-num text-xs text-fg-faint">

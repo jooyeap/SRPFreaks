@@ -1,4 +1,5 @@
 import type { RecommendationItem } from "@/lib/api-types";
+import { useSeasonMode } from "@/lib/season-mode";
 import { useTranslations } from "next-intl";
 
 /**
@@ -9,7 +10,9 @@ import { useTranslations } from "next-intl";
  */
 export function PeerReason({ item, plain = false }: { item: Pick<RecommendationItem, "reason" | "peerUsers">; plain?: boolean }) {
   const t = useTranslations("Setlist");
-  if (!item.reason) return null;
+  // 인원은 지금 시즌의 티어와 레이팅 목록으로 센 값이라 다음 시즌 모드(D133)에서는 뺀다
+  const seasonOn = useSeasonMode();
+  if (!item.reason || seasonOn) return null;
   const peer = item.reason === "PEER_TIER" && typeof item.peerUsers === "number";
   if (plain) {
     return (

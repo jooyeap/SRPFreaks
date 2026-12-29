@@ -13,7 +13,7 @@ import { EXIT_FAST_MS, useExitPresence } from "@/lib/use-exit-presence";
  * 터치 영역은 44px을 확보하되(투명 여백) 눈에 보이는 원은 24px이다. 바깥을 누르거나 Esc를 누르면 닫히고 포커스는 버튼으로 돌아온다.
  * hover 툴팁은 쓰지 않는다(모바일에는 hover가 없다).
  */
-export function TermHelp({ term, label, align = "left" }: { term: TermKey; label: string; /** 설명 상자를 맞출 쪽. 카드 오른쪽 끝에 둘 때는 right(화면 밖으로 나가지 않게) */ align?: "left" | "right" }) {
+export function TermHelp({ term, label, align = "left", count = 0 }: { term: TermKey; label: string; /** 설명 문구의 곡 수({count}). 그 자리가 있는 용어만 쓴다 */ count?: number; /** 설명 상자를 맞출 쪽. 카드 오른쪽 끝에 둘 때는 right(화면 밖으로 나가지 않게) */ align?: "left" | "right" }) {
   const t = useTranslations("TermHelp");
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
@@ -79,7 +79,7 @@ export function TermHelp({ term, label, align = "left" }: { term: TermKey; label
           <span className="text-[13px] font-bold text-fg">{t(help.title)}</span>
           <span className="flex flex-col gap-1.5 text-xs leading-relaxed text-fg-sub">
             {help.lines.map((line) => (
-              <span key={line}>{t(line)}</span>
+              <span key={line}>{t(line, { count })}</span>
             ))}
           </span>
           <Link href="/guide" className="flex min-h-11 items-center self-start text-[13px] text-fg underline">

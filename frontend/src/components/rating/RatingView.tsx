@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Skeleton } from "@/components/Skeleton";
 import { useSkeletonFade } from "@/lib/use-skeleton-fade";
-import { RatingEntryCard } from "@/components/rating/RatingEntryCard";
+import { RatingGroup } from "@/components/rating/RatingGroup";
+import { SeasonRatingView } from "@/components/season/SeasonRatingView";
 import { RatingSummary } from "@/components/rating/RatingSummary";
 import { SkillSnapshotPanel } from "@/components/rating/SkillSnapshotPanel";
 import { ScrollTopButton } from "@/components/ScrollTopButton";
@@ -17,56 +18,11 @@ import { PlayResultLog } from "@/components/play-result/PlayResultLog";
 import { RATING_PANEL_ID, RatingTabs, ratingTabId } from "@/components/rating/RatingTabs";
 import { ApiError } from "@/lib/api";
 import type { SkillEntryResponse, SkillResponse } from "@/lib/api-types";
-import { formatScore } from "@/lib/format";
 import type { RatingTabKey } from "@/lib/my-page";
 import { fetchMySkill, skillKeys } from "@/lib/rating";
+import { useSeasonMode } from "@/lib/season-mode";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { useTranslations } from "next-intl";
-
-function Group({
-  title,
-  entries,
-  limit,
-  score,
-  emptyText,
-  onDeleteEntry,
-}: {
-  title: string;
-  entries: SkillEntryResponse[];
-  limit: number;
-  /** 이 구역 채보의 점수 합계 (서버가 계산한 singleScore/otherScore) */
-  score: number;
-  emptyText: string;
-  onDeleteEntry?: (entry: SkillEntryResponse) => void;
-}) {
-  const t = useTranslations();
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-num text-[17px] font-bold text-fg">
-          {title}{" "}
-          <TermHelp term={title === t("Chart.patternSingle") ? "single" : "other"} label={title} />{" "}
-          <span className="font-num text-sm font-normal text-fg-sub">
-            {entries.length}/{limit}
-          </span>
-        </h2>
-        {/* 구역 합산: 위 요약 카드의 단일/복합·이중·삼중 소계와 같은 값이다 */}
-        <p className="shrink-0 text-xs text-fg-dim">
-          {t.rich("Rating.sectionSum", { n: (c) => <span className="font-num text-sm font-semibold text-fg">{c}</span>, score: formatScore(score) })}
-        </p>
-      </div>
-      {entries.length === 0 ? (
-        <p className="text-sm text-fg-sub">{emptyText}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {entries.map((entry) => (
-            <RatingEntryCard key={entry.songDifficultyId} entry={entry} onDelete={onDeleteEntry} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 /**
  * 단일 / 복합·이중·삼중 목록과 안내(목록이 모두 비었을 때의 안내 + 제외 안내). 내 화면의 `레이팅` 탭과 유저 상세(RatingBody)가 함께 쓴다.
@@ -86,16 +42,18 @@ function RatingLists({
   return (
     <>
       {empty ? <p className="text-sm text-fg-sub">{emptyHint}</p> : null}
-      <Group
+      <RatingGroup
         title={t("Chart.patternSingle")}
+        help={<TermHelp term="single" label={t("Chart.patternSingle")} />}
         entries={skill.single}
         limit={skill.singleLimit}
         score={skill.singleScore}
         emptyText={t("Rating.emptySingle")}
         onDeleteEntry={onDeleteEntry}
       />
-      <Group
+      <RatingGroup
         title={t("Rating.groupOther")}
+        help={<TermHelp term="other" label={t("Rating.groupOther")} />}
         entries={skill.other}
         limit={skill.otherLimit}
         score={skill.otherScore}
@@ -137,19 +95,22 @@ export function RatingBody({
   );
 }
 
-/**
- * 마이페이지의 레이팅 탭 본문(제목과 탭은 MyPageView가 그린다). 로그인한 사용자만 이 컴포넌트를 그린다. 서버는 항상 토큰의 사용자 본인 목록만 돌려준다.
- */
-export function RatingView({
-  userId,
-  tab: tabProp,
-  onTabChange,
-}: {
+interface RatingViewProps {
   userId: number;
   /** 고른 탭. 마이페이지가 주소(`?sub=`)에서 읽어 넘긴다. 주지 않으면 이 화면이 스스로 갖는다(처음은 `레이팅`) */
   tab?: RatingTabKey;
   onTabChange?: (tab: RatingTabKey) => void;
-}) {
+}
+
+/**
+ * 마이페이지의 레이팅 탭 본문(제목과 탭은 MyPageView가 그린다). 로그인한 사용자만 이 컴포넌트를 그린다. 서버는 항상 토큰의 사용자 본인 목록만 돌려준다.
+ * 다음 시즌 모드(D133)면 화면째 바꾼다. 두 기준의 값과 요청이 섞이지 않게 하는 가장 단순한 방법이다.
+ */
+export function RatingView(props: RatingViewProps) {
+  return useSeasonMode() ? <SeasonRatingView {...props} /> : <CurrentRatingView {...props} />;
+}
+
+function CurrentRatingView({ userId, tab: tabProp, onTabChange }: RatingViewProps) {
   const t = useTranslations();
   // 주소를 바꾸는 일은 페이지가 맡는다. 이 화면만 따로 그릴 때(테스트 등)는 아래 상태를 쓴다.
   // Hook이라 early return 앞에 둔다.

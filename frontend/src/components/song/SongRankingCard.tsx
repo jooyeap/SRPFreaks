@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { StageBadge } from "@/components/table/StageBadge";
+import { useSeasonMode } from "@/lib/season-mode";
 import { fetchSongRanking, myRankOf, rankingRateText, songRankingKeys, SUMMARY_SIZE, type SongRankingItem } from "@/lib/song-ranking";
 import type { AchievementStage } from "@/lib/types";
 
@@ -124,6 +125,8 @@ const CARD_ROW_MINE = "-mx-4 bg-table-head px-4";
 export function RankRow({ item, variant = "list" }: { item: SongRankingItem; variant?: "list" | "card" }) {
   const t = useTranslations("SongRanking");
   const card = variant === "card";
+  // 닉네임 색은 그 유저의 지금 시즌 티어다. 다음 시즌 모드(D133)에서는 색을 뺀다
+  const tier = useSeasonMode() ? null : item.tier;
   const rowClass = card
     ? `${CARD_ROW} border-t first:border-t-0 ${item.isMe ? CARD_ROW_MINE : ""}`
     : `relative flex h-11 items-center gap-2.5 border-t border-row-line px-3.5 text-sm first:border-t-0 hover:bg-table-head ${item.isMe ? "bg-table-head" : ""}`;
@@ -154,7 +157,7 @@ export function RankRow({ item, variant = "list" }: { item: SongRankingItem; var
           {/* 말줄임(truncate)은 안쪽 글자 칸에만 둔다: 링크에 overflow:hidden이 있으면 높은 티어의 빛(drop-shadow)이 링크 상자에서 잘려 네모난 얼룩이 된다.
               티어가 있으면 닉네임 글자에 티어 색(globals.css의 data-tier + tier-score, 유저 목록의 총점 글자와 같은 방식). 없으면 기본 글자색.
               색은 장식이다: 순위·달성률·단계가 글자로 있고 티어 이름은 이 줄에 따로 보이지 않으므로 색만으로 전달되는 정보는 없다 */}
-          <span data-tier={item.tier?.key} className={item.tier ? tierClass : "truncate"}>{item.nickname}</span>
+          <span data-tier={tier?.key} className={tier ? tierClass : "truncate"}>{item.nickname}</span>
         </Link>
         {/* 내 줄은 색만이 아니라 글자로도 알린다 */}
         {item.isMe ? (

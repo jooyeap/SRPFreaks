@@ -24,8 +24,10 @@ import {
 } from "@/lib/record-import";
 import { ImportRatingSheet } from "@/components/import/ImportRatingSheet";
 import { ImportSnapshotPrompt } from "@/components/import/ImportSnapshotPrompt";
+import { SeasonPending } from "@/components/season/SeasonPending";
 import { PhotoEntryLink } from "@/components/recognize/PhotoEntryLink";
 import { AFFECTED_QUERY_KEYS } from "@/lib/records";
+import { useSeasonMode } from "@/lib/season-mode";
 import { useTranslations } from "next-intl";
 import type { Translator } from "@/i18n/translator";
 
@@ -127,6 +129,7 @@ export function ratingLine(done: DoneInfo, t: Translator): string | null {
 export function ImportProcessor({ userId, done, onDone, onClose }: { userId: number; done: DoneInfo | null; onDone: (info: DoneInfo) => void; onClose: () => void }) {
   const t = useTranslations();
   const queryClient = useQueryClient();
+  const seasonOn = useSeasonMode();
   const handoff = useHandoff();
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
   const pending = handoff.pending;
@@ -144,8 +147,9 @@ export function ImportProcessor({ userId, done, onDone, onClose }: { userId: num
     mutationFn: async (selected: ReadPlay[]) => {
       // 레이팅 변화는 저장 전후의 레이팅(SkillResponse 전체)으로 보여 준다(조회에 실패해도 저장 결과는 그대로 보여 준다).
       // staleTime 0이라 캐시가 아니라 서버에서 새로 받은 값이고, 저장 전 값은 commit 호출 전에 받는다
+      // 다음 시즌 모드(D133)에서는 지금 시즌 점수를 쓰지 않으므로 받지 않는다
       const read = (): Promise<SkillResponse | null> =>
-        queryClient.fetchQuery({ queryKey: skillKeys.me(userId), queryFn: ({ signal }) => fetchMySkill(signal), staleTime: 0 }).then((s) => s, () => null);
+        seasonOn ? Promise.resolve(null) : queryClient.fetchQuery({ queryKey: skillKeys.me(userId), queryFn: ({ signal }) => fetchMySkill(signal), staleTime: 0 }).then((s) => s, () => null);
       const beforeSkill = await read();
       const result = await commitRecentPlays(selected);
       await Promise.all(AFFECTED_QUERY_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey: [...queryKey] })));
@@ -184,7 +188,7 @@ export function ImportProcessor({ userId, done, onDone, onClose }: { userId: num
   }
 
   if (pending.length === 0) {
-    const line = done ? ratingLine(done, t) : null;
+    const line = done && !seasonOn ? ratingLine(done, t) : null;
     return (
       <div className="flex flex-col gap-3">
         <h2 id="import-handoff-title" className="text-lg font-extrabold">
@@ -195,7 +199,7 @@ export function ImportProcessor({ userId, done, onDone, onClose }: { userId: num
             {line}
           </p>
         )}
-        {done && done.saved > 0 ? <ImportSnapshotPrompt userId={userId} /> : null}
+        {done && done.saved > 0 ? seasonOn ? <SeasonPending title={t("Season.changeTitle")} /> : <ImportSnapshotPrompt userId={userId} /> : null}
         {/* 가져오기는 최근 20곡만 읽으므로, 놓친 곡을 사진으로 넣는 길을 같이 보여 준다(D55, 쓸 수 있는 사람에게만) */}
         {done ? <PhotoEntryLink onNavigate={onClose} /> : null}
         <div className="flex gap-2">
@@ -210,7 +214,7 @@ export function ImportProcessor({ userId, done, onDone, onClose }: { userId: num
           {t("Common.close")}
         </button>
         {/* 레이팅 변화 결과 시트(D120): 완료 화면 위에 겹쳐 열린다. 닫으면 done.sheet를 비워 한 번만 뜨고, 완료 화면(위 내용)이 그대로 남는다 */}
-        {done?.sheet ? (
+        {done?.sheet && !seasonOn ? (
           <ImportRatingSheet
             data={done.sheet}
             onClose={() => onDone({ ...done, sheet: null })}

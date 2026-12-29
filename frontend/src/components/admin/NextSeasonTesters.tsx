@@ -45,7 +45,9 @@ export function NextSeasonTesters({ rows, page, onOpen }: { rows: readonly NextS
           <div className="max-w-[56%] shrink-0 text-right">
             <p className="font-num text-base font-bold leading-6 tabular-nums text-fg">
               <span className="sr-only">{t("scoreAria")} </span>
-              {formatTotalScore(row.nextScore)}
+              <span data-tier={row.nextTier?.key} className={row.nextTier ? "tier-score" : undefined}>
+                {formatTotalScore(row.nextScore)}
+              </span>
             </p>
             <p className="flex flex-wrap justify-end gap-x-1 text-xs text-fg-sub">
               {row.nextTier ? <span className="whitespace-nowrap">{row.nextTier.displayName} ·</span> : null}
