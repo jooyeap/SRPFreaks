@@ -25,7 +25,7 @@ export function RatingSummary({ skill }: { skill: SkillResponse }) {
   );
 }
 
-/** 카드의 모양. 지금 시즌(소계 2개)과 다음 시즌 모드(소계 3개, D133)가 함께 쓴다. 값은 모두 서버가 준 것이다. */
+/** 카드의 모양. 지금 시즌(소계 2개)과 다음 시즌 모드(단일에 복합(단일)을 더한 소계, D133)가 함께 쓴다. 값은 모두 서버가 준 것이다. */
 export function RatingSummaryCard({
   totalScore,
   tier,
@@ -34,7 +34,7 @@ export function RatingSummaryCard({
   totalScore: number;
   /** 구간표가 비어 있으면 null(다음 시즌 응답). 배지와 진행 막대를 그리지 않는다 */
   tier: PlayerTierResponse | null;
-  parts: readonly { labelKey: "Rating.labelSingle" | "Rating.labelCompositeSingle" | "Rating.labelOther"; score: number }[];
+  parts: readonly { labelKey: "Rating.labelSingle" | "Rating.labelSingles" | "Rating.labelOther"; score: number }[];
 }) {
   const t = useTranslations();
   const progress = tier ? tierProgress(totalScore, tier) : null;
