@@ -1,11 +1,17 @@
 package com.srpfreaks.backend.controller;
 
+import com.srpfreaks.backend.dto.NextSeasonCandidatesResponse;
+import com.srpfreaks.backend.dto.NextSeasonChartsResponse;
+import com.srpfreaks.backend.dto.NextSeasonPreviewResponse;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse;
 import com.srpfreaks.backend.dto.NextSeasonTesterDetailResponse;
 import com.srpfreaks.backend.dto.NextSeasonTesterResponse;
 import com.srpfreaks.backend.dto.PageResponse;
 import com.srpfreaks.backend.security.AuthenticatedUser;
 import com.srpfreaks.backend.service.NextSeasonRatingService;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -14,6 +20,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
 
 /**
  * 다음 시즌 레이팅 미리보기 API(D131, D132로 테스터에게도 연다). 읽기 전용이라 감사 로그를 남기지 않는다.
@@ -33,6 +41,31 @@ public class NextSeasonRatingController {
     @GetMapping
     public NextSeasonRatingResponse preview(@AuthenticationPrincipal AuthenticatedUser actor) {
         return nextSeasonRatingService.preview(actor.id());
+    }
+
+    /** 목록 바로 다음 순위의 후보곡(D133). 그룹당 최대 10곡 고정이라 페이지네이션이 없다. */
+    @GetMapping("/candidates")
+    public NextSeasonCandidatesResponse candidates(@AuthenticationPrincipal AuthenticatedUser actor) {
+        return nextSeasonRatingService.candidates(actor.id());
+    }
+
+    /** 기준 난이도 하나에 속한 내 채보의 점수(D133). */
+    @GetMapping("/charts")
+    public NextSeasonChartsResponse charts(@AuthenticationPrincipal AuthenticatedUser actor, @RequestParam BigDecimal tier) {
+        return nextSeasonRatingService.charts(actor.id(), tier);
+    }
+
+    /** 입력 중인 기록의 예상(D133). 저장하지 않는다. */
+    @GetMapping("/preview")
+    public NextSeasonPreviewResponse previewRecord(
+            @AuthenticationPrincipal AuthenticatedUser actor,
+            @RequestParam Long songDifficultyId,
+            @RequestParam
+            @DecimalMin(value = "0.00", message = "달성률은 0.00 이상이어야 합니다.")
+            @DecimalMax(value = "100.00", message = "달성률은 100.00 이하여야 합니다.")
+            @Digits(integer = 3, fraction = 2, message = "달성률은 소수 둘째 자리까지만 입력할 수 있습니다.") BigDecimal achievement,
+            @RequestParam(defaultValue = "false") boolean fullCombo) {
+        return nextSeasonRatingService.previewRecord(actor.id(), songDifficultyId, achievement, fullCombo);
     }
 
     /** 서로 볼 수 있는 사람들의 순위 목록. 정책 밖의 사람이 부르면 403. */

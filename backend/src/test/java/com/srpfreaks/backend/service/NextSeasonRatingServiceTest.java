@@ -2,10 +2,14 @@ package com.srpfreaks.backend.service;
 
 import com.srpfreaks.backend.common.error.ApiException;
 import com.srpfreaks.backend.common.error.ErrorCode;
+import com.srpfreaks.backend.dto.NextSeasonCandidatesResponse;
+import com.srpfreaks.backend.dto.NextSeasonChartsResponse.ChartScore;
+import com.srpfreaks.backend.dto.NextSeasonPreviewResponse;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.GroupResult;
 import com.srpfreaks.backend.dto.NextSeasonRatingResponse.Item;
 import com.srpfreaks.backend.dto.NextSeasonTesterResponse;
+import com.srpfreaks.backend.dto.NotRatedReason;
 import com.srpfreaks.backend.dto.PageResponse;
 import com.srpfreaks.backend.dto.SkillResponse;
 import com.srpfreaks.backend.entity.AppSetting;
@@ -16,11 +20,14 @@ import com.srpfreaks.backend.entity.PlayerTier;
 import com.srpfreaks.backend.entity.Role;
 import com.srpfreaks.backend.entity.TableStatus;
 import com.srpfreaks.backend.entity.User;
+import com.srpfreaks.backend.entity.SongDifficulty;
+import com.srpfreaks.backend.mapper.ChartRatingRow;
 import com.srpfreaks.backend.mapper.RatingCandidate;
 import com.srpfreaks.backend.mapper.SkillMapper;
 import com.srpfreaks.backend.repository.AppSettingRepository;
 import com.srpfreaks.backend.repository.DifficultyTableRepository;
 import com.srpfreaks.backend.repository.PlayerTierRepository;
+import com.srpfreaks.backend.repository.SongDifficultyRepository;
 import com.srpfreaks.backend.repository.UserRepository;
 import com.srpfreaks.backend.service.NextSeasonRatingRules.Group;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,6 +65,7 @@ class NextSeasonRatingServiceTest {
     private final PlayerTierRepository tiers = Mockito.mock(PlayerTierRepository.class);
     private final SkillMapper mapper = Mockito.mock(SkillMapper.class);
     private final UserRepository users = Mockito.mock(UserRepository.class);
+    private final SongDifficultyRepository charts = Mockito.mock(SongDifficultyRepository.class);
 
     private SkillService skillService;
     private NextSeasonRatingService service;
@@ -66,7 +74,7 @@ class NextSeasonRatingServiceTest {
     @BeforeEach
     void setUp() {
         skillService = new SkillService(settings, tables, tiers, mapper);
-        service = new NextSeasonRatingService(skillService, new TesterAccessPolicy(users));
+        service = new NextSeasonRatingService(skillService, new TesterAccessPolicy(users), charts);
         String[][] values = {{"pivot", "6.0"}, {"high_slope", "5"}, {"high_offset", "15"}, {"low_slope", "10"},
                 {"low_offset", "45"}, {"cap_rate", "80"}, {"max_rate", "95"}, {"bonus", "3.2"},
                 {"score_multiplier", "20"}, {"list_single", "15"}, {"list_other", "25"},
@@ -292,6 +300,115 @@ class NextSeasonRatingServiceTest {
         assertThatThrownBy(() -> service.preview(ACTOR)).isInstanceOf(ApiException.class);
 
         verify(mapper, never()).findRatingCandidates(any(), any(), any(), any());
+    }
+
+    // ---- 후보곡 · 채보 점수 · 입력 중 예상 (D133)
+
+    @Test
+    void 후보곡은_그룹마다_정원_다음_순위부터이고_덜_찬_그룹은_비어_있다() {
+        List<RatingCandidate> rows = new ArrayList<>(many(22, PatternType.SINGLE));
+        rows.addAll(many(7, PatternType.COMPOSITE_SINGLE));
+        rows.addAll(many(24, PatternType.COMPOUND));
+        candidates(rows);
+
+        NextSeasonCandidatesResponse r = service.candidates(ACTOR);
+
+        assertThat(r.chartCount()).isEqualTo(50);
+        // 20위 = 88.10% -> 192 + 24.3 + 6 = 222.3, 21위 = 88.00% -> 222.0
+        assertThat(r.groups().get(0).entryLine()).isEqualByComparingTo("222.30");
+        assertThat(r.groups().get(0).items()).extracting(c -> c.entry().rank()).containsExactly(21, 22);
+        assertThat(r.groups().get(0).items().get(0).entry().score()).isEqualByComparingTo("222.00");
+        assertThat(r.groups().get(0).items().get(1).gapToEntry()).isEqualByComparingTo("0.60");
+        assertThat(r.groups().get(1).key()).isEqualTo(Group.COMPOSITE_SINGLE);
+        assertThat(r.groups().get(1).items()).extracting(c -> c.entry().rank()).containsExactly(6, 7);
+        assertThat(r.groups().get(2).entryLine()).isNull();
+        assertThat(r.groups().get(2).items()).isEmpty();
+    }
+
+    @Test
+    void 후보곡은_그룹마다_10곡까지다() {
+        candidates(many(40, PatternType.SINGLE));
+        assertThat(service.candidates(ACTOR).groups().get(0).items()).hasSize(10);
+    }
+
+    @Test
+    void 채보_점수는_고른_난이도만_주고_순위와_보더는_그룹_전체로_센다() {
+        List<RatingCandidate> rows = new ArrayList<>(many(20, PatternType.SINGLE));
+        RatingCandidate outside = cand(PatternType.SINGLE, "5.5", "80.00");       // 128 + 3 = 131
+        RatingCandidate other = cand(PatternType.TRIPLE, "5.5", "70.00");         // 112 - 6 = 106
+        rows.add(outside);
+        rows.add(other);
+        candidates(rows);
+
+        List<ChartScore> scores = service.charts(ACTOR, new BigDecimal("5.50")).charts();
+
+        assertThat(scores).extracting(ChartScore::songDifficultyId).containsExactly(outside.songDifficultyId(), other.songDifficultyId());
+        assertThat(scores.get(0).score()).isEqualByComparingTo("131.00");
+        assertThat(scores.get(0).rank()).isEqualTo(21);
+        assertThat(scores.get(0).inList()).isFalse();
+        assertThat(scores.get(0).gapToEntry()).isEqualByComparingTo("91.30");      // 222.3 - 131
+        assertThat(scores.get(1).inList()).isTrue();
+        assertThat(scores.get(1).entryLine()).isNull();
+        assertThat(scores.get(1).gapToEntry()).isNull();
+    }
+
+    private void target(long chartId, String tier, PatternType pattern, String bestRate) {
+        when(charts.findByIdAndDeletedFalse(chartId)).thenReturn(Optional.of(Mockito.mock(SongDifficulty.class)));
+        when(mapper.findChartRating(any(), any(), any(), eq(chartId))).thenReturn(new ChartRatingRow(chartId, 1L,
+                tier == null ? null : new BigDecimal(tier), pattern.getLabel(), true, bestRate == null ? null : new BigDecimal(bestRate)));
+    }
+
+    @Test
+    void 예상은_새로_들어가는_곡이면_밀려난_점수를_뺀_만큼_오른다() {
+        candidates(many(20, PatternType.SINGLE));
+        target(900L, "6.0", PatternType.SINGLE, null);
+
+        NextSeasonPreviewResponse r = service.previewRecord(ACTOR, 900L, new BigDecimal("95.00"), false);
+
+        assertThat(r.score()).isEqualByComparingTo("245.00");
+        assertThat(r.rank()).isEqualTo(1);
+        assertThat(r.entered()).isTrue();
+        assertThat(r.change()).isEqualByComparingTo("22.70");                      // 245 - 222.3
+        assertThat(r.totalAfter().subtract(r.totalBefore())).isEqualByComparingTo(r.change());
+        assertThat(r.currentRate()).isNull();
+    }
+
+    @Test
+    void 예상은_내_최고_기록과_합쳐서_내고_점수는_입력한_값_그대로다() {
+        RatingCandidate mine = cand(PatternType.SINGLE, "6.0", "90.00");           // 228
+        candidates(List.of(mine));
+        target(mine.songDifficultyId(), "6.0", PatternType.SINGLE, "90.00");
+
+        NextSeasonPreviewResponse lower = service.previewRecord(ACTOR, mine.songDifficultyId(), new BigDecimal("75.00"), false);
+        assertThat(lower.score()).isEqualByComparingTo("180.00");
+        assertThat(lower.change()).isEqualByComparingTo("0.00");
+        assertThat(lower.entered()).isFalse();
+        assertThat(lower.currentRate()).isEqualByComparingTo("90.00");
+
+        // 85% 풀콤보: 이 기록은 211점, 저장 뒤에는 90% + 풀콤보라 229점
+        NextSeasonPreviewResponse combo = service.previewRecord(ACTOR, mine.songDifficultyId(), new BigDecimal("85.00"), true);
+        assertThat(combo.score()).isEqualByComparingTo("211.00");
+        assertThat(combo.change()).isEqualByComparingTo("1.00");
+    }
+
+    @Test
+    void 레이팅_대상이_아니면_이유만_주고_없는_채보는_404다() {
+        candidates(List.of());
+        target(900L, null, PatternType.SINGLE, null);
+        assertThat(service.previewRecord(ACTOR, 900L, new BigDecimal("90"), false).notRatedReason()).isEqualTo(NotRatedReason.TIER_UNDECIDED);
+        target(901L, "6.0", PatternType.EXCLUDED, null);
+        assertThat(service.previewRecord(ACTOR, 901L, new BigDecimal("90"), false).notRatedReason()).isEqualTo(NotRatedReason.EXCLUDED);
+        assertThatThrownBy(() -> service.previewRecord(ACTOR, 999L, new BigDecimal("90"), false)).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void 새_조회도_정책_밖이면_403이고_기록을_읽지_않는다() {
+        actor(Role.USER);
+        assertThatThrownBy(() -> service.candidates(ACTOR)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.charts(ACTOR, new BigDecimal("6.0"))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.previewRecord(ACTOR, 900L, new BigDecimal("90"), false)).isInstanceOf(ApiException.class);
+        verify(mapper, never()).findRatingCandidates(any(), any(), any(), any());
+        verify(charts, never()).findByIdAndDeletedFalse(any());
     }
 
     // ---- 테스터끼리 보기 (D132 개정)
