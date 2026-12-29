@@ -5,6 +5,7 @@ import { formatScore } from "@/lib/format";
 import type { PlayerTierResponse, SkillResponse } from "@/lib/api-types";
 import { tierProgress } from "@/lib/rating";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 /**
  * 맨 위 레이팅 카드 (DESIGN-UI 5장): 합계, 단일/복합·이중·삼중 소계, 플레이어 티어 칩, 다음 티어까지 진행 막대와 남은 점수.
@@ -13,28 +14,37 @@ import { useTranslations } from "next-intl";
  * 티어 배지는 TierBadge다: 10,000 이상 4티어(D87)는 검정 금속 칩(알약/육각), 그 아래는 예전 칩.
  */
 export function RatingSummary({ skill }: { skill: SkillResponse }) {
+  const t = useTranslations();
+  const num = (c: ReactNode) => <span className="font-num text-fg">{c}</span>;
   return (
     <RatingSummaryCard
       totalScore={skill.totalScore}
       tier={skill.tier}
-      parts={[
-        { labelKey: "Rating.labelSingle", score: skill.singleScore },
-        { labelKey: "Rating.labelOther", score: skill.otherScore },
-      ]}
+      subtotals={
+        <p className="flex flex-wrap gap-x-4 text-sm text-fg-sub">
+          <span>{t.rich("Rating.labelSingle", { n: num, score: formatScore(skill.singleScore) })}</span>
+          <span>{t.rich("Rating.labelOther", { n: num, score: formatScore(skill.otherScore) })}</span>
+        </p>
+      }
     />
   );
 }
 
-/** 카드의 모양. 지금 시즌(소계 2개)과 다음 시즌 모드(소계 3개, D133)가 함께 쓴다. 값은 모두 서버가 준 것이다. */
+/**
+ * 카드의 틀: 총점·티어 배지·다음 티어 막대. 소계의 모양과 자리만 다르다.
+ * 지금 시즌은 막대 위의 한 줄(subtotals), 다음 시즌 모드는 막대 아래의 비율 막대와 두 칸(footer, D133)이다. 값은 모두 서버가 준 것이다.
+ */
 export function RatingSummaryCard({
   totalScore,
   tier,
-  parts,
+  subtotals,
+  footer,
 }: {
   totalScore: number;
   /** 구간표가 비어 있으면 null(다음 시즌 응답). 배지와 진행 막대를 그리지 않는다 */
   tier: PlayerTierResponse | null;
-  parts: readonly { labelKey: "Rating.labelSingle" | "Rating.labelCompositeSingle" | "Rating.labelOther"; score: number }[];
+  subtotals?: ReactNode;
+  footer?: ReactNode;
 }) {
   const t = useTranslations();
   const progress = tier ? tierProgress(totalScore, tier) : null;
@@ -54,11 +64,7 @@ export function RatingSummaryCard({
         {tier ? <TierBadge tier={tier} /> : null}
       </div>
 
-      <p className="flex flex-wrap gap-x-4 text-sm text-fg-sub">
-        {parts.map((part) => (
-          <span key={part.labelKey}>{t.rich(part.labelKey, { n: (c) => <span className="font-num text-fg">{c}</span>, score: formatScore(part.score) })}</span>
-        ))}
-      </p>
+      {subtotals}
 
       {progress ? (
         <div className="flex flex-col gap-1">
@@ -79,6 +85,7 @@ export function RatingSummaryCard({
       ) : tier ? (
         <p className="text-sm font-semibold text-fg">{t("Rating.topTier")}</p>
       ) : null}
+      {footer}
     </section>
   );
 }

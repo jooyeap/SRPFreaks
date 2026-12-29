@@ -688,7 +688,7 @@
     "chipGoal": "目標推定",
     "chipTarget": "予想値",
     "chipCard": "カード画像",
-    "labelCompositeSingle": "複合(単色) <n>{score}</n>"
+    "groupSingles": "単色・複合(単色)"
   },
   "Record": {
     "fullComboNote": "達成率100.00ならフルコンボとして保存されます。",
