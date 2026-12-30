@@ -17,9 +17,9 @@ import java.util.List;
  */
 public final class NextSeasonRatingRules {
 
-    // ---- 목록 정원 (단일 20 + 복합(단일) 5 + 그 외 25 = 50)
-    static final int LIST_SINGLE = 20;
-    static final int LIST_COMPOSITE_SINGLE = 5;
+    // ---- 목록 정원 (단일 15 + 복합(단일) 10 + 그 외 25 = 50). 정원 숫자는 여기에만 둔다
+    static final int LIST_SINGLE = 15;
+    static final int LIST_COMPOSITE_SINGLE = 10;
     static final int LIST_OTHER = 25;
 
     // ---- 기본: R × 12.8 × min(A, 80) / 80

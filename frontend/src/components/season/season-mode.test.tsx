@@ -231,16 +231,16 @@ describe("모드의 마이페이지", () => {
     </LoggedIn>
   );
 
-  it("세 구역이 20/5/25이고 점수 색은 ÷ 50 기준이다", async () => {
+  it("세 구역이 15/10/25이고 점수 색은 ÷ 50 기준이다", async () => {
     enterSeasonMode(7);
     serve(seasonUser());
     render(app(page()));
     const single = await screen.findByRole("region", { name: "단일" });
-    expect(single).toHaveTextContent("1/20");
+    expect(single).toHaveTextContent("1/15");
     expect(single).toHaveTextContent("합산 4328.66");
     expect(within(single).getByText("200.00")).toHaveAttribute("data-tier", "SIX_FINGERS");
     const composite = screen.getByRole("region", { name: "복합(단일)" });
-    expect(composite).toHaveTextContent("1/5");
+    expect(composite).toHaveTextContent("1/10");
     expect(within(composite).getByText("199.99")).toHaveAttribute("data-tier", "IRIDESCENT");
     expect(within(composite).queryByRole("button", { name: /설명 보기/ })).toBeNull();
     const other = screen.getByRole("region", { name: "복합·이중·삼중" });
@@ -258,7 +258,7 @@ describe("모드의 마이페이지", () => {
     serve(seasonUser());
     render(app(page()));
     fireEvent.click(await screen.findByRole("button", { name: "단일 설명 보기" }));
-    expect(screen.getByRole("dialog", { name: "단일 설명" })).toHaveTextContent("점수가 높은 20개가 다음 시즌 레이팅에");
+    expect(screen.getByRole("dialog", { name: "단일 설명" })).toHaveTextContent("점수가 높은 15개가 다음 시즌 레이팅에");
   });
 
   it.each([

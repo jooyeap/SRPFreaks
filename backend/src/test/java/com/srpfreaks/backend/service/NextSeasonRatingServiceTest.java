@@ -137,10 +137,10 @@ class NextSeasonRatingServiceTest {
     }
 
     @Test
-    void 그룹마다_20_5_25개까지만_넣고_복합단일_6번째는_어디에도_없다() {
+    void 그룹마다_15_10_25개까지만_넣고_복합단일_11번째는_어디에도_없다() {
         List<RatingCandidate> rows = new ArrayList<>();
-        rows.addAll(many(22, PatternType.SINGLE));
-        List<RatingCandidate> composite = many(7, PatternType.COMPOSITE_SINGLE);
+        rows.addAll(many(17, PatternType.SINGLE));
+        List<RatingCandidate> composite = many(12, PatternType.COMPOSITE_SINGLE);
         rows.addAll(composite);
         rows.addAll(many(10, PatternType.COMPOUND));
         rows.addAll(many(10, PatternType.DOUBLE));
@@ -150,17 +150,41 @@ class NextSeasonRatingServiceTest {
         NextSeasonRatingResponse r = service.preview(ACTOR);
 
         assertThat(r.groups()).extracting(GroupResult::key).containsExactly(Group.SINGLE, Group.COMPOSITE_SINGLE, Group.OTHER);
-        assertThat(r.groups()).extracting(GroupResult::limit).containsExactly(20, 5, 25);
-        assertThat(r.groups()).extracting(GroupResult::chartCount).containsExactly(20, 5, 25);
+        assertThat(r.groups()).extracting(GroupResult::limit).containsExactly(15, 10, 25);
+        assertThat(r.groups()).extracting(GroupResult::chartCount).containsExactly(15, 10, 25);
         assertThat(r.next().chartCount()).isEqualTo(50);
         assertThat(r.next().limit()).isEqualTo(50);
         assertThat(r.current().chartCount()).isEqualTo(40);
         assertThat(r.current().limit()).isEqualTo(40);
 
         List<Long> listed = r.groups().stream().flatMap(g -> g.items().stream()).map(Item::songDifficultyId).toList();
-        assertThat(listed).doesNotContain(composite.get(5).songDifficultyId(), composite.get(6).songDifficultyId());
+        assertThat(listed).doesNotContain(composite.get(10).songDifficultyId(), composite.get(11).songDifficultyId());
         assertThat(group(r, Group.OTHER).items()).extracting(Item::pattern).doesNotContain("복합(단일)");
-        assertThat(group(r, Group.SINGLE).items()).extracting(Item::rank).startsWith(1, 2, 3).endsWith(20);
+        assertThat(group(r, Group.SINGLE).items()).extracting(Item::rank).startsWith(1, 2, 3).endsWith(15);
+    }
+
+    @Test
+    void 단일_16곡과_복합단일_11곡이면_15위와_10위까지만_더한다() {
+        List<RatingCandidate> single = many(16, PatternType.SINGLE);
+        List<RatingCandidate> composite = many(11, PatternType.COMPOSITE_SINGLE);
+        List<RatingCandidate> rows = new ArrayList<>(single);
+        rows.addAll(composite);
+        candidates(rows);
+
+        NextSeasonRatingResponse r = service.preview(ACTOR);
+
+        List<Long> listed = r.groups().stream().flatMap(g -> g.items().stream()).map(Item::songDifficultyId).toList();
+        assertThat(listed).hasSize(25)
+                .contains(single.get(14).songDifficultyId(), composite.get(9).songDifficultyId())
+                .doesNotContain(single.get(15).songDifficultyId(), composite.get(10).songDifficultyId());
+        // 1위 = 90.00% -> 192 + 30 + 6 = 228점, 한 곡마다 0.10% = 0.3점씩 낮다
+        // 단일 15곡 = 228 × 15 − 0.3 × (0+…+14 = 105) = 3420 − 31.5 = 3388.50
+        assertThat(group(r, Group.SINGLE).score()).isEqualByComparingTo("3388.50");
+        // 복합(단일) 10곡 = 228 × 10 − 0.3 × (0+…+9 = 45) = 2280 − 13.5 = 2266.50
+        assertThat(group(r, Group.COMPOSITE_SINGLE).score()).isEqualByComparingTo("2266.50");
+        // 밀려난 16위(223.5점)와 11위(225점)는 비어 있는 그 외로 옮기지 않는다
+        assertThat(group(r, Group.OTHER).items()).isEmpty();
+        assertThat(r.next().totalScore()).isEqualByComparingTo("5655.00");
     }
 
     @Test
@@ -171,12 +195,12 @@ class NextSeasonRatingServiceTest {
 
         NextSeasonRatingResponse r = service.preview(ACTOR);
 
-        assertThat(group(r, Group.SINGLE).chartCount()).isEqualTo(20);
+        assertThat(group(r, Group.SINGLE).chartCount()).isEqualTo(15);
         assertThat(group(r, Group.COMPOSITE_SINGLE).chartCount()).isEqualTo(1);
         assertThat(group(r, Group.COMPOSITE_SINGLE).score()).isEqualByComparingTo("245.00");
         assertThat(group(r, Group.OTHER).chartCount()).isZero();
         assertThat(group(r, Group.OTHER).score()).isEqualByComparingTo("0");
-        assertThat(r.next().chartCount()).isEqualTo(21);
+        assertThat(r.next().chartCount()).isEqualTo(16);
     }
 
     @Test
@@ -254,12 +278,17 @@ class NextSeasonRatingServiceTest {
 
     @Test
     void 지금_목록에_없던_채보는_새로_포함으로_알린다() {
-        candidates(many(18, PatternType.SINGLE));   // 지금은 15곡까지만 들어간다
+        // 지금은 복합(단일)도 그 외 25곡 안에서 겨룬다. 복합이 25곡을 다 채워 복합(단일) 3곡은 지금 목록에 없다
+        List<RatingCandidate> rows = new ArrayList<>(many(25, PatternType.COMPOUND));
+        for (int i = 0; i < 3; i++) {
+            rows.add(cand(PatternType.COMPOSITE_SINGLE, "6.0", "80.00"));
+        }
+        candidates(rows);
 
-        List<Item> items = group(service.preview(ACTOR), Group.SINGLE).items();
+        NextSeasonRatingResponse r = service.preview(ACTOR);
 
-        assertThat(items.subList(0, 15)).allMatch(Item::inCurrentList);
-        assertThat(items.subList(15, 18)).noneMatch(Item::inCurrentList);
+        assertThat(group(r, Group.OTHER).items()).hasSize(25).allMatch(Item::inCurrentList);
+        assertThat(group(r, Group.COMPOSITE_SINGLE).items()).hasSize(3).noneMatch(Item::inCurrentList);
     }
 
     @Test
@@ -306,21 +335,23 @@ class NextSeasonRatingServiceTest {
 
     @Test
     void 후보곡은_그룹마다_정원_다음_순위부터이고_덜_찬_그룹은_비어_있다() {
-        List<RatingCandidate> rows = new ArrayList<>(many(22, PatternType.SINGLE));
-        rows.addAll(many(7, PatternType.COMPOSITE_SINGLE));
+        List<RatingCandidate> rows = new ArrayList<>(many(17, PatternType.SINGLE));
+        rows.addAll(many(12, PatternType.COMPOSITE_SINGLE));
         rows.addAll(many(24, PatternType.COMPOUND));
         candidates(rows);
 
         NextSeasonCandidatesResponse r = service.candidates(ACTOR);
 
         assertThat(r.chartCount()).isEqualTo(50);
-        // 20위 = 88.10% -> 192 + 24.3 + 6 = 222.3, 21위 = 88.00% -> 222.0
-        assertThat(r.groups().get(0).entryLine()).isEqualByComparingTo("222.30");
-        assertThat(r.groups().get(0).items()).extracting(c -> c.entry().rank()).containsExactly(21, 22);
-        assertThat(r.groups().get(0).items().get(0).entry().score()).isEqualByComparingTo("222.00");
+        // 15위 = 88.60% -> 192 + 25.8 + 6 = 223.8, 16위 = 88.50% -> 223.5
+        assertThat(r.groups().get(0).entryLine()).isEqualByComparingTo("223.80");
+        assertThat(r.groups().get(0).items()).extracting(c -> c.entry().rank()).containsExactly(16, 17);
+        assertThat(r.groups().get(0).items().get(0).entry().score()).isEqualByComparingTo("223.50");
         assertThat(r.groups().get(0).items().get(1).gapToEntry()).isEqualByComparingTo("0.60");
         assertThat(r.groups().get(1).key()).isEqualTo(Group.COMPOSITE_SINGLE);
-        assertThat(r.groups().get(1).items()).extracting(c -> c.entry().rank()).containsExactly(6, 7);
+        // 복합(단일) 10위 = 89.10% -> 192 + 27.3 + 6 = 225.3
+        assertThat(r.groups().get(1).entryLine()).isEqualByComparingTo("225.30");
+        assertThat(r.groups().get(1).items()).extracting(c -> c.entry().rank()).containsExactly(11, 12);
         assertThat(r.groups().get(2).entryLine()).isNull();
         assertThat(r.groups().get(2).items()).isEmpty();
     }
@@ -333,7 +364,7 @@ class NextSeasonRatingServiceTest {
 
     @Test
     void 채보_점수는_고른_난이도만_주고_순위와_보더는_그룹_전체로_센다() {
-        List<RatingCandidate> rows = new ArrayList<>(many(20, PatternType.SINGLE));
+        List<RatingCandidate> rows = new ArrayList<>(many(15, PatternType.SINGLE));
         RatingCandidate outside = cand(PatternType.SINGLE, "5.5", "80.00");       // 128 + 3 = 131
         RatingCandidate other = cand(PatternType.TRIPLE, "5.5", "70.00");         // 112 - 6 = 106
         rows.add(outside);
@@ -344,9 +375,9 @@ class NextSeasonRatingServiceTest {
 
         assertThat(scores).extracting(ChartScore::songDifficultyId).containsExactly(outside.songDifficultyId(), other.songDifficultyId());
         assertThat(scores.get(0).score()).isEqualByComparingTo("131.00");
-        assertThat(scores.get(0).rank()).isEqualTo(21);
+        assertThat(scores.get(0).rank()).isEqualTo(16);
         assertThat(scores.get(0).inList()).isFalse();
-        assertThat(scores.get(0).gapToEntry()).isEqualByComparingTo("91.30");      // 222.3 - 131
+        assertThat(scores.get(0).gapToEntry()).isEqualByComparingTo("92.80");      // 223.8 - 131
         assertThat(scores.get(1).inList()).isTrue();
         assertThat(scores.get(1).entryLine()).isNull();
         assertThat(scores.get(1).gapToEntry()).isNull();
@@ -360,7 +391,7 @@ class NextSeasonRatingServiceTest {
 
     @Test
     void 예상은_새로_들어가는_곡이면_밀려난_점수를_뺀_만큼_오른다() {
-        candidates(many(20, PatternType.SINGLE));
+        candidates(many(15, PatternType.SINGLE));
         target(900L, "6.0", PatternType.SINGLE, null);
 
         NextSeasonPreviewResponse r = service.previewRecord(ACTOR, 900L, new BigDecimal("95.00"), false);
@@ -368,7 +399,7 @@ class NextSeasonRatingServiceTest {
         assertThat(r.score()).isEqualByComparingTo("245.00");
         assertThat(r.rank()).isEqualTo(1);
         assertThat(r.entered()).isTrue();
-        assertThat(r.change()).isEqualByComparingTo("22.70");                      // 245 - 222.3
+        assertThat(r.change()).isEqualByComparingTo("21.20");                      // 245 - 223.8
         assertThat(r.totalAfter().subtract(r.totalBefore())).isEqualByComparingTo(r.change());
         assertThat(r.currentRate()).isNull();
     }

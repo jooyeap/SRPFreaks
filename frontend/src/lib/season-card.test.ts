@@ -29,7 +29,7 @@ function rating(single: number, composite: number, other: number, next: Partial<
     })),
   };
 }
-const build = (style: SeasonCardStyle, data = rating(20, 5, 25), t = koT, jacket = true) =>
+const build = (style: SeasonCardStyle, data = rating(15, 10, 25), t = koT, jacket = true) =>
   buildSeasonCardModel(style, data, t, { nickname: "sample", now: NOW, ...(jacket ? { jacketUrlOf: (id: number) => (id % 2 ? null : `/jackets/${id}.webp`) } : {}) });
 const tiles = (m: SeasonCardModel) => m.sections.flatMap((s) => s.tiles);
 const section = (m: SeasonCardModel, key: NextSeasonGroupKey) => m.sections.find((s) => s.key === key)!;
@@ -51,12 +51,12 @@ function expectNoOverlap(m: SeasonCardModel): void {
 }
 
 describe("50곡 카드의 배치 (D133)", () => {
-  it("가로: 두 판이 5×5이고 왼쪽은 단일 20 + 복합(단일) 5, 끝 높이가 같다", () => {
+  it("가로: 두 판이 5×5이고 왼쪽은 단일 15(3줄) + 복합(단일) 10(2줄), 끝 높이가 같다", () => {
     const m = build("jacket-landscape");
     expect(m.width).toBe(1920);
     expect(m.sections.map((s) => [s.key, s.title, s.tiles.length])).toEqual([
-      ["SINGLE", "단일 20곡", 20],
-      ["COMPOSITE_SINGLE", "복합(단일) 5곡", 5],
+      ["SINGLE", "단일 15곡", 15],
+      ["COMPOSITE_SINGLE", "복합(단일) 10곡", 10],
       ["OTHER", "복합·이중·삼중 25곡", 25],
     ]);
     const first = section(m, "SINGLE").tiles;
@@ -65,6 +65,8 @@ describe("50곡 카드의 배치 (D133)", () => {
     expect(first[0].w).toBeCloseTo(169.2, 5);
     expect(first[5].x).toBe(60);
     expect(first[5].y - first[0].y).toBe(166 + 9);
+    const rowsOf = (key: NextSeasonGroupKey) => new Set(section(m, key).tiles.map((tile) => tile.y)).size;
+    expect([rowsOf("SINGLE"), rowsOf("COMPOSITE_SINGLE"), rowsOf("OTHER")]).toEqual([3, 2, 5]);
     expect(section(m, "OTHER").tiles[0].x).toBe(60 + 882 + 36);
     expect(section(m, "OTHER").tiles[0].y).toBe(first[0].y);
     expect(end(section(m, "OTHER").tiles)).toBeCloseTo(end(section(m, "COMPOSITE_SINGLE").tiles), 5);
@@ -76,7 +78,7 @@ describe("50곡 카드의 배치 (D133)", () => {
   it("세로: 좌우 25줄이고 두 칸이 목록 위에 같은 폭으로 있다. 오른쪽 목록은 따로 제목이 없다", () => {
     const m = build("list-portrait");
     expect(m.width).toBe(1080);
-    expect(m.sections.map((s) => s.title)).toEqual(["단일 20곡", "복합(단일) 5곡", null]);
+    expect(m.sections.map((s) => s.title)).toEqual(["단일 15곡", "복합(단일) 10곡", null]);
     const [left, right] = m.parts;
     expect([left.x, left.w]).toEqual([60, 472]);
     expect([right.x, right.w]).toEqual([section(m, "OTHER").x, section(m, "OTHER").w]);
@@ -96,16 +98,16 @@ describe("50곡 카드의 배치 (D133)", () => {
 
   // 직접 계산: 첫 칸의 y = 안쪽 위 46 + 머리(211 또는 150) + 제목 39
   it.each([
-    // 칸 폭 (960 − 36) / 5, 줄 수 4·1·5
+    // 칸 폭 (960 − 36) / 5, 줄 수 3·2·5
     ["jacket-portrait", 1080, 5, 184.8, 178, 296, 2354],
-    // 칸 폭 (1800 − 40) / 5, 줄 수 4·1·5
+    // 칸 폭 (1800 − 40) / 5, 줄 수 3·2·5
     ["basic-landscape", 1920, 5, 352, 84, 235, 1350],
-    // 칸 폭 (960 − 10) / 2, 줄 수 10·3·13
+    // 칸 폭 (960 − 10) / 2, 줄 수 8·5·13
     ["basic-portrait", 1080, 2, 475, 84, 296, 2915],
   ] as const)("%s: 단일 → 복합(단일) → 복합·이중·삼중을 위에서 아래로 쌓고 구역마다 제목이 있다", (style, width, cols, w, h, top, height) => {
     const m = build(style);
     expect([m.width, m.height]).toEqual([width, height]);
-    expect(m.sections.map((s) => s.title)).toEqual(["단일 20곡", "복합(단일) 5곡", "복합·이중·삼중 25곡"]);
+    expect(m.sections.map((s) => s.title)).toEqual(["단일 15곡", "복합(단일) 10곡", "복합·이중·삼중 25곡"]);
     const first = m.sections[0].tiles;
     expect(first[0]).toMatchObject({ x: 60, y: top, h });
     expect(first[0].w).toBeCloseTo(w, 5);
@@ -130,7 +132,7 @@ describe("50곡 카드의 배치 (D133)", () => {
   });
 
   it.each([
-    [20, 3, 25], [7, 2, 8], [1, 0, 12], [20, 5, 1], [0, 5, 25], [1, 1, 1], [0, 0, 6], [3, 0, 0], [0, 1, 0],
+    [15, 8, 25], [7, 2, 8], [1, 0, 12], [15, 10, 1], [0, 10, 25], [1, 1, 1], [0, 0, 6], [3, 0, 0], [0, 1, 0],
   ])("덜 찬 목록(%i/%i/%i): 있는 곡만 그리고 칸을 늘리지 않으며 빈 구역은 제목도 없다", (a, b, c) => {
     for (const style of STYLES) {
       const m = build(style, rating(a, b, c));
@@ -156,7 +158,7 @@ describe("50곡 카드의 배치 (D133)", () => {
   });
 
   it("재킷 타일은 원본(200px)보다 크지 않다", () => {
-    for (const data of [rating(20, 5, 25), rating(0, 0, 25), rating(20, 5, 0)]) {
+    for (const data of [rating(15, 10, 25), rating(0, 0, 25), rating(15, 10, 0)]) {
       for (const tile of [...tiles(build("jacket-landscape", data)), ...tiles(build("jacket-portrait", data))]) expect(Math.max(tile.w, tile.h)).toBeLessThanOrEqual(JACKET_SOURCE);
     }
   });
@@ -186,7 +188,7 @@ describe("50곡 카드의 글자와 색", () => {
   it("일본어", () => {
     const m = build("list-portrait", undefined, jaT);
     expect(m.parts.map((p) => `${p.label} ${p.countText}`)).toEqual(["単色・複合(単色) 25曲", "複合・二色・三色 25曲"]);
-    expect(build("jacket-landscape", undefined, jaT).sections.map((s) => s.title)).toEqual(["単色 20曲", "複合(単色) 5曲", "複合・二色・三色 25曲"]);
+    expect(build("jacket-landscape", undefined, jaT).sections.map((s) => s.title)).toEqual(["単色 15曲", "複合(単色) 10曲", "複合・二色・三色 25曲"]);
     expect(section(m, "OTHER").tiles.slice(0, 3).map((tile) => tile.patternText)).toEqual(["複合", "二色", "三色"]);
   });
 
@@ -275,7 +277,7 @@ describe("50곡 카드 그리기", () => {
   });
 
   it.each(cases)("%s: 긴 닉네임은 줄여서 머리의 다른 글자와 겹치지 않는다", (_name, style, t) => {
-    const data = rating(20, 5, 25, { totalScore: 11999.99 });
+    const data = rating(15, 10, 25, { totalScore: 11999.99 });
     const m = buildSeasonCardModel(style, data, t, { nickname: "ながいニックネームのひとながいニックネーム", now: NOW });
     const { drawn } = draw(m);
     const head = drawn.filter((d) => d.y < m.sections[0].y);

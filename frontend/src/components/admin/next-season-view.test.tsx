@@ -28,7 +28,7 @@ const response = (): NextSeasonRatingResponse => ({
   rules: { baseMultiplier: 12.8, capRate: 80, overMultiplier: 3, comparePercent: 80 },
   groups: [
     {
-      key: "SINGLE", limit: 20, chartCount: 20, score: 4383.27,
+      key: "SINGLE", limit: 15, chartCount: 15, score: 4383.27,
       items: [
         item(),
         item({
@@ -42,7 +42,7 @@ const response = (): NextSeasonRatingResponse => ({
         item({ rank: 4, songDifficultyId: 14, songId: 24, title: "Sample Song Plain", achievementRate: 75, stage: "A", rewards: [], reward: 0 }),
       ],
     },
-    { key: "COMPOSITE_SINGLE", limit: 5, chartCount: 3, score: 627.95, items: [item({ songDifficultyId: 31, title: "Sample Song Composite", pattern: "복합(단일)", score: 200 })] },
+    { key: "COMPOSITE_SINGLE", limit: 10, chartCount: 8, score: 627.95, items: [item({ songDifficultyId: 31, title: "Sample Song Composite", pattern: "복합(단일)", score: 200 })] },
     { key: "OTHER", limit: 25, chartCount: 0, score: 0, items: [] },
   ],
 });
@@ -123,8 +123,8 @@ describe("NextSeasonView (D131)", () => {
     expect(screen.getByText("차이: 지금 점수의 80%와 비교한 값입니다.")).toBeInTheDocument();
     const status = screen.getByRole("region", { name: "현황" });
     expect(status).toHaveTextContent("48/50곡");
-    expect(within(status).getByText("4,383.27").parentElement).toHaveTextContent("단일20/20다 채움");
-    expect(within(status).getByText("627.95").parentElement).toHaveTextContent("복합(단일)3/52곡 부족");
+    expect(within(status).getByText("4,383.27").parentElement).toHaveTextContent("단일15/15다 채움");
+    expect(within(status).getByText("627.95").parentElement).toHaveTextContent("복합(단일)8/102곡 부족");
     expect(within(status).getByText("25곡 부족")).toBeInTheDocument();
 
     const first = row("Sample Song Delta");
@@ -185,8 +185,8 @@ describe("NextSeasonView (D131)", () => {
 
     const single = within(screen.getByRole("region", { name: "단일" }));
     const composite = within(screen.getByRole("region", { name: "복합(단일)" }));
-    expect(single.getByRole("heading", { name: "단일" }).parentElement).toHaveTextContent("단일20/20곡");
-    expect(composite.getByRole("heading", { name: "복합(단일)" }).parentElement).toHaveTextContent("복합(단일)3/5곡");
+    expect(single.getByRole("heading", { name: "단일" }).parentElement).toHaveTextContent("단일15/15곡");
+    expect(composite.getByRole("heading", { name: "복합(단일)" }).parentElement).toHaveTextContent("복합(단일)8/10곡");
     const order = within(single.getByRole("list", { name: "단일 목록" })).getAllByRole("button").map((b) => b.textContent);
     expect(order).toEqual(["Sample Song Delta", "Sample Song Lumen", "Sample Song Zero", "Sample Song Plain"]); // 서버 순서 그대로
     expect(within(composite.getByRole("list", { name: "복합(단일) 목록" })).getAllByRole("button")).toHaveLength(1);
