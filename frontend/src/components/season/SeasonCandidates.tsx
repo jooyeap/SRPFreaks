@@ -14,7 +14,7 @@ const RANGE_KEYS = {
   OTHER: "Rating.candidatesOther",
 } as const satisfies Record<NextSeasonGroupKey, string>;
 
-/** `후보곡` 탭의 다음 시즌 모드(D133). 단일 21위, 복합(단일) 6위, 그 외 26위부터 10곡씩. 순위·점수·보더까지의 차이는 서버 값이다. */
+/** `후보곡` 탭의 다음 시즌 모드(D133). 그룹마다 정원 바로 다음 순위부터 10곡씩. 시작 순위·점수·보더까지의 차이는 서버 값이다. */
 export function SeasonCandidates({ userId }: { userId: number }) {
   const t = useTranslations();
   const { data, isError, error, refetch, isFetching } = useQuery({

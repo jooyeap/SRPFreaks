@@ -23,7 +23,7 @@ const body: NextSeasonRatingResponse = {
   rules: { baseMultiplier: 12.8, capRate: 80, overMultiplier: 3, comparePercent: 80 },
   groups: [
     {
-      key: "SINGLE", limit: 20, chartCount: 1, score: 185.32,
+      key: "SINGLE", limit: 15, chartCount: 1, score: 185.32,
       items: [
         {
           rank: 1, songDifficultyId: 12, songId: 22, title: "サンプル曲", part: "GUITAR", difficulty: "MASTER", level: 9.31, tier: 6.3, pattern: "단일",
@@ -32,7 +32,7 @@ const body: NextSeasonRatingResponse = {
         },
       ],
     },
-    { key: "COMPOSITE_SINGLE", limit: 5, chartCount: 0, score: 0, items: [] },
+    { key: "COMPOSITE_SINGLE", limit: 10, chartCount: 0, score: 0, items: [] },
     { key: "OTHER", limit: 25, chartCount: 0, score: 0, items: [] },
   ],
 };
@@ -62,7 +62,7 @@ it("다음 시즌 미리보기가 일본어로 나온다", async () => {
   expect(screen.getByText("80%まで (定数 16.5 × 12.8 × 72.47/80)")).toBeInTheDocument();
   expect(screen.getByText("ランク報酬 (A未満 −6)")).toBeInTheDocument();
   expect(screen.getByText("差")).toHaveTextContent("差 −6.00");
-  expect(screen.getByText("単色 19曲分の空きあり")).toBeInTheDocument();
+  expect(screen.getByText("単色 14曲分の空きあり")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "単色・複合(単色) 25" })).toBeInTheDocument();
   expect(container.textContent).not.toMatch(/[가-힣]/);
 });

@@ -25,10 +25,10 @@ const urls = () => fetchMock.mock.calls.map(([input]) => String(input));
 const show = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{node}</QueryClientProvider>);
 
 const score = (over: Partial<NextSeasonChartScore> = {}): NextSeasonChartScore => ({
-  songDifficultyId: 42, score: 228, group: "SINGLE", limit: 20, rank: 21, inList: false, entryLine: 230.5, gapToEntry: 2.5, ...over,
+  songDifficultyId: 42, score: 228, group: "SINGLE", limit: 15, rank: 16, inList: false, entryLine: 230.5, gapToEntry: 2.5, ...over,
 });
 const preview: NextSeasonPreviewResponse = {
-  notRatedReason: null, chartCount: 50, score: 199.99, group: "SINGLE", limit: 20, rank: 3, inList: true, entered: true, totalBefore: 10181.56, totalAfter: 10190.06, change: 8.5, currentRate: null,
+  notRatedReason: null, chartCount: 50, score: 199.99, group: "SINGLE", limit: 15, rank: 3, inList: true, entered: true, totalBefore: 10181.56, totalAfter: 10190.06, change: 8.5, currentRate: null,
 };
 
 /** 저장(POST)하기 전과 뒤의 서버 값을 나눠 준다 */
@@ -138,7 +138,7 @@ describe("모드의 기록 입력과 저장 결과 (D133)", () => {
     const result = screen.getByRole("group", { name: "저장 결과" });
     expect(result).not.toHaveTextContent("→");
     expect(result).not.toHaveTextContent("NEW");
-    expect(result).toHaveTextContent("단일 21위 · 목록 밖");
+    expect(result).toHaveTextContent("단일 16위 · 목록 밖");
     expect(result).toHaveTextContent("레이팅 보더까지 2.50점 남았습니다");
   });
 
@@ -193,15 +193,15 @@ describe("모드의 후보곡·서열표·곡 상세", () => {
       json({
         chartCount: 50,
         groups: [
-          { key: "SINGLE", limit: 20, entryLine: 201, items: [candidate(21, 200, 1), candidate(30, 199.99, 2)] },
-          { key: "COMPOSITE_SINGLE", limit: 5, entryLine: 150, items: [candidate(6, 148.75, 3)] },
+          { key: "SINGLE", limit: 15, entryLine: 201, items: [candidate(16, 200, 1), candidate(25, 199.99, 2)] },
+          { key: "COMPOSITE_SINGLE", limit: 10, entryLine: 150, items: [candidate(11, 148.75, 3)] },
           { key: "OTHER", limit: 25, entryLine: null, items: [] },
         ],
       }),
     );
     show(<SeasonCandidates userId={7} />);
-    expect(await screen.findByRole("heading", { name: "단일 21–30위" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "복합(단일) 6–6위" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "단일 16–25위" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "복합(단일) 11–11위" })).toBeInTheDocument();
     expect(screen.getByText("200.00")).toHaveAttribute("data-tier", "SIX_FINGERS");
     expect(screen.getByText("199.99")).toHaveAttribute("data-tier", "IRIDESCENT");
     expect(screen.getAllByText("보더까지 1.25점")).toHaveLength(3);
@@ -225,7 +225,7 @@ describe("모드의 후보곡·서열표·곡 상세", () => {
     show(<SeasonScoreCard chartId={42} userId={7} tier={6} recorded />);
     const box = screen.getByRole("region", { name: "다음 시즌 레이팅" });
     expect(await within(box).findByText("228.00")).toHaveAttribute("data-tier", "ALIEN");
-    expect(box).toHaveTextContent("단일 21위 · 목록 밖");
+    expect(box).toHaveTextContent("단일 16위 · 목록 밖");
     expect(box).toHaveTextContent("보더 점수230.50");
     expect(box).toHaveTextContent("보더까지 남은 점수2.50");
     expect(box).toHaveTextContent("준비 중입니다.");

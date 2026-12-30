@@ -19,8 +19,8 @@ export function seasonRating(over: Partial<NextSeasonRatingResponse> = {}): Next
     totalDiff: 181.57,
     rules: { baseMultiplier: 12.8, capRate: 80, overMultiplier: 3, comparePercent: 80 },
     groups: [
-      group("SINGLE", 20, 4328.66, [seasonItem()]),
-      group("COMPOSITE_SINGLE", 5, 732.24, [seasonItem({ songDifficultyId: 11, title: "복합단일곡", pattern: "복합(단일)", score: 199.99 })]),
+      group("SINGLE", 15, 4328.66, [seasonItem()]),
+      group("COMPOSITE_SINGLE", 10, 732.24, [seasonItem({ songDifficultyId: 11, title: "복합단일곡", pattern: "복합(단일)", score: 199.99 })]),
       group("OTHER", 25, 5120.66, [seasonItem({ songDifficultyId: 12, title: "복합곡", pattern: "복합", score: 230 })]),
     ],
     ...over,
