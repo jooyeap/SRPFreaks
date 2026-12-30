@@ -290,7 +290,8 @@ export async function loadCardJackets(model: { sections: readonly { tiles: reado
   return images;
 }
 
-function drawTile(ctx: Ctx, tile: CardTileView, f: CardFonts, compact: boolean, images: Map<string, HTMLImageElement>): void {
+/** 곡 타일 하나. 다음 시즌 카드의 기본 디자인(lib/season-card-draw.ts)도 쓴다 */
+export function drawTile(ctx: Ctx, tile: CardTileView, f: CardFonts, compact: boolean, images: Map<string, HTMLImageElement>): void {
   const { x, y, w, h } = tile;
   roundRect(ctx, x, y, w, h, 10);
   ctx.fillStyle = CARD_PANEL;

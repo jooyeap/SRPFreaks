@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useOptionalUser } from "@/components/AuthProvider";
 import type { Translator } from "@/i18n/translator";
@@ -22,14 +22,25 @@ export function RatingCardButton({ skill, className, label }: { skill: SkillResp
   if (skill.single.length + skill.other.length === 0) {
     return null;
   }
-  return <CardImageButton render={render} className={className} label={label} />;
+  return (
+    <CardImageButton className={className} label={label}>
+      {(dialog) => <RatingCardDialog render={render} {...dialog} />}
+    </CardImageButton>
+  );
 }
 
 /** 고른 배치와 옵션으로 카드를 그린다. 값이 같으면 같은 함수여야 한다(바뀌면 다시 그린다). */
-export type CardRenderer = (layout: CardLayout, t: Translator, options: CardOptions) => Promise<HTMLCanvasElement>;
+type CardRenderer = (layout: CardLayout, t: Translator, options: CardOptions) => Promise<HTMLCanvasElement>;
 
-/** 버튼과 창. 무엇을 그리는지만 다르고 지금 시즌 카드와 다음 시즌 모드의 카드(D133)가 함께 쓴다. */
-export function CardImageButton({ render, className, label }: { render: CardRenderer; className?: string; label?: string }) {
+/** 버튼이 여는 창에 넘기는 값. 창은 CardDialogShell에 그대로 넘긴다 */
+export interface CardDialogProps {
+  open: boolean;
+  dialogProps: ExitPresence["dialogProps"];
+  onClose: () => void;
+}
+
+/** 버튼과 창 여닫기. 지금 시즌 카드와 다음 시즌 모드의 카드(D133)가 함께 쓰고, 창의 내용만 다르다. */
+export function CardImageButton({ children, className, label }: { children: (dialog: CardDialogProps) => ReactNode; className?: string; label?: string }) {
   const t = useTranslations("RatingCard");
   const [open, setOpen] = useState(false);
   // 닫힘 모션(D82, 모션 PR 4): 닫아도 나가는 모션이 끝날 때까지 창을 남긴다(Hook은 early return 앞에서 부른다)
@@ -43,29 +54,65 @@ export function CardImageButton({ render, className, label }: { render: CardRend
       >
         {label ?? t("open")}
       </button>
-      {exit.present ? <RatingCardDialog render={render} open={open} dialogProps={exit.dialogProps} onClose={() => setOpen(false)} /> : null}
+      {exit.present ? children({ open, dialogProps: exit.dialogProps, onClose: () => setOpen(false) }) : null}
     </>
   );
 }
 
-type Status = "preparing" | "ready" | "failed";
-
-function RatingCardDialog({
-  render,
-  open,
-  dialogProps,
-  onClose,
-}: {
-  render: CardRenderer;
-  open: boolean;
-  dialogProps: ExitPresence["dialogProps"];
-  onClose: () => void;
-}) {
-  const t = useTranslations();
-  const user = useOptionalUser();
+/** 창의 틀(제목, 뒤로 가기·바깥 누르기로 닫기). 지금 시즌과 다음 시즌 모드의 카드 창이 함께 쓴다. */
+export function CardDialogShell({ open, dialogProps, onClose, children }: CardDialogProps & { children: ReactNode }) {
+  const t = useTranslations("RatingCard");
   const ref = useRef<HTMLDialogElement>(null);
   // 이 컴포넌트는 창이 열려 있는 동안(그리고 닫히는 모션 동안)만 그려진다. open이 false가 되면 모션 중이라도 history 칸을 바로 걷어낸다. 뒤로 가기를 누르면 이 창만 닫힌다(lib/history-layers.ts)
   useHistoryClose(open, onClose);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    // 일부 환경(테스트용 가짜 브라우저)에는 showModal이 없어서 open 속성으로 대신한다
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="rating-card-title"
+      onClose={ownEvent(onClose)}
+      {...dialogProps}
+      onClick={(event) => {
+        if (event.target === ref.current) onClose();
+      }}
+      className="m-auto max-h-[92dvh] w-[min(56rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-line bg-card p-4 text-fg backdrop:bg-black/60 sm:p-5"
+    >
+      <h2 id="rating-card-title" className="text-lg font-extrabold">
+        {t("dialogTitle")}
+      </h2>
+
+      {children}
+    </dialog>
+  );
+}
+
+/** PNG를 내려받는다. */
+export function saveCardBlob(blob: Blob, now: Date): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = cardFileName(now);
+  a.click();
+  // 클릭 직후 바로 해제하면 일부 브라우저가 저장을 못 하므로 조금 뒤에 해제한다
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+type Status = "preparing" | "ready" | "failed";
+
+function RatingCardDialog({ render, open, dialogProps, onClose }: CardDialogProps & { render: CardRenderer }) {
+  const t = useTranslations();
+  const user = useOptionalUser();
   const [layout, setLayout] = useState<CardLayout>("landscape");
   const [showName, setShowName] = useState(true);
   // 그린 결과는 "어떤 옵션으로 그렸는지(key)"와 함께 보관한다. 옵션이 바뀌면 key가 달라져 자동으로 "만드는 중"이 된다
@@ -83,17 +130,6 @@ function RatingCardDialog({
   // t는 렌더마다 새로 만들어질 수 있어 창을 연 때의 것을 고정한다(창이 열린 동안 언어는 바뀌지 않는다).
   // 그림은 key(배치·닉네임)가 바뀔 때만 다시 만든다.
   const [translate] = useState(() => t);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    // 일부 환경(테스트용 가짜 브라우저)에는 showModal이 없어서 open 속성으로 대신한다
-    if (typeof dialog.showModal === "function") {
-      if (!dialog.open) dialog.showModal();
-    } else {
-      dialog.setAttribute("open", "");
-    }
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,31 +156,12 @@ function RatingCardDialog({
         setResult({ key, dataUrl: null });
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = cardFileName(now);
-      a.click();
-      // 클릭 직후 바로 해제하면 일부 브라우저가 저장을 못 하므로 조금 뒤에 해제한다
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      saveCardBlob(blob, now);
     }, "image/png");
   }
 
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby="rating-card-title"
-      onClose={ownEvent(onClose)}
-      {...dialogProps}
-      onClick={(event) => {
-        if (event.target === ref.current) onClose();
-      }}
-      className="m-auto max-h-[92dvh] w-[min(56rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-line bg-card p-4 text-fg backdrop:bg-black/60 sm:p-5"
-    >
-      <h2 id="rating-card-title" className="text-lg font-extrabold">
-        {t("RatingCard.dialogTitle")}
-      </h2>
-
+    <CardDialogShell open={open} dialogProps={dialogProps} onClose={onClose}>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <div role="radiogroup" aria-label={t("RatingCard.layoutLabel")} className="flex gap-2">
           {CARD_LAYOUTS.map((value) => (
@@ -204,6 +221,6 @@ function RatingCardDialog({
           {t("RatingCard.download")}
         </button>
       </div>
-    </dialog>
+    </CardDialogShell>
   );
 }

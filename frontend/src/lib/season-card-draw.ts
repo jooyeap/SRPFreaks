@@ -4,6 +4,7 @@ import {
   CARD_PANEL,
   type CardFonts,
   DIFF_TEXT,
+  drawTile,
   drawTierChip,
   gradient,
   JACKET_COLOR,
@@ -22,13 +23,13 @@ import { tierChipOf, tierChipWidth } from "@/lib/tier-chip";
 
 /**
  * 다음 시즌 모드의 50곡 카드(lib/season-card.ts의 모델)를 캔버스에 그린다. 다크 고정이다.
- * 도형·글자·티어 칩은 지금 시즌 카드와 같은 함수를 쓴다.
+ * 도형·글자·티어 칩과 기본 디자인의 타일은 지금 시즌 카드와 같은 함수를 쓴다.
  */
 
 type Ctx = CanvasRenderingContext2D;
 type Images = Map<string, HTMLImageElement>;
 
-/** 세로 목록의 두 칸(제목 줄) 바탕 */
+/** 세로 이미지의 두 칸 바탕 */
 const PART_BG = "#1d2230";
 
 /**
@@ -104,7 +105,7 @@ function drawJacket(ctx: Ctx, tile: SeasonCardTile, x: number, y: number, w: num
 
 const partColor = (tile: SeasonCardTile) => (tile.partText.startsWith("B") ? PART_TEXT_COLORS.BASS : PART_TEXT_COLORS.GUITAR);
 
-/** 가로: 재킷이 칸 전체인 타일 */
+/** 재킷 디자인: 재킷이 칸 전체인 타일 */
 function drawJacketTile(ctx: Ctx, tile: SeasonCardTile, f: CardFonts, images: Images): void {
   const { x, y, w, h } = tile;
   const bottom = y + h;
@@ -155,7 +156,7 @@ function drawJacketTile(ctx: Ctx, tile: SeasonCardTile, f: CardFonts, images: Im
   text(ctx, tile.rateText, x + w - 9, bottom - 15, `700 15px ${f.num}`, tile.stageColor, "right");
 }
 
-/** 세로: 목록 한 줄 */
+/** 목록 디자인: 한 줄 */
 function drawRow(ctx: Ctx, tile: SeasonCardTile, f: CardFonts, images: Images): void {
   const { x, w, h } = tile;
   ctx.save();
@@ -262,9 +263,9 @@ function drawHeader(ctx: Ctx, m: SeasonCardModel, f: CardFonts): void {
   }
 }
 
-function drawSectionTitle(ctx: Ctx, section: SeasonCardSection, landscape: boolean, accent: string, f: CardFonts): void {
+function drawSectionTitle(ctx: Ctx, section: SeasonCardSection, large: boolean, accent: string, f: CardFonts): void {
   if (section.title === null) return;
-  if (landscape) {
+  if (large) {
     const font = `700 23px ${f.sans}`;
     text(ctx, section.title, section.x, section.y + 23, font, TEXT);
     text(ctx, section.sumText, section.x + width(ctx, section.title, font) + 14, section.y + 23, `700 21px ${f.num}`, accent);
@@ -275,7 +276,6 @@ function drawSectionTitle(ctx: Ctx, section: SeasonCardSection, landscape: boole
 }
 
 export function drawSeasonCard(ctx: Ctx, m: SeasonCardModel, f: CardFonts, images: Images = new Map()): void {
-  const landscape = m.layout === "landscape";
   ctx.fillStyle = gradient(ctx, m.header.tier, 0, 0, m.width, m.height);
   ctx.fillRect(0, 0, m.width, m.height);
   roundRect(ctx, CARD_FRAME, CARD_FRAME, m.width - 2 * CARD_FRAME, m.height - 2 * CARD_FRAME, 22);
@@ -284,9 +284,10 @@ export function drawSeasonCard(ctx: Ctx, m: SeasonCardModel, f: CardFonts, image
 
   drawHeader(ctx, m, f);
   for (const section of m.sections) {
-    drawSectionTitle(ctx, section, landscape, accentColor(m.header.tier), f);
+    drawSectionTitle(ctx, section, m.design !== "list", accentColor(m.header.tier), f);
     for (const tile of section.tiles) {
-      if (landscape) drawJacketTile(ctx, tile, f, images);
+      if (m.design === "basic") drawTile(ctx, tile, f, m.layout === "landscape", images);
+      else if (m.design === "jacket") drawJacketTile(ctx, tile, f, images);
       else drawRow(ctx, tile, f, images);
     }
   }
@@ -296,8 +297,11 @@ export function drawSeasonCard(ctx: Ctx, m: SeasonCardModel, f: CardFonts, image
   text(ctx, m.footerRight, m.contentX + m.contentW, footY, `500 17px ${f.num}`, TEXT_MUTED, "right");
 }
 
-/** 캔버스를 만들어 그린 뒤 돌려준다. 브라우저에서만 호출한다. */
-export async function renderSeasonCard(model: SeasonCardModel): Promise<HTMLCanvasElement> {
+/**
+ * 캔버스를 만들어 그린 뒤 돌려준다. 브라우저에서만 호출한다.
+ * 글꼴·재킷을 받는 동안 signal이 취소되면(다른 디자인을 고름) 큰 캔버스를 만들지 않고 던진다.
+ */
+export async function renderSeasonCard(model: SeasonCardModel, signal?: AbortSignal): Promise<HTMLCanvasElement> {
   const fonts = readCardFonts();
   const texts = new Set<string>([model.header.title, model.header.nickname ?? "", model.footerLeft]);
   for (const part of model.parts) texts.add(part.label).add(part.countText);
@@ -306,6 +310,9 @@ export async function renderSeasonCard(model: SeasonCardModel): Promise<HTMLCanv
     for (const tile of section.tiles) texts.add(tile.title).add(tile.patternText);
   }
   const [images] = await Promise.all([loadCardJackets(model), loadFontsFor(texts, fonts)]);
+  if (signal?.aborted) {
+    throw new Error("season card render aborted");
+  }
   const canvas = document.createElement("canvas");
   canvas.width = model.width;
   canvas.height = model.height;
