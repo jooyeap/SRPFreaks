@@ -14,7 +14,7 @@ import java.util.List;
  *   false면 모든 peerAvg/diff가 null이고 화면은 "비교 대상이 적어요"를 보여 준다(내 값은 그대로 온다).
  * - minBandUsers : 설정 peer.min_band_users 값(같은 티어 최소 인원). bandUsers와 같은 종류의 집계 메타 정보라 개인 정보가 아니며, 화면의 계산 설명 문구에 쓴다.
  * - minChartsPerBand / bandWidth : 약점 후보가 되려면 내 목록 안 채보가 이만큼 있어야 하는 최소 수, 난이도대 폭(0.5).
- * - patterns : 단일 / 복합(복합(단일) 포함) / 이중 / 삼중 순서로 항상 4줄.
+ * - patterns : 단일 / 복합(단일) / 복합 / 이중 / 삼중 순서로 항상 5줄(D134).
  * - bands    : 내 목록에 채보가 있는 난이도대만, 기준 난이도 높은 순.
  * - weakBandFrom : 약점 난이도대의 시작 기준 난이도. 약점이 없으면 null (bands 줄의 weak와 같다).
  * - easyCharts : 약점 난이도대에서 올리기 쉬운 곡 최대 3개. 목표 = 같은 티어 유저들의 달성률 중앙값(D53).
@@ -25,7 +25,7 @@ public record WeaknessAnalysisResponse(String tierName, int bandUsers, int minBa
                                        BigDecimal bandWidth, List<PatternRow> patterns, List<BandRow> bands,
                                        BigDecimal weakBandFrom, List<EasyChart> easyCharts) {
 
-    /** pattern = SINGLE / COMPOUND / DOUBLE / TRIPLE. myAvg는 내 목록에 그 속성이 없으면 null. peerAvg/peerUsers/diff는 비교할 수 없으면 null. */
+    /** pattern = SINGLE / COMPOSITE_SINGLE / COMPOUND / DOUBLE / TRIPLE. myAvg는 내 목록에 그 속성이 없으면 null. peerAvg/peerUsers/diff는 비교할 수 없으면 null. */
     public record PatternRow(String pattern, int myCharts, BigDecimal myAvg, BigDecimal peerAvg, Integer peerUsers,
                              BigDecimal diff) {
     }

@@ -5,7 +5,7 @@ import { useId, useMemo } from "react";
 import { StageBar } from "@/components/table/StageBar";
 import { isDone } from "@/components/home/ProgressTiles";
 import type { TierGroupResponse } from "@/lib/api-types";
-import { patternLabel } from "@/lib/chart-labels";
+import { patternLabel, splitPatternLabel } from "@/lib/chart-labels";
 import { folderHref, type TableFilters } from "@/lib/difficulty-table";
 import { buildPatternGrid, GRID_PATTERNS, patternFolderHref, type GridCell } from "@/lib/pattern-grid";
 import { lowestFullStage } from "@/lib/progress";
@@ -108,13 +108,13 @@ export function PatternGridView({
 
 /** 열 이름. `복합(단일)`처럼 괄호가 있는 이름은 조금 작게 써서 한 줄에 넣고, 폭이 모자라면 괄호 앞에서만 줄을 바꾼다. */
 function PatternHead({ label }: { label: string }) {
-  const at = label.indexOf("(");
-  if (at < 0) return label;
+  const [head, tail] = splitPatternLabel(label);
+  if (tail === null) return label;
   return (
     <span className="text-[11.5px] tracking-[-0.4px] sm:text-xs sm:tracking-normal">
-      {label.slice(0, at)}
+      {head}
       <wbr />
-      {label.slice(at)}
+      {tail}
     </span>
   );
 }

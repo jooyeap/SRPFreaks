@@ -56,7 +56,7 @@ describe("분석 탭 계산 설명 시트", () => {
     fireEvent.click(item(1));
     expect(screen.getByText(/같은 조건으로 비교합니다/)).toBeTruthy();
     fireEvent.click(item(3));
-    expect(screen.getByText(/복합\(단일\)은 복합에 함께 묶습니다/)).toBeTruthy();
+    expect(screen.getByText(/단일 \/ 복합\(단일\) \/ 복합 \/ 이중 \/ 삼중/)).toBeTruthy();
     expect(screen.getByText(/같은 조건으로 비교합니다/)).toBeTruthy();
     fireEvent.click(item(1));
     expect(screen.queryByText(/같은 조건으로 비교합니다/)).toBeNull();

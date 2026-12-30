@@ -102,7 +102,7 @@ class WeaknessAnalysisServiceTest {
 
     private void givenPeers(int bandUsers, List<PeerGroupAverage> patterns, List<PeerBandAverage> bands) {
         when(peerMapper.countBandUsers(eq(ME), eq("SUPER_RANDOM_PLUS"), any(), any())).thenReturn(bandUsers);
-        lenient().when(peerMapper.findPatternAverages(eq(ME), any(), any(), any(), eq(3L), any(), any(), any()))
+        lenient().when(peerMapper.findPatternAverages(eq(ME), any(), any(), any(), eq(3L), any()))
                 .thenReturn(patterns);
         lenient().when(peerMapper.findBandAverages(eq(ME), any(), any(), any(), eq(3L), any(), any())).thenReturn(bands);
     }
@@ -149,22 +149,42 @@ class WeaknessAnalysisServiceTest {
     }
 
     @Test
-    void 속성은_항상_네_줄이고_복합_단일은_복합에_합친다() {
+    void 속성은_항상_다섯_줄이고_복합_단일은_복합과_따로_센다() {
         List<PatternRow> rows = WeaknessAnalysisService.patternRows(List.of(
                 entry(1, "7.0", "단일", "90.00"),
                 entry(2, "7.0", "단일", "80.00"),
                 entry(3, "7.0", "복합", "70.00"),
-                entry(4, "7.0", "복합(단일)", "60.00")), List.of(), 5);
+                entry(4, "7.0", "복합(단일)", "60.00"),
+                entry(5, "7.0", "레이팅 제외", "10.00")), List.of(), 5);
 
-        assertThat(rows).extracting(PatternRow::pattern).containsExactly("SINGLE", "COMPOUND", "DOUBLE", "TRIPLE");
-        // 단일 (90 + 80) / 2 = 85.00, 복합 (70 + 60) / 2 = 65.00, 이중·삼중은 내 목록에 없다
+        assertThat(rows).extracting(PatternRow::pattern).containsExactly("SINGLE", "COMPOSITE_SINGLE", "COMPOUND", "DOUBLE", "TRIPLE");
+        // 단일 (90 + 80) / 2 = 85.00, 복합(단일) 60.00, 복합 70.00, 이중·삼중은 내 목록에 없다. 레이팅 제외는 어느 줄에도 없다
         assertThat(rows.get(0).myAvg()).isEqualByComparingTo("85.00");
         assertThat(rows.get(0).myCharts()).isEqualTo(2);
-        assertThat(rows.get(1).myAvg()).isEqualByComparingTo("65.00");
-        assertThat(rows.get(1).myCharts()).isEqualTo(2);
-        assertThat(rows.get(2).myAvg()).isNull();
-        assertThat(rows.get(2).myCharts()).isZero();
+        assertThat(rows.get(1).myAvg()).isEqualByComparingTo("60.00");
+        assertThat(rows.get(1).myCharts()).isEqualTo(1);
+        assertThat(rows.get(2).myAvg()).isEqualByComparingTo("70.00");
+        assertThat(rows.get(2).myCharts()).isEqualTo(1);
         assertThat(rows.get(3).myAvg()).isNull();
+        assertThat(rows.get(3).myCharts()).isZero();
+        assertThat(rows.get(4).myAvg()).isNull();
+    }
+
+    @Test
+    void 새로_나뉜_복합_단일도_유저_수가_기준_미만이면_같은_티어_값을_숨긴다() {
+        List<PatternRow> rows = WeaknessAnalysisService.patternRows(List.of(
+                entry(1, "7.0", "복합(단일)", "90.00"),
+                entry(2, "7.0", "복합", "80.00")), List.of(
+                pg("복합(단일)", 4, "92.00"),   // 4명 -> 숨김
+                pg("복합", 5, "85.00")), 5);
+
+        PatternRow compositeSingle = rows.get(1);
+        assertThat(compositeSingle.myAvg()).isEqualByComparingTo("90.00");
+        assertThat(compositeSingle.peerAvg()).isNull();
+        assertThat(compositeSingle.peerUsers()).isNull();
+        assertThat(compositeSingle.diff()).isNull();
+        assertThat(rows.get(2).peerAvg()).isEqualByComparingTo("85.00");
+        assertThat(rows.get(2).diff()).isEqualByComparingTo("-5.00");
     }
 
     @Test
@@ -179,7 +199,7 @@ class WeaknessAnalysisServiceTest {
         assertThat(single.peerAvg()).isEqualByComparingTo("92.35");
         assertThat(single.peerUsers()).isEqualTo(5);
         assertThat(single.diff()).isEqualByComparingTo("-2.35");   // 90.00 - 92.35
-        PatternRow triple = rows.get(3);
+        PatternRow triple = rows.get(4);
         assertThat(triple.myAvg()).isEqualByComparingTo("80.00");
         assertThat(triple.peerAvg()).isNull();
         assertThat(triple.peerUsers()).isNull();
@@ -250,7 +270,7 @@ class WeaknessAnalysisServiceTest {
         assertThat(response.weakBandFrom()).isNull();
         assertThat(response.easyCharts()).isEmpty();
         assertThat(response.patterns().get(0).myAvg()).isEqualByComparingTo("90.00");   // 내 값은 그대로
-        verify(peerMapper, never()).findPatternAverages(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(peerMapper, never()).findPatternAverages(any(), any(), any(), any(), any(), any());
         verify(peerMapper, never()).findBandAverages(any(), any(), any(), any(), any(), any(), any());
     }
 

@@ -49,7 +49,8 @@ describe("parseProgressPattern / patternParam", () => {
     expect(parseProgressPattern("단일")).toBe("단일");
     expect(parseProgressPattern("삼중")).toBe("삼중");
     expect(parseProgressPattern("all")).toBe("all");
-    for (const bad of ["복합(단일)", "레이팅 제외", "SINGLE", "", null, undefined, 1]) {
+    expect(parseProgressPattern("복합(단일)")).toBe("복합(단일)"); // D134
+    for (const bad of ["복합 (단일)", "레이팅 제외", "SINGLE", "", null, undefined, 1]) {
       expect(parseProgressPattern(bad)).toBe("all");
     }
   });
@@ -61,11 +62,17 @@ describe("parseProgressPattern / patternParam", () => {
 
 describe("속성별 채보 수", () => {
   it("서열표 탭: 전체는 묶음 합계이고, 속성이 없는 채보는 어느 칩에도 세지 않는다", () => {
-    expect(patternCountsOfGroups(groups)).toEqual({ all: 5, 단일: 2, 복합: 1, 이중: 1, 삼중: 0 });
+    expect(patternCountsOfGroups(groups)).toEqual({ all: 5, 단일: 2, "복합(단일)": 0, 복합: 1, 이중: 1, 삼중: 0 });
+  });
+  it("복합(단일)은 복합과 따로 세고, 다섯 속성뿐이면 칩의 합이 전체와 같다 (D134)", () => {
+    const { all, ...chips } = patternCountsOfGroups([group(6.0, ["단일", "복합(단일)", "복합(단일)", "복합", "이중", "삼중"].map((p) => entry(p, null)))]);
+    expect(Object.keys(chips)).toEqual(["단일", "복합(단일)", "복합", "이중", "삼중"]);
+    expect(chips["복합(단일)"]).toBe(2);
+    expect(Object.values(chips).reduce((a, b) => a + b, 0)).toBe(all);
   });
   it("곡 목록 탭: 서버가 준 속성별 개수와 전체를 쓴다(없는 키는 0)", () => {
-    expect(patternCountsFromServer(669, { 단일: 300, 복합: 200 })).toEqual({ all: 669, 단일: 300, 복합: 200, 이중: 0, 삼중: 0 });
-    expect(patternCountsFromServer(0, undefined)).toEqual({ all: 0, 단일: 0, 복합: 0, 이중: 0, 삼중: 0 });
+    expect(patternCountsFromServer(669, { 단일: 300, "복합(단일)": 40, 복합: 200 })).toEqual({ all: 669, 단일: 300, "복합(단일)": 40, 복합: 200, 이중: 0, 삼중: 0 });
+    expect(patternCountsFromServer(0, undefined)).toEqual({ all: 0, 단일: 0, "복합(단일)": 0, 복합: 0, 이중: 0, 삼중: 0 });
   });
 });
 

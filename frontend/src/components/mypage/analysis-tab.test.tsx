@@ -113,6 +113,21 @@ describe("분석 탭 · 약점 분석 (D72)", () => {
     expect(items[0].querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
 
+  it("복합(단일) 줄이 복합과 따로 나오고, 인원이 모자라면 그 줄의 같은 티어 값만 숨긴다 (D134)", async () => {
+    show(response({ patterns: [
+      pattern("SINGLE", { myCharts: 8, myAvg: 87.12, peerAvg: 89.47, peerUsers: 6, diff: -2.35 }),
+      pattern("COMPOSITE_SINGLE", { myCharts: 3, myAvg: 92.04, peerAvg: null, peerUsers: null, diff: null }),
+      pattern("COMPOUND", { myCharts: 5, myAvg: 90, peerAvg: 89, peerUsers: 6, diff: 1 }),
+      pattern("DOUBLE"), pattern("TRIPLE"),
+    ] }));
+    const rows = within(await patternList()).getAllByRole("listitem");
+    expect(rows).toHaveLength(5);
+    expect(rows[1]).toHaveTextContent("복합(단일)");
+    expect(rows[1]).toHaveTextContent("92.04");
+    expect(rows[1]).toHaveTextContent("비교 대상이 적습니다");
+    expect(rows[2]).toHaveTextContent("+1.00%");
+  });
+
   it("줄마다 막대가 두 개: `나`(초록)와 `같은 티어`(회색), 각 막대 오른쪽에 둘째 자리 숫자가 글자로 있다", async () => {
     show(response());
     const items = within(await patternList()).getAllByRole("listitem");

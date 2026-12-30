@@ -49,7 +49,7 @@ import java.util.stream.Stream;
  * 같은 티어 값 = 같은 티어 공개 유저들의 스냅샷 레이팅 목록 줄의 달성률 평균(채보 가중). 내 전체 기록 평균과 상대의 상위 40곡을 비교하면
  * 항상 내가 낮게 나와 모든 구간이 약점처럼 보이기 때문이다. 다른 유저의 기록(option_records)은 읽지 않는다.
  *
- * 묶음: 속성은 단일 / 복합(복합(단일) 포함) / 이중 / 삼중 4개, 난이도대는 서열표 기준 난이도 0.5 단위(예 5.5~5.9).
+ * 묶음: 속성은 단일 / 복합(단일) / 복합 / 이중 / 삼중 5개(D134), 난이도대는 서열표 기준 난이도 0.5 단위(예 5.5~5.9).
  * 약점 후보 = 내 목록 안 채보가 MIN_MY_CHARTS 이상이고 같은 티어 값이 있는 난이도대 중 차이(내 - 같은 티어)가 음수인 것. 그중 차이가 가장 작은 하나가 약점.
  * 올리기 쉬운 곡 = 약점 난이도대의 레이팅 대상 채보 중 같은 티어 유저 중앙값(D53)이 내 최고 기록보다 높고, 그 중앙값으로 쳤을 때 오르는 점수(예상 증가)가 큰 3곡.
  *
@@ -70,9 +70,9 @@ public class WeaknessAnalysisService {
     /** 올리기 쉬운 곡 개수. */
     static final int EASY_CHART_COUNT = 3;
 
-    /** 화면에 항상 보여 주는 속성 4개의 순서. */
-    static final List<PatternType> PATTERNS = List.of(PatternType.SINGLE, PatternType.COMPOUND, PatternType.DOUBLE,
-            PatternType.TRIPLE);
+    /** 화면에 항상 보여 주는 속성 5개의 순서(D134). */
+    static final List<PatternType> PATTERNS = List.of(PatternType.SINGLE, PatternType.COMPOSITE_SINGLE,
+            PatternType.COMPOUND, PatternType.DOUBLE, PatternType.TRIPLE);
 
     private final AppSettingRepository appSettingRepository;
     private final DifficultyTableRepository difficultyTableRepository;
@@ -106,8 +106,7 @@ public class WeaknessAnalysisService {
             if (peerAvailable) {
                 Long tableId = table.get().getId();
                 String excluded = PatternType.EXCLUDED.getLabel();
-                peerPatterns = peerMapper.findPatternAverages(userId, option, bounds[0], bounds[1], tableId, excluded,
-                        PatternType.COMPOSITE_SINGLE.getLabel(), PatternType.COMPOUND.getLabel());
+                peerPatterns = peerMapper.findPatternAverages(userId, option, bounds[0], bounds[1], tableId, excluded);
                 peerBands = peerMapper.findBandAverages(userId, option, bounds[0], bounds[1], tableId, excluded,
                         BAND_WIDTH);
             }
@@ -127,12 +126,12 @@ public class WeaknessAnalysisService {
 
     // ---- 순수 계산(테스트에서 직접 부른다) ----
 
-    /** 속성 4줄. 복합(단일)은 복합 줄에 합친다(같은 티어 쪽 쿼리도 같은 규칙). */
+    /** 속성 5줄. 복합(단일)과 복합은 따로 센다(같은 티어 쪽 쿼리도 같은 규칙). 줄마다 유저 수가 기준 미만이면 같은 티어 값을 비운다. */
     static List<PatternRow> patternRows(List<SkillEntryResponse> entries, List<PeerGroupAverage> peers, int minUsers) {
         Map<PatternType, List<BigDecimal>> mine = new EnumMap<>(PatternType.class);
         for (SkillEntryResponse e : entries) {
-            PatternType p = foldPattern(parsePattern(e.pattern()));
-            if (p != null) {
+            PatternType p = parsePattern(e.pattern());
+            if (p != null && PATTERNS.contains(p)) {
                 mine.computeIfAbsent(p, k -> new ArrayList<>()).add(e.achievementRate());
             }
         }
@@ -195,13 +194,6 @@ public class WeaknessAnalysisService {
     /** 기준 난이도가 속한 묶음의 시작값(FLOOR(T / 폭) x 폭). SQL의 묶음 식과 같다. */
     static BigDecimal bandOf(BigDecimal tier) {
         return tier.divide(BAND_WIDTH, 0, RoundingMode.FLOOR).multiply(BAND_WIDTH).setScale(1, RoundingMode.HALF_UP);
-    }
-
-    private static PatternType foldPattern(PatternType p) {
-        if (p == PatternType.COMPOSITE_SINGLE) {
-            return PatternType.COMPOUND;
-        }
-        return p == null || p == PatternType.EXCLUDED ? null : p;
     }
 
     private static BigDecimal average(List<BigDecimal> rates) {

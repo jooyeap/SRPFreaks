@@ -23,6 +23,15 @@ export function patternLabel(value: string, t: Translator): string {
   }
 }
 
+/**
+ * 속성 이름을 괄호 앞에서 둘로 나눈다: `복합(단일)` -> ["복합", "(단일)"], 괄호가 없으면 [이름, null].
+ * 좁은 칸(타일의 열 이름, 홈 칩, 레이더 축)이 줄을 바꿀 자리를 정하는 데 쓴다. 언어와 상관없이 표시할 글자를 나눈다.
+ */
+export function splitPatternLabel(label: string): [string, string | null] {
+  const at = label.indexOf("(");
+  return at > 0 ? [label.slice(0, at), label.slice(at)] : [label, null];
+}
+
 export function recommendLabel(value: string, t: Translator): string {
   switch (value) {
     case "상":

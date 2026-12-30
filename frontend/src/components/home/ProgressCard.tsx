@@ -50,7 +50,7 @@ export function ProgressCard({
     <div className="flex items-baseline justify-between gap-2">
       <h2 className="min-w-0 text-[15px] font-bold text-fg">
         {title}
-        {onPatternChange && pattern !== "all" ? <span className="ml-1 text-[11px] font-semibold text-fg-sub">{patternLabel(pattern, tRoot)}</span> : null}
+        {onPatternChange && pattern !== "all" ? <span className="ml-1 whitespace-nowrap text-[11px] font-semibold text-fg-sub">{patternLabel(pattern, tRoot)}</span> : null}
       </h2>
       <Link href="/table" className={`shrink-0 text-xs text-fg-sub hover:text-fg ${HIT_HEAD}`}>
         {t("tableLink")}
