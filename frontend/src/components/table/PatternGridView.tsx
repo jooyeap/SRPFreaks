@@ -49,8 +49,8 @@ export function PatternGridView({
 
   return (
     <section aria-labelledby="pattern-grid-title" className="flex flex-col">
-      {/* 노치가 있는 화면: 속성 이름 줄은 상태 표시줄 아래에 붙으므로, 그 위(상태 표시줄 자리)로 타일이 비치지 않게 막는 판. 자리를 차지하지 않고 노치가 없으면 높이가 0이다 */}
-      <div aria-hidden="true" className="sticky top-[var(--top-banner-h,0px)] z-[19] -mb-[env(safe-area-inset-top)] h-[env(safe-area-inset-top)] bg-page" />
+      {/* 노치가 있는 화면: 속성 이름 줄은 상태 표시줄 아래에 붙으므로, 그 위(상태 표시줄 자리)로 타일이 비치지 않게 막는 판(표와 같은 폭). 자리를 차지하지 않고 노치가 없으면 높이가 0이다 */}
+      <div aria-hidden="true" className="sticky top-[var(--top-banner-h,0px)] z-[19] -mx-3 -mb-[env(safe-area-inset-top)] h-[env(safe-area-inset-top)] bg-page sm:-mx-[3px]" />
       <div className="relative z-20 flex items-baseline justify-between gap-2">
         <h2 id="pattern-grid-title" className="text-base font-bold text-fg">
           {t("gridTitle")}
