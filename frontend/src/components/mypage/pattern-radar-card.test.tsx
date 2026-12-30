@@ -23,14 +23,18 @@ function group(entries: TableEntryResponse[]): TierGroupResponse {
 afterEach(cleanup);
 
 describe("PatternRadarView (D127)", () => {
-  const stats = patternStats([group([...many(1, "단일", 34, 92.4), ...many(100, "복합", 22, 88.1), ...many(200, "이중", 14, 79.8), ...many(300, "삼중", 3, 70.2)])]);
+  const stats = patternStats([group([...many(1, "단일", 34, 92.4), ...many(100, "복합", 22, 88.1), ...many(200, "이중", 14, 79.8), ...many(300, "삼중", 3, 70.2), ...many(400, "복합(단일)", 18, 90.6)])]);
 
   it("줄마다 속성·곡 수·평균, 5곡 미만은 빈 점과 '아직 적어요' (막대 목록은 없다)", () => {
     const { container } = render(<PatternRadarView stats={stats} />);
     const rows = screen.getAllByRole("listitem");
-    expect(rows.map((r) => r.textContent)).toEqual(["단일34곡92.4%", "복합22곡88.1%", "이중14곡79.8%", "삼중3곡아직 적어요70.2%"]);
+    expect(rows.map((r) => r.textContent)).toEqual(["단일34곡92.4%", "복합(단일)18곡90.6%", "복합22곡88.1%", "이중14곡79.8%", "삼중3곡아직 적어요70.2%"]);
     expect(rows[0]).toHaveAttribute("data-few", "false");
-    expect(rows[3]).toHaveAttribute("data-few", "true");
+    expect(rows[4]).toHaveAttribute("data-few", "true");
+    // 이름이 길어도 곡 수는 줄을 바꾸지 않는다
+    expect(screen.getByText("18곡")).toHaveClass("whitespace-nowrap", "shrink-0");
+    // 오각형의 긴 축 이름은 괄호 앞에서 두 줄
+    expect(container.querySelector('text[data-axis="복합(단일)"] tspan')).toHaveTextContent("(단일)");
     expect(container.querySelector("[data-bar]")).toBeNull();
     expect(container.querySelector('circle[data-key="삼중"]')?.getAttribute("data-hollow")).toBe("true");
     expect(container.querySelector('circle[data-key="단일"]')?.getAttribute("data-hollow")).toBe("false");
@@ -40,7 +44,7 @@ describe("PatternRadarView (D127)", () => {
   it("레이더는 작은 고정 폭이고 줄 목록과 나란하다. 안내 박스는 그 아래 전폭이다", () => {
     render(<PatternRadarView stats={stats} />);
     const radar = screen.getByRole("img");
-    expect(radar).toHaveClass("w-[140px]", "shrink-0");
+    expect(radar).toHaveClass("w-[clamp(110px,38.9vw,140px)]", "shrink-0");
     const layout = radar.parentElement!;
     expect(screen.getByRole("list").parentElement).toBe(layout);
     expect(layout.nextElementSibling).toHaveAttribute("data-hint", "삼중");
@@ -54,7 +58,7 @@ describe("PatternRadarView (D127)", () => {
   });
 
   it("5곡 미만 속성이 없으면 안내 박스를 숨긴다", () => {
-    const ok = patternStats([group([...many(1, "단일", 6, 90), ...many(10, "복합", 6, 90), ...many(20, "이중", 6, 90), ...many(30, "삼중", 6, 90)])]);
+    const ok = patternStats([group([...many(1, "단일", 6, 90), ...many(10, "복합", 6, 90), ...many(20, "이중", 6, 90), ...many(30, "삼중", 6, 90), ...many(40, "복합(단일)", 6, 90)])]);
     const { container } = render(<PatternRadarView stats={ok} />);
     expect(container.querySelector("[data-hint]")).toBeNull();
     expect(screen.queryByText(/도전해 보세요/)).toBeNull();
@@ -62,11 +66,11 @@ describe("PatternRadarView (D127)", () => {
 
   it("기록이 없는 속성은 평균 –이고 레이더 점은 중심", () => {
     const { container } = render(<PatternRadarView stats={patternStats([group(many(1, "단일", 6, 90))])} />);
-    expect(screen.getAllByRole("listitem")[3]).toHaveTextContent("삼중0곡아직 적어요–");
+    expect(screen.getAllByRole("listitem")[4]).toHaveTextContent("삼중0곡아직 적어요–");
     const dot = container.querySelector('circle[data-key="삼중"]')!;
-    expect(Number(dot.getAttribute("cx"))).toBeCloseTo(80, 1);
+    expect(Number(dot.getAttribute("cx"))).toBeCloseTo(77, 1);
     expect(Number(dot.getAttribute("cy"))).toBeCloseTo(70, 1);
-    expect(screen.getByText("복합은 아직 0곡만 쳤어요. 다양한 속성에도 도전해 보세요.")).toBeInTheDocument();
+    expect(screen.getByText("복합(단일)은 아직 0곡만 쳤어요. 다양한 속성에도 도전해 보세요.")).toBeInTheDocument();
   });
 });
 

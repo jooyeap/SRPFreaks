@@ -214,8 +214,8 @@ public class SongChartListService {
     }
 
     /**
-     * 속성 필터 값 검증(화이트리스트). 홈 진행도 칩과 같은 네 가지(단일/복합/이중/삼중)만 받고, 그 밖의 값은
-     * `레이팅 제외`나 `복합(단일)`이라도 400이다. 비어 있으면 필터 없음(전체).
+     * 속성 필터 값 검증(화이트리스트). 홈 진행도 칩과 같은 다섯 가지(CHIP_PATTERNS, D134)만 받고, 그 밖의 값은
+     * `레이팅 제외`라도 400이다. 비어 있으면 필터 없음(전체).
      */
     static PatternType validPattern(String pattern) {
         if (pattern == null || pattern.isBlank()) {
@@ -230,7 +230,8 @@ public class SongChartListService {
     }
 
     /** 홈 진행도 속성 칩에 쓰는 속성(표시 순서). */
-    private static final List<PatternType> CHIP_PATTERNS = List.of(PatternType.SINGLE, PatternType.COMPOUND, PatternType.DOUBLE, PatternType.TRIPLE);
+    private static final List<PatternType> CHIP_PATTERNS = List.of(PatternType.SINGLE, PatternType.COMPOSITE_SINGLE,
+            PatternType.COMPOUND, PatternType.DOUBLE, PatternType.TRIPLE);
 
     /** 레이팅이 쓰는 서열표(SRN+ 활성 표 중 id가 가장 작은 것)의 채보별 속성. 표가 없으면 빈 맵. */
     private Map<Long, PatternType> patternsOf() {

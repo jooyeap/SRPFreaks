@@ -45,6 +45,7 @@ describe("막대·라벨 보조 함수", () => {
     expect(bandLabel(5.5, 5.9)).toBe("5.5~5.9");
     expect(bandLabel(6, 6.4)).toBe("6.0~6.4");
     expect(patternValue("SINGLE")).toBe("단일");
+    expect(patternValue("COMPOSITE_SINGLE")).toBe("복합(단일)");
     expect(patternValue("COMPOUND")).toBe("복합");
     expect(patternValue("DOUBLE")).toBe("이중");
     expect(patternValue("TRIPLE")).toBe("삼중");

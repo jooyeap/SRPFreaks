@@ -6,7 +6,7 @@ import type { DifficultyType, InstrumentPart } from "@/lib/types";
  * 레이팅 목록(D53)을 같은 기준에서 속성별·난이도대별로 비교한 값이다. 유저 식별 정보나 개별 달성률은 오지 않는다(평균과 인원 수만).
  * 달성률 평균은 서버가 소수 둘째 자리로 반올림해 보내고, diff는 표시된 두 평균의 차(내 평균 − 같은 티어 평균)다.
  */
-export type WeaknessPattern = "SINGLE" | "COMPOUND" | "DOUBLE" | "TRIPLE";
+export type WeaknessPattern = "SINGLE" | "COMPOSITE_SINGLE" | "COMPOUND" | "DOUBLE" | "TRIPLE";
 
 export interface WeaknessPatternRow {
   pattern: WeaknessPattern;
@@ -80,6 +80,8 @@ export function patternValue(pattern: WeaknessPattern): string {
   switch (pattern) {
     case "SINGLE":
       return "단일";
+    case "COMPOSITE_SINGLE":
+      return "복합(단일)";
     case "COMPOUND":
       return "복합";
     case "DOUBLE":

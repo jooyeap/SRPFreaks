@@ -48,8 +48,6 @@ class PeerStatsAverageMapperTest {
     static final BigDecimal WIDTH = new BigDecimal("0.5");
     static final String SRN_PLUS = NoteOption.SUPER_RANDOM_PLUS.name();
     static final String EXCLUDED = PatternType.EXCLUDED.getLabel();
-    static final String COMPOSITE = PatternType.COMPOSITE_SINGLE.getLabel();
-    static final String COMPOUND = PatternType.COMPOUND.getLabel();
 
     @Container
     @ServiceConnection
@@ -110,7 +108,7 @@ class PeerStatsAverageMapperTest {
     private List<PeerGroupAverage> patterns() {
         em.flush();
         em.clear();
-        return mapper.findPatternAverages(me.getId(), SRN_PLUS, LO, HI, table.getId(), EXCLUDED, COMPOSITE, COMPOUND);
+        return mapper.findPatternAverages(me.getId(), SRN_PLUS, LO, HI, table.getId(), EXCLUDED);
     }
 
     private List<PeerBandAverage> bands() {
@@ -149,17 +147,18 @@ class PeerStatsAverageMapperTest {
     }
 
     @Test
-    void 복합_단일은_복합과_한_묶음으로_센다() {
+    void 복합_단일은_복합과_다른_묶음으로_센다() {
         SongDifficulty compound = chart("7.0", PatternType.COMPOUND);
         SongDifficulty composite = chart("7.0", PatternType.COMPOSITE_SINGLE);
         snapshot(peer(true), "1050.00", compound, "80.00", composite, "90.00");
 
         List<PeerGroupAverage> rows = patterns();
-        assertThat(rows).hasSize(1);
-        assertThat(of(rows, PatternType.COMPOUND).entries()).isEqualTo(2);
-        assertThat(of(rows, PatternType.COMPOUND).users()).isEqualTo(1);   // 한 유저의 두 줄이라 유저 수는 1
-        assertThat(of(rows, PatternType.COMPOUND).avgRate()).isEqualByComparingTo("85.00");
-        assertThat(of(rows, PatternType.COMPOSITE_SINGLE)).isNull();
+        assertThat(rows).hasSize(2);
+        assertThat(of(rows, PatternType.COMPOUND).entries()).isEqualTo(1);
+        assertThat(of(rows, PatternType.COMPOUND).users()).isEqualTo(1);
+        assertThat(of(rows, PatternType.COMPOUND).avgRate()).isEqualByComparingTo("80.00");
+        assertThat(of(rows, PatternType.COMPOSITE_SINGLE).entries()).isEqualTo(1);
+        assertThat(of(rows, PatternType.COMPOSITE_SINGLE).avgRate()).isEqualByComparingTo("90.00");
     }
 
     @Test

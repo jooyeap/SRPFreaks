@@ -637,23 +637,25 @@ class SongChartListServiceTest {
         SongDifficulty c = guitar("c", "9.20");   // 복합
         SongDifficulty d = guitar("d", "9.30");   // 이중
         SongDifficulty e = guitar("e", "9.40");   // 삼중
+        SongDifficulty f = guitar("f", "9.45");   // 복합(단일)
         stubCharts();
         stubBests(7L);
         stubPatterns(a.getId(), PatternType.SINGLE, b.getId(), PatternType.SINGLE, c.getId(), PatternType.COMPOUND,
-                d.getId(), PatternType.DOUBLE, e.getId(), PatternType.TRIPLE);
+                d.getId(), PatternType.DOUBLE, e.getId(), PatternType.TRIPLE, f.getId(), PatternType.COMPOSITE_SINGLE);
 
         ChartFolderListResponse single = foldersByPattern("단일");
         assertThat(single.totalCharts()).isEqualTo(2);
         assertThat(single.folders().get(0).total()).isEqualTo(2);
-        assertThat(foldersByPattern("복합").totalCharts()).isEqualTo(1);
+        assertThat(foldersByPattern("복합").totalCharts()).isEqualTo(1);   // 복합(단일)은 들어가지 않는다
+        assertThat(foldersByPattern("복합(단일)").totalCharts()).isEqualTo(1);
         assertThat(foldersByPattern("이중").totalCharts()).isEqualTo(1);
         assertThat(foldersByPattern("삼중").totalCharts()).isEqualTo(1);
         // 속성을 안 주면 전체
-        assertThat(foldersByPattern(null).totalCharts()).isEqualTo(5);
-        assertThat(foldersByPattern("  ").totalCharts()).isEqualTo(5);
+        assertThat(foldersByPattern(null).totalCharts()).isEqualTo(6);
+        assertThat(foldersByPattern("  ").totalCharts()).isEqualTo(6);
         // 칩 개수: 어떤 속성을 걸어도 같다
         assertThat(single.patternCounts()).containsExactly(
-                java.util.Map.entry("단일", 2), java.util.Map.entry("복합", 1), java.util.Map.entry("이중", 1), java.util.Map.entry("삼중", 1));
+                java.util.Map.entry("단일", 2), java.util.Map.entry("복합(단일)", 1), java.util.Map.entry("복합", 1), java.util.Map.entry("이중", 1), java.util.Map.entry("삼중", 1));
         assertThat(foldersByPattern(null).patternCounts()).isEqualTo(single.patternCounts());
     }
 
@@ -662,16 +664,15 @@ class SongChartListServiceTest {
         SongDifficulty single = guitar("single", "9.00");
         SongDifficulty excluded = guitar("excluded", "9.10");   // 레이팅 제외
         SongDifficulty nullPattern = guitar("null", "9.20");    // 서열표에는 있으나 속성 없음
-        SongDifficulty composite = guitar("composite", "9.30"); // 복합(단일): 칩에 없는 속성
         guitar("not-in-table", "9.40");                         // 서열표에 없음
         stubCharts();
         stubBests(7L);
         stubPatterns(single.getId(), PatternType.SINGLE, excluded.getId(), PatternType.EXCLUDED,
-                nullPattern.getId(), null, composite.getId(), PatternType.COMPOSITE_SINGLE);
+                nullPattern.getId(), null);
 
-        assertThat(foldersByPattern(null).totalCharts()).isEqualTo(5);
-        assertThat(foldersByPattern(null).patternCounts().values()).containsExactly(1, 0, 0, 0);
-        for (String label : List.of("단일", "복합", "이중", "삼중")) {
+        assertThat(foldersByPattern(null).totalCharts()).isEqualTo(4);
+        assertThat(foldersByPattern(null).patternCounts().values()).containsExactly(1, 0, 0, 0, 0);
+        for (String label : List.of("단일", "복합(단일)", "복합", "이중", "삼중")) {
             assertThat(foldersByPattern(label).totalCharts()).isEqualTo(label.equals("단일") ? 1 : 0);
         }
     }
@@ -706,7 +707,7 @@ class SongChartListServiceTest {
     @Test
     void 잘못된_속성값은_400이다() {
         stubCharts();
-        for (String bad : List.of("레이팅 제외", "복합(단일)", "SINGLE", "단일' OR '1'='1", "없는속성")) {
+        for (String bad : List.of("레이팅 제외", "복합 (단일)", "SINGLE", "단일' OR '1'='1", "없는속성")) {
             assertThatThrownBy(() -> foldersByPattern(bad)).isInstanceOf(ApiException.class);
         }
     }

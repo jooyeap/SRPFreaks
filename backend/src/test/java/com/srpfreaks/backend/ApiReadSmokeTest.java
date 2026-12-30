@@ -155,10 +155,12 @@ class ApiReadSmokeTest {
 	@Test
 	void 곡_목록_폴더의_속성_필터와_칩_개수() throws Exception {
 		String all = ok("/api/v1/songs/chart-folders");
-		assertThat(all).contains("\"patternCounts\":{\"단일\":2,\"복합\":2,\"이중\":0,\"삼중\":0}");
+		assertThat(all).contains("\"patternCounts\":{\"단일\":2,\"복합(단일)\":0,\"복합\":2,\"이중\":0,\"삼중\":0}");
 		// 속성 필터: 그 속성의 채보만 세고, 칩 개수는 그대로다. 라벨은 주소에 퍼센트 인코딩해서 보낸다
 		String single = ok("/api/v1/songs/chart-folders?pattern=" + java.net.URLEncoder.encode("단일", java.nio.charset.StandardCharsets.UTF_8));
-		assertThat(single).contains("\"totalCharts\":2").contains("\"patternCounts\":{\"단일\":2,\"복합\":2");
+		assertThat(single).contains("\"totalCharts\":2").contains("\"patternCounts\":{\"단일\":2,\"복합(단일)\":0,\"복합\":2");
+		assertThat(ok("/api/v1/songs/chart-folders?pattern=" + java.net.URLEncoder.encode("복합(단일)", java.nio.charset.StandardCharsets.UTF_8)))
+				.contains("\"totalCharts\":0");
 		assertThat(ok("/api/v1/songs/chart-folders?pattern=" + java.net.URLEncoder.encode("삼중", java.nio.charset.StandardCharsets.UTF_8)))
 				.contains("\"totalCharts\":0");
 		// 칩에 없는 값은 400

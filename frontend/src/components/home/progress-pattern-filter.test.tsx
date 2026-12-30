@@ -102,8 +102,18 @@ describe("홈 진행도 속성 필터", () => {
     expect((await chips()).getByRole("button", { name: "이중 1" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("칩은 단일 → 복합(단일) → 복합 → 이중 → 삼중 순서이고, 전에 저장한 값(복합)은 그대로 복합이다 (D134)", async () => {
+    localStorage.setItem(PROGRESS_PATTERN_KEY, "복합");
+    resetProgressPatternForTest();
+    renderHome();
+    const buttons = (await chips()).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["전체 5", "단일 2", "복합(단일) 0", "복합 1", "이중 1", "삼중 0"]);
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "false", "true", "false", "false"]);
+    expect(buttons[2].querySelector("br")).not.toBeNull(); // 좁은 칸이라 괄호 앞에서 두 줄
+  });
+
   it("저장된 값이 칩에 없는 값이면 전체로 시작한다", async () => {
-    localStorage.setItem(PROGRESS_PATTERN_KEY, "복합(단일)");
+    localStorage.setItem(PROGRESS_PATTERN_KEY, "레이팅 제외");
     resetProgressPatternForTest();
     renderHome();
     expect((await chips()).getByRole("button", { name: "전체 5" })).toHaveAttribute("aria-pressed", "true");

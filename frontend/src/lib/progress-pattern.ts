@@ -4,9 +4,9 @@ import { EMPTY_FILTERS, filterTierGroup } from "@/lib/difficulty-table";
 
 /**
  * 홈 진행도 카드의 속성 필터(D85). `all`은 전체, 나머지는 서버가 쓰는 속성 값 그대로다(서열표 pattern 필터·곡 목록 chart-folders의 pattern과 같다).
- * 속성이 없는 채보(레이팅 제외·NULL·서열표에 없음)와 복합(단일)은 어느 속성 칩에도 들어가지 않고 `all`에만 포함된다.
+ * 속성이 없는 채보(레이팅 제외·NULL·서열표에 없음)는 어느 속성 칩에도 들어가지 않고 `all`에만 포함된다. 순서는 D134.
  */
-export const PROGRESS_PATTERNS = ["all", "단일", "복합", "이중", "삼중"] as const;
+export const PROGRESS_PATTERNS = ["all", "단일", "복합(단일)", "복합", "이중", "삼중"] as const;
 export type ProgressPattern = (typeof PROGRESS_PATTERNS)[number];
 
 /** 속성별 채보 수(칩 숫자). all은 그 탭의 전체 채보 수다. */
@@ -24,7 +24,7 @@ export function patternParam(pattern: ProgressPattern): string | null {
 
 /** 서열표 탭의 칩 숫자: 묶음에 담긴 채보의 속성으로 센다. 전체는 묶음 합계(g.total)다. */
 export function patternCountsOfGroups(groups: readonly TierGroupResponse[]): PatternCounts {
-  const counts: PatternCounts = { all: 0, 단일: 0, 복합: 0, 이중: 0, 삼중: 0 };
+  const counts: PatternCounts = { all: 0, 단일: 0, "복합(단일)": 0, 복합: 0, 이중: 0, 삼중: 0 };
   for (const g of groups) {
     counts.all += g.total;
     for (const e of g.entries) {
@@ -40,7 +40,7 @@ export function patternCountsOfGroups(groups: readonly TierGroupResponse[]): Pat
 /** 곡 목록 탭의 칩 숫자: 서버가 준 속성별 개수 + 전체 채보 수(속성 필터를 걸지 않은 응답 기준). */
 export function patternCountsFromServer(totalCharts: number, byPattern: Readonly<Record<string, number>> | undefined): PatternCounts {
   const pick = (key: string) => byPattern?.[key] ?? 0;
-  return { all: totalCharts, 단일: pick("단일"), 복합: pick("복합"), 이중: pick("이중"), 삼중: pick("삼중") };
+  return { all: totalCharts, 단일: pick("단일"), "복합(단일)": pick("복합(단일)"), 복합: pick("복합"), 이중: pick("이중"), 삼중: pick("삼중") };
 }
 
 /**

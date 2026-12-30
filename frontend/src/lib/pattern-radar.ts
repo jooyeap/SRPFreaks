@@ -1,11 +1,11 @@
 import type { TierGroupResponse } from "@/lib/api-types";
-import { splitByPattern, type FolderPatternKey } from "@/lib/folder-pattern-stats";
+import { FOLDER_PATTERNS, splitByPattern, type FolderPatternKey } from "@/lib/folder-pattern-stats";
 import { polarPoint, type Point } from "@/lib/rival-charts";
 
 /**
  * 마이페이지 통계 탭의 속성별 달성률(D127): 내 기록만으로 속성별 평균·곡 수를 보여 주는 레이더와 줄.
  * 왜 클라이언트에서 계산하나: 서열표 전체 채보(entries)에 속성과 내 기록이 이미 있어서 새 API가 필요 없다.
- * 속성 묶는 규칙은 folder-pattern-stats.ts 한 곳을 그대로 쓴다(이 화면은 아직 네 속성이라 복합(단일)을 복합에 센다).
+ * 속성 묶는 규칙은 folder-pattern-stats.ts 한 곳을 그대로 쓴다(복합(단일)은 복합과 따로 센다, D134).
  * 다른 유저의 값(같은 티어 평균 등)은 어디에도 쓰지 않는다.
  */
 
@@ -17,10 +17,8 @@ export const RADAR_MIN = 60;
 export const RADAR_MAX = 100;
 export const RADAR_TICKS: readonly number[] = [70, 80, 90, 100];
 
-const RADAR_PATTERNS = ["단일", "복합", "이중", "삼중"] as const satisfies readonly FolderPatternKey[];
-
 export interface PatternStat {
-  key: (typeof RADAR_PATTERNS)[number];
+  key: Exclude<FolderPatternKey, "other">;
   /** 기록 있는 채보 수("N곡 플레이") */
   played: number;
   /** 기록 있는 채보만의 평균. 기록이 하나도 없으면 null */
@@ -30,16 +28,15 @@ export interface PatternStat {
 }
 
 /**
- * 서열표 전체 묶음(미정 포함)을 속성 네 개로 나눠 곡 수·평균을 구한다. 항상 네 줄, 고정 순서(단일 → 복합 → 이중 → 삼중).
+ * 서열표 전체 묶음(미정 포함)을 속성 다섯 개로 나눠 곡 수·평균을 구한다. 항상 다섯 줄, 고정 순서(단일 → 복합(단일) → 복합 → 이중 → 삼중).
  * 평균은 기존 계산(regroupEntries의 averageRecorded)이다. 속성 밖(기타)은 이 화면에 넣지 않는다.
  */
 export function patternStats(groups: readonly TierGroupResponse[]): PatternStat[] {
   const base = groups[0];
-  // 폴더 화면은 복합(단일)을 따로 세지만(D134) 이 화면은 네 축 그대로라 여기서만 복합으로 합친다
-  const entries = groups.flatMap((g) => g.entries).map((e) => (e.pattern === "복합(단일)" ? { ...e, pattern: "복합" } : e));
-  // 묶음 하나가 없으면(빈 서열표) 0곡 네 줄을 돌려준다
+  const entries = groups.flatMap((g) => g.entries);
+  // 묶음 하나가 없으면(빈 서열표) 0곡 다섯 줄을 돌려준다
   const parts = base ? splitByPattern({ ...base, entries }) : [];
-  return RADAR_PATTERNS.map((key) => {
+  return FOLDER_PATTERNS.map((key) => {
     const group = parts.find((p) => p.key === key)?.group;
     const played = group?.recorded ?? 0;
     return { key, played, average: group?.averageRecorded ?? null, few: played < FEW_PLAYED_LIMIT };
@@ -72,15 +69,15 @@ export function tickRatio(tick: number): number {
   return radarRatio(tick);
 }
 
-/** 네 축의 각도(도): 맨 위(단일)에서 시계 방향 — 단일 위, 복합 오른쪽, 이중 아래, 삼중 왼쪽. */
-export const RADAR_ANGLES: Readonly<Record<PatternStat["key"], number>> = { 단일: -90, 복합: 0, 이중: 90, 삼중: 180 };
+/** 다섯 축의 각도(도): 맨 위(단일)에서 시계 방향으로 72도씩(오각형, D134). */
+export const RADAR_ANGLES: Readonly<Record<PatternStat["key"], number>> = { 단일: -90, "복합(단일)": -18, 복합: 54, 이중: 126, 삼중: 198 };
 
 export interface RadarGeometry {
   /** 속성별 꼭짓점(기록이 없으면 중심) */
   vertices: { key: PatternStat["key"]; point: Point; hollow: boolean }[];
   /** 내 면(다각형) 좌표 글자 */
   polygon: string;
-  /** 눈금 띠마다 네 점을 이은 다각형 좌표 글자 */
+  /** 눈금 띠마다 다섯 점을 이은 다각형 좌표 글자 */
   rings: { tick: number; points: string }[];
 }
 
