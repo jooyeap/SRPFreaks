@@ -14,6 +14,7 @@ public interface LabeledEnum {
                 return constant;
             }
         }
-        throw new IllegalArgumentException("알 수 없는 값입니다: " + label);
+        // 메시지에 입력 원문(label)을 넣지 않는다. 이 예외는 요청 값에서 올 수 있고 메시지가 로그에 남기 때문이다. 어떤 종류인지만 적는다.
+        throw new IllegalArgumentException("알 수 없는 값입니다: " + type.getSimpleName());
     }
 }

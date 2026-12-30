@@ -51,7 +51,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // 엔티티가 던지는 입력 검증 예외. 라이브러리 내부 메시지가 섞일 수 있어 내용은 응답하지 않고 일반 문구만 준다.
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiError> handleIllegalArgument(IllegalArgumentException e) {
-        log.warn("잘못된 입력: {}", e.getMessage());
+        // 메시지에는 사용자가 보낸 값이 들어 있을 수 있어 로그에 남기지 않는다. 예외 종류와 던진 위치(클래스·메서드)만 남긴다.
+        StackTraceElement origin = e.getStackTrace().length > 0 ? e.getStackTrace()[0] : null;
+        log.warn("잘못된 입력: {} at {}", e.getClass().getSimpleName(),
+                origin == null ? "알 수 없음" : origin.getClassName() + "." + origin.getMethodName());
         return body(ErrorCode.VALIDATION_ERROR);
     }
 
