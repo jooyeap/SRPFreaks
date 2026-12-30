@@ -1,11 +1,11 @@
 import type { TierGroupResponse } from "@/lib/api-types";
-import { FOLDER_PATTERNS, splitByPattern, type FolderPatternKey } from "@/lib/folder-pattern-stats";
+import { splitByPattern, type FolderPatternKey } from "@/lib/folder-pattern-stats";
 import { polarPoint, type Point } from "@/lib/rival-charts";
 
 /**
  * 마이페이지 통계 탭의 속성별 달성률(D127): 내 기록만으로 속성별 평균·곡 수를 보여 주는 레이더와 줄.
  * 왜 클라이언트에서 계산하나: 서열표 전체 채보(entries)에 속성과 내 기록이 이미 있어서 새 API가 필요 없다.
- * 속성 묶는 규칙은 folder-pattern-stats.ts 한 곳을 그대로 쓴다(복합(단일)은 복합에 센다, D115).
+ * 속성 묶는 규칙은 folder-pattern-stats.ts 한 곳을 그대로 쓴다(이 화면은 아직 네 속성이라 복합(단일)을 복합에 센다).
  * 다른 유저의 값(같은 티어 평균 등)은 어디에도 쓰지 않는다.
  */
 
@@ -17,8 +17,10 @@ export const RADAR_MIN = 60;
 export const RADAR_MAX = 100;
 export const RADAR_TICKS: readonly number[] = [70, 80, 90, 100];
 
+const RADAR_PATTERNS = ["단일", "복합", "이중", "삼중"] as const satisfies readonly FolderPatternKey[];
+
 export interface PatternStat {
-  key: Exclude<FolderPatternKey, "other">;
+  key: (typeof RADAR_PATTERNS)[number];
   /** 기록 있는 채보 수("N곡 플레이") */
   played: number;
   /** 기록 있는 채보만의 평균. 기록이 하나도 없으면 null */
@@ -33,10 +35,11 @@ export interface PatternStat {
  */
 export function patternStats(groups: readonly TierGroupResponse[]): PatternStat[] {
   const base = groups[0];
-  const entries = groups.flatMap((g) => g.entries);
+  // 폴더 화면은 복합(단일)을 따로 세지만(D134) 이 화면은 네 축 그대로라 여기서만 복합으로 합친다
+  const entries = groups.flatMap((g) => g.entries).map((e) => (e.pattern === "복합(단일)" ? { ...e, pattern: "복합" } : e));
   // 묶음 하나가 없으면(빈 서열표) 0곡 네 줄을 돌려준다
   const parts = base ? splitByPattern({ ...base, entries }) : [];
-  return FOLDER_PATTERNS.map((key) => {
+  return RADAR_PATTERNS.map((key) => {
     const group = parts.find((p) => p.key === key)?.group;
     const played = group?.recorded ?? 0;
     return { key, played, average: group?.averageRecorded ?? null, few: played < FEW_PLAYED_LIMIT };

@@ -52,13 +52,14 @@ describe("hiddenCharts (필터가 숨긴 채보)", () => {
     expect(hiddenCharts(groups, { ...EMPTY_FILTERS, pattern: ["단일"] }, "folder")).toMatchObject({ count: 3, recommend: [] });
   });
 
-  it("속성별 화면은 속성 필터를 무시하고, 열이 없는 `복합(단일)`은 세지 않는다", () => {
+  it("속성별 화면은 속성 필터를 무시하고, `복합(단일)`은 세지만 열이 없는 `레이팅 제외`는 세지 않는다 (D134)", () => {
     const filters = { ...DEFAULT_FILTERS, pattern: ["단일"] };
-    const hidden = hiddenCharts(groups, filters, "pattern");
-    expect(hidden).toEqual({ count: 2, recommend: ["하"], includesUnrated: false, clear: { recommend: [] } });
+    const all = [...groups, group(5.9, [entry("하", "레이팅 제외"), entry("하", null)])];
+    const hidden = hiddenCharts(all, filters, "pattern");
+    expect(hidden).toEqual({ count: 3, recommend: ["하"], includesUnrated: false, clear: { recommend: [] } });
     // 숨긴 수는 필터를 풀었을 때 열 머리의 합이 늘어나는 수와 같다
-    const sum = (f: typeof filters) => Object.values(buildPatternGrid(groups, f).columnTotals).reduce((a, b) => a + b, 0);
-    expect(sum({ ...filters, recommend: [] }) - sum(filters)).toBe(2);
-    expect(hiddenCharts(groups, { ...EMPTY_FILTERS, pattern: ["단일"] }, "pattern")).toBeNull();
+    const sum = (f: typeof filters) => Object.values(buildPatternGrid(all, f).columnTotals).reduce((a, b) => a + b, 0);
+    expect(sum({ ...filters, recommend: [] }) - sum(filters)).toBe(3);
+    expect(hiddenCharts(all, { ...EMPTY_FILTERS, pattern: ["단일"] }, "pattern")).toBeNull();
   });
 });
