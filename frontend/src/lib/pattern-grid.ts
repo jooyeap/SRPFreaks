@@ -7,8 +7,8 @@ import type { StageCounts } from "@/components/table/StageBar";
  * 화면에서 다시 센다(filterTierGroup 재사용, 홈 진행도의 속성 필터 D85와 같은 방식).
  */
 
-/** 열이 되는 속성. `복합(단일)`·`레이팅 제외`·속성 없음은 어느 열에도 세지 않는다(홈 진행도 속성 칩과 같은 규칙, D85). */
-export const GRID_PATTERNS = ["단일", "복합", "이중", "삼중"] as const;
+/** 열이 되는 속성과 그 순서(D134). `레이팅 제외`·속성 없음은 어느 열에도 세지 않는다. */
+export const GRID_PATTERNS = ["단일", "복합(단일)", "복합", "이중", "삼중"] as const;
 export type GridPattern = (typeof GRID_PATTERNS)[number];
 
 /** 주소의 `?pattern=` 값을 열 이름으로. 허용 값(화이트리스트)이 아니면 null(무시한다). 사용자가 주소를 고칠 수 있으므로 문자열 비교만 한다. */
@@ -43,7 +43,7 @@ export interface PatternGrid {
  * 미정 묶음(tier null)과, 걸러진 뒤 채보가 하나도 없는 난이도 행은 만들지 않는다.
  */
 export function buildPatternGrid(groups: readonly TierGroupResponse[], filters: TableFilters): PatternGrid {
-  const columnTotals: Record<GridPattern, number> = { 단일: 0, 복합: 0, 이중: 0, 삼중: 0 };
+  const columnTotals: Record<GridPattern, number> = { 단일: 0, "복합(단일)": 0, 복합: 0, 이중: 0, 삼중: 0 };
   const rows: GridRow[] = [];
   for (const g of groups) {
     if (g.tier === null) continue;

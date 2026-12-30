@@ -155,7 +155,8 @@ export const EMPTY_FILTERS: TableFilters = { part: null, recommend: [], pattern:
 export const DEFAULT_FILTERS: TableFilters = { part: null, recommend: ["상", "중"], pattern: [] };
 
 export const RECOMMEND_OPTIONS = ["상", "중", "하"] as const;
-export const PATTERN_OPTIONS = ["단일", "복합", "이중", "삼중", "복합(단일)"] as const;
+/** 속성 필터의 값. 순서는 속성별 화면의 열과 같다(D134). 주소·기억된 값은 읽을 때 이 순서로 다시 맞추므로 옛 순서로 적힌 주소도 뜻이 같다. */
+export const PATTERN_OPTIONS = ["단일", "복합(단일)", "복합", "이중", "삼중"] as const;
 
 /**
  * 칩을 눌렀을 때의 새 선택 목록. 이미 골랐으면 빼고, 아니면 넣는다.

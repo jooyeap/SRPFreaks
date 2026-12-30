@@ -13,9 +13,9 @@ import { useSeasonMode } from "@/lib/season-mode";
 import { useTranslations } from "next-intl";
 
 /**
- * 폴더 `현황` 탭(D113, 시안 Rules6 D안): 도넛·범례(홈 ProgressDonut 재사용) → 속성별 현황(단일/복합/이중/삼중 각각 곡 수·단계 비율 막대·`기록 n/전체 · 평균`) → 임계 안내.
+ * 폴더 `현황` 탭(D113, 시안 Rules6 D안): 도넛·범례(홈 ProgressDonut 재사용) → 속성별 현황(단일/복합(단일)/복합/이중/삼중 각각 곡 수·단계 비율 막대·`기록 n/전체 · 평균`) → 임계 안내.
  * 모두 서버가 준 묶음(group = 필터를 건 값)에서 화면이 계산한다(서버·API 변경 없음). 속성별 줄의 기록 수를 더하면 도넛의 기록 수와 같다
- * (네 속성 밖의 채보는 `기타` 줄로 센다, lib/folder-pattern-stats.ts). 평균은 `0% 포함/미포함` 토글을 따른다(groupAverage).
+ * (다섯 속성 밖의 채보는 `기타` 줄로 센다, lib/folder-pattern-stats.ts). 평균은 `0% 포함/미포함` 토글을 따른다(groupAverage).
  * 곡이 0개인 속성의 평균은 `–`다(0% 포함이어도 0.00%로 보이지 않게). 임계 안내(FolderThresholdNote)는 필터와 상관없이 이 폴더 전체 채보(rawEntries)로 판정한다(예전 위치와 같다).
  */
 export function FolderDetailPanel({

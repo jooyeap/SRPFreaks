@@ -288,10 +288,10 @@ describe("서열표 폴더 화면: 목록 | 현황 탭 + 한 줄 검색·필터 
     }
     const row = (section: HTMLElement, pattern: string) => section.querySelector(`[data-pattern="${pattern}"]`) as HTMLElement;
 
-    it("단일·복합·이중·삼중·기타 순서로 곡 수와 `기록 n/전체 · 평균`을 보여 준다 (0% 미포함)", async () => {
+    it("단일·복합(단일)·복합·이중·삼중·기타 순서로 곡 수와 `기록 n/전체 · 평균`을 보여 준다 (0% 미포함)", async () => {
       const section = await openDetail();
       const rows = Array.from(section.querySelectorAll("[data-pattern]")).map((el) => el.getAttribute("data-pattern"));
-      expect(rows).toEqual(["단일", "복합", "이중", "삼중", "other"]);
+      expect(rows).toEqual(["단일", "복합(단일)", "복합", "이중", "삼중", "other"]);
       expect(row(section, "단일")).toHaveTextContent("단일 3곡");
       expect(row(section, "단일")).toHaveTextContent("기록 2/3 · 평균 88.00%");
       expect(row(section, "복합")).toHaveTextContent("복합 2곡");
@@ -357,7 +357,7 @@ describe("서열표 폴더 화면: 목록 | 현황 탭 + 한 줄 검색·필터 
 });
 
 describe("splitByPattern", () => {
-  it("네 속성은 0곡이어도 항상 있고, 네 속성 밖(없음·레이팅 제외)은 기타 한 줄로 모이고(복합(단일)은 복합 묶음, D115) 합이 원래 묶음과 같다", () => {
+  it("다섯 속성은 0곡이어도 항상 있고, 그 밖(없음·레이팅 제외)은 기타 한 줄로 모이고(D134) 합이 원래 묶음과 같다", () => {
     const g = groupOf(6.0, [
       entry(1, "a", "단일", { rate: 90, stage: "S+" }),
       entry(2, "b", "레이팅 제외", null),
@@ -365,13 +365,13 @@ describe("splitByPattern", () => {
       entry(4, "d", null, null),
     ]);
     const parts = splitByPattern(g);
-    expect(parts.map((p) => p.key)).toEqual(["단일", "복합", "이중", "삼중", "other"]);
-    expect(parts.map((p) => p.group.total)).toEqual([1, 1, 0, 0, 2]); // 복합(단일) c는 복합 묶음, 기타는 b·d
+    expect(parts.map((p) => p.key)).toEqual(["단일", "복합(단일)", "복합", "이중", "삼중", "other"]);
+    expect(parts.map((p) => p.group.total)).toEqual([1, 1, 0, 0, 0, 2]); // 기타는 b·d
     expect(parts.reduce((acc, p) => acc + p.group.recorded, 0)).toBe(2);
-    expect(parts[1].group.belowS).toBe(1); // 복합 묶음에 합쳐진 B 기록 하나 = S 미만
+    expect(parts[1].group.belowS).toBe(1); // 복합(단일) 묶음의 B 기록 하나 = S 미만
   });
 
   it("기타가 0곡이면 돌려주지 않는다", () => {
-    expect(splitByPattern(groupOf(6.0, [entry(1, "a", "단일", null)])).map((p) => p.key)).toEqual(["단일", "복합", "이중", "삼중"]);
+    expect(splitByPattern(groupOf(6.0, [entry(1, "a", "단일", null)])).map((p) => p.key)).toEqual(["단일", "복합(단일)", "복합", "이중", "삼중"]);
   });
 });

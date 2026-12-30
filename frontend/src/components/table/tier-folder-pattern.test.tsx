@@ -76,6 +76,20 @@ describe("속성별 화면에서 들어온 폴더 상세 (D93)", () => {
     expect(within(bar).getByRole("link", { name: "속성별로 돌아가기" })).toHaveAttribute("href", "/table?view=pattern");
   });
 
+  it("?pattern=복합(단일)이면 그 속성만 보이고 그룹 이름도 복합(단일)이다 (D134)", async () => {
+    groups[0].entries.push(entry(4, "복단곡", "복합(단일)"));
+    try {
+      renderView("복합(단일)");
+      expect(await screen.findByText("기록 0/1")).toBeInTheDocument();
+      expect(screen.getAllByText("복단곡").length).toBeGreaterThan(0);
+      expect(screen.queryByText("복합곡")).toBeNull();
+      expect(within(screen.getByTestId("pattern-from-grid")).getByText("속성: 복합(단일)")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("복합(단일) 1곡");
+    } finally {
+      groups[0].entries.pop();
+    }
+  });
+
   it("`속성별로 돌아가기`는 떠날 때의 보기 상태(쿼리, 보기 방식 포함)로 돌아간다", async () => {
     rememberTableReturn({ query: "rec=all&view=pattern", scrollY: 10, unfolded: false });
     renderView("복합");

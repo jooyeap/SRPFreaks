@@ -28,7 +28,7 @@ export interface HiddenCharts {
  *
  * 속성별 화면은 폴더 화면과 다르게 센다.
  * - 속성 필터를 쓰지 않는다(열이 속성이다).
- * - 열이 없는 채보(`복합(단일)` 등)는 필터를 풀어도 나오지 않으므로 숨긴 수에 넣지 않는다.
+ * - 열이 없는 채보(`레이팅 제외`·속성 없음)는 필터를 풀어도 나오지 않으므로 숨긴 수에 넣지 않는다.
  */
 export function hiddenCharts(groups: readonly TierGroupResponse[], filters: TableFilters, mode: TableViewMode): HiddenCharts | null {
   const byPattern = mode === "pattern";

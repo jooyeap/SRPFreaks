@@ -25,7 +25,7 @@ function TierFolderContent() {
   const params = useParams<{ tier: string }>();
   const searchParams = useSearchParams();
   const { status, user } = useAuth();
-  // 속성별 화면의 칸에서 온 속성 필터(`?pattern=복합`). 허용 값(단일·복합·이중·삼중)이 아니면 무시한다
+  // 속성별 화면의 칸에서 온 속성 필터(`?pattern=복합`). 허용 값(GRID_PATTERNS)이 아니면 무시한다
   const initialPattern = parseGridPattern(searchParams.get("pattern"));
 
   // 옆 폴더에서 필터를 싣고 넘어왔으면(rec·pat·sort·zero) 그 보기 상태를 이어받는다(D99). 허용 값만 읽는다

@@ -53,14 +53,36 @@ function renderGrid(groups = sample(), over: Partial<Parameters<typeof PatternGr
 
 describe("PatternGridView (속성별 화면)", () => {
   beforeEach(() => resetTableReturnForTest());
+  const tiers = () => screen.getAllByRole("rowheader").map((h) => /\d\.\d/.exec(h.textContent ?? "")?.[0]);
 
   it("제목 `폴더 × 속성`과 안내, 열 머리(속성 + 채보 수), 행 머리(기준 난이도)가 있다", () => {
     renderGrid();
     expect(screen.getByRole("heading", { name: "폴더 × 속성" })).toBeInTheDocument();
     expect(screen.getByText("칸을 누르면 그 폴더로 이동")).toBeInTheDocument();
     const heads = screen.getAllByRole("columnheader").map((h) => h.textContent);
-    expect(heads).toEqual(["레이팅 상수 난이도", "단일4", "복합1", "이중1", "삼중0"]);
-    expect(screen.getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["5.9", "5.8"]); // 어려운 순
+    expect(heads).toEqual(["단일4", "복합(단일)0", "복합1", "이중1", "삼중0"]);
+    expect(tiers()).toEqual(["5.9", "5.8"]); // 어려운 순
+    expect(screen.getByRole("rowheader", { name: "레이팅 상수 난이도 5.9" })).toHaveAttribute("scope", "rowgroup");
+  });
+
+  it("칸의 headers가 그 줄의 난이도와 그 열의 속성 이름을 가리킨다 (난이도 줄이 타일 위에 따로 있어도 화면 낭독기가 둘 다 읽는다)", () => {
+    renderGrid();
+    const cell = screen.getByRole("link", { name: /5\.8 이중/ }).closest("td") as HTMLElement;
+    const heads = (cell.getAttribute("headers") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
+    expect(heads).toEqual(["레이팅 상수 난이도 5.8", "이중1"]);
+  });
+
+  it("복합(단일) 칸은 복합과 따로 세고, 누르면 `?pattern=복합(단일)`로 간다 (D134)", () => {
+    renderGrid([group(5.7, [entry("복합(단일)", "S"), entry("복합(단일)", null), entry("복합", "S")])]);
+    const cell = screen.getByRole("link", { name: /5\.7 복합\(단일\)/ });
+    expect(cell).toHaveTextContent("1/2");
+    expect(decodeURIComponent(cell.getAttribute("href") ?? "")).toBe("/table/folder/5.7?pattern=복합(단일)");
+    expect(screen.getByRole("link", { name: /5\.7 복합(?!\()/ })).toHaveTextContent("1/1");
+  });
+
+  it("속성 이름 줄은 위에 붙는다 (sticky, 불투명한 바탕)", () => {
+    renderGrid();
+    for (const head of screen.getAllByRole("columnheader")) expect(head).toHaveClass("sticky", "bg-page");
   });
 
   it("칸 이름은 `격자`가 아니라 `속성별`이고, 어디에도 `격자`라는 말이 없다", () => {
@@ -82,14 +104,14 @@ describe("PatternGridView (속성별 화면)", () => {
     const empty = screen.getByRole("link", { name: /5\.9 복합/ });
     expect(empty).toHaveClass("border-dashed");
     expect(empty).toHaveTextContent("0/1");
-    expect(empty).toHaveTextContent("기록 없음");
+    expect(within(empty).getByText("기록 없음")).toHaveClass("sr-only"); // 읽는 글자만
     const half = screen.getByRole("link", { name: /5\.8 단일/ });
     expect(half).toHaveTextContent("1/2");
     expect(half).not.toHaveClass("border-dashed");
     expect(half.querySelector("[data-stage-bar]")?.className).toContain("h-[3px]"); // 칸 아래 3px 단계 분포 선
     // 5.9의 이중·삼중은 곡이 없다
     expect(screen.queryByRole("link", { name: /5\.9 이중/ })).toBeNull();
-    expect(screen.getAllByText("–")).toHaveLength(4); // 5.9 이중·삼중 + 5.8 복합·삼중
+    expect(screen.getAllByText("–")).toHaveLength(6); // 5.9 복합(단일)·이중·삼중 + 5.8 복합(단일)·복합·삼중
     expect(screen.getByText(/5\.9 이중 곡 없음/)).toHaveClass("sr-only");
   });
 
@@ -120,22 +142,19 @@ describe("PatternGridView (속성별 화면)", () => {
     expect(within(mixed).getByText("완료")).toHaveClass("sr-only");
   });
 
-  it("내 평균 폴더는 행 숫자만 굵고 크게 하고, 눈에 보이는 `내 평균` 글자는 없다 (읽는 글자만)", () => {
+  it("내 평균 폴더의 난이도 줄은 숫자가 크고 `내 평균`이 붙는다 (다른 줄에는 없다)", () => {
     renderGrid(sample(), { average: 5.8 });
-    const rows = screen.getAllByRole("rowheader");
-    const avg = rows.find((r) => r.textContent?.startsWith("5.8"))!;
-    const other = rows.find((r) => r.textContent?.startsWith("5.9"))!;
-    expect(avg).toHaveClass("font-bold", "text-lg");
-    expect(other).not.toHaveClass("text-lg");
-    expect(within(avg).getByText(/내 평균 난이도/)).toHaveClass("sr-only");
-    const visible = [...document.body.querySelectorAll("*")].filter((el) => !el.classList.contains("sr-only") && el.children.length === 0 && /내 평균/.test(el.textContent ?? ""));
-    expect(visible).toHaveLength(0);
-    expect(document.querySelector("tr[data-average='true']")).toBe(avg.closest("tr"));
+    const [other, avg] = screen.getAllByRole("rowheader");
+    expect(avg).toHaveTextContent("5.8내 평균");
+    expect(avg.querySelector(".text-\\[15px\\]")).not.toBeNull();
+    expect(other).not.toHaveTextContent("내 평균");
+    expect(other.querySelector(".text-\\[13px\\]")).not.toBeNull();
+    expect(document.querySelector("tbody[data-average='true']")).toBe(avg.closest("tbody"));
   });
 
   it("쉬운 순이면 행이 낮은 난이도부터 나온다", () => {
     renderGrid(sample(), { order: "easy" });
-    expect(screen.getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["5.8", "5.9"]);
+    expect(tiers()).toEqual(["5.8", "5.9"]);
   });
 
   it("색은 CSS 변수만 쓴다: 클래스·style에 색 값(#, rgb)이 없다", () => {
@@ -199,7 +218,7 @@ describe("서열표 `폴더 | 속성별` 전환 (D93)", () => {
 
   it("추천 필터가 숨긴 채보를 폴더 화면과 같은 줄로 알리고, `모두 보기`는 추천 필터만 푼다", async () => {
     const low = { ...entry("복합", null), recommend: "하" };
-    const noColumn = { ...entry("복합(단일)", null), recommend: "하" }; // 열이 없어 필터를 풀어도 나오지 않는다
+    const noColumn = { ...entry("레이팅 제외", null), recommend: "하" }; // 열이 없어 필터를 풀어도 나오지 않는다
     fetchMock.mockImplementation((input) => {
       const url = String(input);
       if (url.includes("/skills/me/play-level")) return Promise.resolve(json({ status: "NEW_PLAYER", tier: null }));

@@ -19,7 +19,7 @@ export function filterSummary(filters: TableFilters, includeZero: boolean, t: Tr
   return `${picked.length > 0 ? picked.join(" · ") : t("Songs.all")} · ${average}`;
 }
 
-/** 단일이 아닌 속성(복합·이중·삼중). `단일 외`를 고르면 처음에는 셋 다 켜진다. */
+/** 단일이 아닌 속성(복합(단일)·복합·이중·삼중). `단일 외`를 고르면 처음에는 모두 켜진다. */
 const NOT_SINGLE: readonly string[] = PATTERN_OPTIONS.filter((v) => v !== "단일");
 
 type PatternMode = "single" | "notSingle";
@@ -34,7 +34,7 @@ export function patternMode(pattern: readonly string[]): PatternMode | null {
 /**
  * 서열표 필터(추천 여러 개 / 속성). 서열표 본문과 묶음 화면이 함께 쓴다.
  * 파트는 2026-10-31에 뺐다(서열표는 기준 난이도로 묶여 파트 구분의 의미가 적고, 채보 배지에 Guitar/Bass가 그대로 보인다).
- * 속성은 레이팅 두 목록과 같은 나눔인 `전체 / 단일 / 단일 외` 중 하나를 고르고, `단일 외`일 때만 복합·이중·삼중을 세부로 고른다.
+ * 속성은 레이팅 두 목록과 같은 나눔인 `전체 / 단일 / 단일 외` 중 하나를 고르고, `단일 외`일 때만 복합(단일)·복합·이중·삼중을 세부로 고른다.
  * 값을 직접 바꾸지 않고 바뀐 부분(patch)만 부모에게 알린다.
  */
 export function TableFilterPanel({
