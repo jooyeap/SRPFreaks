@@ -50,15 +50,15 @@ export function PatternGridView({
   return (
     <section aria-labelledby="pattern-grid-title" className="flex flex-col">
       {/* 노치가 있는 화면: 속성 이름 줄은 상태 표시줄 아래에 붙으므로, 그 위(상태 표시줄 자리)로 타일이 비치지 않게 막는 판(표와 같은 폭). 자리를 차지하지 않고 노치가 없으면 높이가 0이다 */}
-      <div aria-hidden="true" className="sticky top-[var(--top-banner-h,0px)] z-[19] -mx-3 -mb-[env(safe-area-inset-top)] h-[env(safe-area-inset-top)] bg-page sm:-mx-[3px]" />
+      <div aria-hidden="true" className="sticky top-[var(--top-banner-h,0px)] z-[19] -mx-0.5 -mb-[env(safe-area-inset-top)] h-[env(safe-area-inset-top)] bg-page sm:-mx-[3px]" />
       <div className="relative z-20 flex items-baseline justify-between gap-2">
         <h2 id="pattern-grid-title" className="text-base font-bold text-fg">
           {t("gridTitle")}
         </h2>
         <p className="break-keep text-right text-xs text-fg-dim">{t("gridHint")}</p>
       </div>
-      {/* 640px 미만은 표만 화면 끝에서 6px까지 넓힌다(바깥 여백 16px − 12px + 칸 안쪽 2px) */}
-      <table aria-labelledby="pattern-grid-title" className="-mx-3 w-[calc(100%+24px)] table-fixed border-separate border-spacing-0 sm:-mx-[3px] sm:w-[calc(100%+6px)]">
+      {/* 표를 칸 안쪽 여백(2px, 640px부터 3px)만큼만 넓혀 타일의 양 끝이 위쪽 카드와 같은 줄(화면 끝에서 16px)에 온다 */}
+      <table aria-labelledby="pattern-grid-title" className="-mx-0.5 w-[calc(100%+4px)] table-fixed border-separate border-spacing-0 sm:-mx-[3px] sm:w-[calc(100%+6px)]">
         <thead>
           <tr>
             {GRID_PATTERNS.map((p) => (
@@ -157,8 +157,8 @@ function Cell({ cell, href, label, returnQuery }: { cell: GridCell; href: string
           ✓
         </span>
       ) : null}
-      {/* 19px. 360px보다 좁은 화면에서만 폭에 맞춰 줄인다(320px에서 약 17px, 15px 아래로는 내려가지 않는다) */}
-      <span className={`whitespace-nowrap font-num text-[clamp(15px,5.3vw,19px)] font-bold leading-5 ${stage ? "stage-text" : cell.recorded === 0 ? "text-fg-dim" : "text-fg"}`}>
+      {/* 최대 17px(폭 378px부터). 좁은 화면은 두 자리/두 자리 숫자가 칸에 꽉 차지 않게 폭에 맞춰 줄인다(360px에서 약 16px, 14px 아래로는 내려가지 않는다) */}
+      <span className={`whitespace-nowrap font-num text-[clamp(14px,4.5vw,17px)] font-bold leading-5 ${stage ? "stage-text" : cell.recorded === 0 ? "text-fg-dim" : "text-fg"}`}>
         {cell.recorded}/{cell.total}
       </span>
       {cell.recorded === 0 ? <span className="sr-only"> {t("gridNoRecord")}</span> : null}
