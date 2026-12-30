@@ -157,8 +157,8 @@ function Cell({ cell, href, label, returnQuery }: { cell: GridCell; href: string
           ✓
         </span>
       ) : null}
-      {/* 최대 19px(폭 388px부터). 좁은 화면은 두 자리/두 자리 숫자가 칸에 꽉 차지 않게 폭에 맞춰 줄인다(360px에서 약 17.6px, 15px 아래로는 내려가지 않는다) */}
-      <span className={`whitespace-nowrap font-num text-[clamp(15px,4.9vw,19px)] font-bold leading-5 ${stage ? "stage-text" : cell.recorded === 0 ? "text-fg-dim" : "text-fg"}`}>
+      {/* 최대 17px(폭 378px부터). 좁은 화면은 두 자리/두 자리 숫자가 칸에 꽉 차지 않게 폭에 맞춰 줄인다(360px에서 약 16px, 14px 아래로는 내려가지 않는다) */}
+      <span className={`whitespace-nowrap font-num text-[clamp(14px,4.5vw,17px)] font-bold leading-5 ${stage ? "stage-text" : cell.recorded === 0 ? "text-fg-dim" : "text-fg"}`}>
         {cell.recorded}/{cell.total}
       </span>
       {cell.recorded === 0 ? <span className="sr-only"> {t("gridNoRecord")}</span> : null}
