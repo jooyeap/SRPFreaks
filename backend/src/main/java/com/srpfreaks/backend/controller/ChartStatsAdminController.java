@@ -45,7 +45,7 @@ public class ChartStatsAdminController {
 
     /**
      * 곡 목록(D122): 편차·인기·미정을 필터 + 정렬로 합친 목록. 모든 값은 화이트리스트로 검사하고 밖의 값은 400이다(숫자도 문자열로 받아 서비스가 검사한다).
-     * q = 곡 검색어, part = guitar|bass, difficulty = BAS|ADV|EXT|MAS(여러 개), pattern = 단일|복합|이중|삼중(여러 개), tier = all|set|undecided,
+     * q = 곡 검색어, part = guitar|bass, difficulty = BAS|ADV|EXT|MAS(여러 개), pattern = 단일|복합(단일)|복합|이중|삼중(여러 개), tier = all|set|undecided,
      * tierMin·tierMax = 기준 난이도 구간, minPlayers = 기본 3(0이면 소표본 포함), basis = all|pattern|part(D121),
      * sort = deviation|avg|players|records|recent7, dir = desc|asc(기본 desc). 페이지 기본·최대 50.
      */

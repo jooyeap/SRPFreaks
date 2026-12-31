@@ -55,7 +55,7 @@ export const LIST_SORTS: readonly ListSort[] = ["deviation", "avg", "players", "
 export const LIST_PARTS: readonly ListPart[] = ["guitar", "bass"];
 export const LIST_DIFFICULTIES: readonly ListDifficulty[] = ["BAS", "ADV", "EXT", "MAS"];
 /** 서버(ChartStatsListService)가 받는 값과 같아야 한다. 그 밖의 값은 400이라 속성별 화면의 열(GRID_PATTERNS)과 따로 둔다(D134) */
-export const LIST_PATTERNS: readonly GridPattern[] = ["단일", "복합", "이중", "삼중"];
+export const LIST_PATTERNS: readonly GridPattern[] = ["단일", "복합(단일)", "복합", "이중", "삼중"];
 export const LIST_TIERS: readonly ListTier[] = ["all", "set", "undecided"];
 export const LIST_BASES: readonly DeviationBasis[] = ["all", "pattern", "part"];
 export const LIST_PAGE_SIZE = 50;

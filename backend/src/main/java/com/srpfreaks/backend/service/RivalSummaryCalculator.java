@@ -39,9 +39,9 @@ public final class RivalSummaryCalculator {
     /** 접전 기준(%p). |달성률 차| <= 이 값이면 접전이고 경계(정확히 1.00)도 접전이다. 설정 행을 만들지 않는다. */
     public static final BigDecimal CLOSE_MARGIN = new BigDecimal("1.00");
 
-    /** 속성별 줄의 고정 순서. 공유 곡이 없는 속성도 0으로 항상 내려가 화면 배치가 흔들리지 않는다. */
+    /** 속성별 줄의 고정 순서(다른 속성별 화면과 같다, D134). 공유 곡이 없는 속성도 0으로 항상 내려가 화면 배치가 흔들리지 않는다. */
     public static final List<PatternType> PATTERN_ORDER = List.of(
-            PatternType.SINGLE, PatternType.COMPOUND, PatternType.COMPOSITE_SINGLE, PatternType.DOUBLE, PatternType.TRIPLE);
+            PatternType.SINGLE, PatternType.COMPOSITE_SINGLE, PatternType.COMPOUND, PatternType.DOUBLE, PatternType.TRIPLE);
 
     /**
      * 곡 목록 필터(화이트리스트). 달성률 차 기준: LOSE = 차 < 0, CLOSE = |차| <= CLOSE_MARGIN, WIN = 차 > 0.

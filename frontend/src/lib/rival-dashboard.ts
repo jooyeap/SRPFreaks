@@ -17,7 +17,7 @@ import type {
  */
 
 /** 서버가 허용하는 속성 키(상세 주소의 마지막 조각). 허용 밖의 값은 서버가 400을 주므로 화면에서 먼저 거른다. */
-export const PATTERN_KEYS: readonly RivalPatternKey[] = ["SINGLE", "COMPOUND", "COMPOSITE_SINGLE", "DOUBLE", "TRIPLE"];
+export const PATTERN_KEYS: readonly RivalPatternKey[] = ["SINGLE", "COMPOSITE_SINGLE", "COMPOUND", "DOUBLE", "TRIPLE"];
 
 export function isPatternKey(value: string): value is RivalPatternKey {
   return (PATTERN_KEYS as readonly string[]).includes(value);
