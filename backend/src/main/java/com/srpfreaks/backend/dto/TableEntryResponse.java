@@ -26,4 +26,10 @@ public record TableEntryResponse(Long entryId, Long songDifficultyId, Long songI
                 e.getRecommend() == null ? null : e.getRecommend().getLabel(), e.isRecommendUncertain(),
                 e.getPatternType() == null ? null : e.getPatternType().getLabel(), e.isPatternUncertain(), e.isRatingEnabled(), mine);
     }
+
+    /** 속성만 바꾼 같은 줄(다음 시즌 서열표, D135). */
+    public TableEntryResponse withPattern(String pattern) {
+        return new TableEntryResponse(entryId, songDifficultyId, songId, title, addedVersion, part, difficulty, level, tierUncertain,
+                recommend, recommendUncertain, pattern, patternUncertain, ratingEnabled, mine);
+    }
 }

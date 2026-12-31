@@ -17,15 +17,15 @@ import { TierTileGrid, type TierTile } from "@/components/table/TierTileGrid";
 import { ApiError } from "@/lib/api";
 import { tableNameLabel } from "@/lib/chart-labels";
 import {
-  allGroupsKey,
   decidedGroups,
-  fetchAllTierGroups,
   fetchDifficultyTables,
   filterTierGroup,
   pickRatingTable,
   tableKeys,
   type TableFilters,
 } from "@/lib/difficulty-table";
+import { useSeasonMode } from "@/lib/season-mode";
+import { tierGroupsOptions } from "@/lib/season-table";
 import { fetchMyPlayLevel, skillKeys } from "@/lib/rating";
 import { changedFilterCount, DEFAULT_VIEW_STATE, viewStateToQuery, type TableViewState } from "@/lib/table-view-state";
 import { hiddenCharts } from "@/lib/table-hidden";
@@ -102,6 +102,7 @@ export function DifficultyTableView({
   }, []);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const loggedIn = isLoggedInViewer(userId);
+  const seasonOn = useSeasonMode();
 
   const tables = useQuery({
     queryKey: tableKeys.list,
@@ -111,11 +112,7 @@ export function DifficultyTableView({
   const table = tables.data ?? null;
 
   // 서열표 전체 묶음. 홈·곡 상세·폴더 화면과 같은 키라 캐시를 함께 쓴다
-  const allGroups = useQuery({
-    queryKey: allGroupsKey(userId, table?.id ?? 0),
-    queryFn: ({ signal }) => fetchAllTierGroups(table?.id ?? 0, signal),
-    enabled: table !== null,
-  });
+  const allGroups = useQuery(tierGroupsOptions(seasonOn, userId, table?.id ?? null));
 
   // 내 평균 난이도(홈 진행도 카드와 같은 키). 비로그인은 부르지 않는다. 실패하면 평균 없이 그린다
   const playLevel = useQuery({

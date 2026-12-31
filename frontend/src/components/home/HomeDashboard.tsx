@@ -14,14 +14,13 @@ import { RatingSummary } from "@/components/rating/RatingSummary";
 import { SeasonRatingSummary } from "@/components/season/SeasonRatingSummary";
 import { HomeSnapshotLine } from "@/components/home/HomeSnapshotLine";
 import {
-  allGroupsKey,
-  fetchAllTierGroups,
   fetchDifficultyTables,
   pickRatingTable,
   tableKeys,
   decidedGroups,
   tableProgress,
 } from "@/lib/difficulty-table";
+import { tierGroupsOptions } from "@/lib/season-table";
 import {
   groupsForPattern,
   patternCountsOfGroups,
@@ -75,11 +74,7 @@ export function HomeDashboard({ userId, name }: { userId: number; name: string }
     select: pickRatingTable,
   });
   const tableId = tables.data?.id ?? null;
-  const groups = useQuery({
-    queryKey: allGroupsKey(userId, tableId ?? 0),
-    queryFn: ({ signal }) => fetchAllTierGroups(tableId ?? 0, signal),
-    enabled: tableId !== null,
-  });
+  const groups = useQuery(tierGroupsOptions(seasonOn, userId, tableId));
   // 속성 필터(D85): 이 기기에서 고른 속성(단일 등)을 기억한다. 서열표 화면의 필터와는 따로다.
   // 이미 받은 묶음(채보별 속성·기록 포함)을 화면에서 다시 센다.
   // 칩 숫자는 항상 필터 없는 서열표 전체 묶음에서 읽어서 칩을 눌러도 숫자가 흔들리지 않는다.

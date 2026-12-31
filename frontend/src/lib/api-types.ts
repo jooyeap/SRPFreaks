@@ -83,6 +83,8 @@ export interface TableEntryResponse {
   /** 레이팅 반영 스위치(D28). 꺼져 있으면 기준 난이도·속성이 있어도 레이팅에서 빠진다. */
   ratingEnabled: boolean;
   mine: MyRecord | null;
+  /** 다음 시즌 모드(D135)에서만: 난이도나 속성이 바뀌는 채보의 지금 값. 지금 서열표의 응답에는 없다 */
+  now?: { tier: number | null; pattern: string | null };
 }
 
 /**
@@ -105,6 +107,8 @@ export interface TierGroupResponse {
   /** 기록 없는 채보를 0%로 넣은 평균 */
   averageWithZero: number;
   entries: TableEntryResponse[];
+  /** 다음 시즌 모드(D135)에서만: 이 난이도로 들어오고 나가는 채보 수 */
+  seasonMoves?: { incoming: number; outgoing: number };
 }
 
 // ---- 레이팅 (백엔드 SkillResponse / SkillEntryResponse) --------------------------------------

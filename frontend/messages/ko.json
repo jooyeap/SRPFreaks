@@ -2630,6 +2630,11 @@
     "close": "닫기"
   },
   "NextSeasonChanges": {
+    "patternChip": "속성 변경",
+    "movesBoth": "다음 시즌에 <n>{incoming}</n>개 들어오고 <n>{outgoing}</n>개 나갑니다",
+    "movesIn": "다음 시즌에 <n>{incoming}</n>개 들어옵니다",
+    "movesOut": "다음 시즌에 <n>{outgoing}</n>개 나갑니다",
+    "movesView": "보기",
     "view": "변경",
     "lead": "다음 시즌에 바뀔 예정인 채보입니다. 시즌이 시작되기 전까지 달라질 수 있습니다.",
     "add": "+ 채보 추가",
