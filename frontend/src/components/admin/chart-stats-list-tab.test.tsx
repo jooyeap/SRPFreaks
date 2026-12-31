@@ -193,6 +193,7 @@ describe("ChartStatsListTab (곡 목록, D122)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "MAS" }));
     fireEvent.click(screen.getByRole("button", { name: "EXT" }));
+    expect(["단일", "복합(단일)", "복합", "이중", "삼중"].map((name) => screen.getByRole("button", { name }))).toHaveLength(5);
     fireEvent.click(screen.getByRole("button", { name: "단일" }));
 
     await waitFor(() => expect(apiUrls().some((u) => u.searchParams.get("difficulty") === "EXT,MAS" && u.searchParams.get("pattern") === "단일")).toBe(true));

@@ -40,10 +40,10 @@ describe("곡 목록 주소 쿼리 (D122)", () => {
   });
 
   it("허용 밖의 값은 그 항목만 기본값으로 둔다", () => {
-    const state = parse("part=drums&difficulty=XXX,MAS&pattern=레이팅 제외,삼중&tier=none&sort=name&dir=up&basis=x&minPlayers=9&tierMin=6.05&tierMax=abc");
+    const state = parse("part=drums&difficulty=XXX,MAS&pattern=레이팅 제외,삼중,복합(단일)&tier=none&sort=name&dir=up&basis=x&minPlayers=9&tierMin=6.05&tierMax=abc");
     expect(state.part).toBeNull();
     expect(state.difficulty).toEqual(["MAS"]);
-    expect(state.pattern).toEqual(["삼중"]);
+    expect(state.pattern).toEqual(["복합(단일)", "삼중"]);
     expect(state.tier).toBe("all");
     expect(state.sort).toBe("deviation");
     expect(state.dir).toBe("desc");

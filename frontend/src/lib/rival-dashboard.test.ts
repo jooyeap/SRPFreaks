@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RivalDetailRow, RivalPatternSummary } from "@/lib/api-types";
 import {
+  PATTERN_KEYS,
   barMax,
   barPercent,
   detailFilterParam,
@@ -28,8 +29,8 @@ function row(id: number, rateDiff: number, scoreDiff = 0): RivalDetailRow {
 
 const patterns = [
   pattern("SINGLE", { wins: 6, ties: 1, losses: 2, scoreDiffSum: 30.5, closeCount: 2, sharedCount: 9, rateDiffAvg: 1.8 }),
-  pattern("COMPOUND", { wins: 1, losses: 0, scoreDiffSum: 4, closeCount: 5, sharedCount: 6, rateDiffAvg: 0.5 }),
   pattern("COMPOSITE_SINGLE", { wins: 4, ties: 1, losses: 5, scoreDiffSum: -18, closeCount: 2, sharedCount: 10, rateDiffAvg: -0.4 }),
+  pattern("COMPOUND", { wins: 1, losses: 0, scoreDiffSum: 4, closeCount: 5, sharedCount: 6, rateDiffAvg: 0.5 }),
   pattern("DOUBLE"),
   pattern("TRIPLE", { wins: 0, ties: 2, losses: 3, scoreDiffSum: -42.67, closeCount: 0, sharedCount: 5, rateDiffAvg: -3.2 }),
 ];
@@ -61,6 +62,11 @@ describe("tabPatterns (평균 달성률 차 기준, D67 개정)", () => {
   it("접전 탭은 접전 곡이 있는 속성을 접전 곡 많은 순으로 담고, 같은 값이면 서버 순서를 지킨다", () => {
     // COMPOUND 5 → SINGLE 2 = COMPOSITE_SINGLE 2 (서버 순서: SINGLE이 먼저)
     expect(tabPatterns(patterns, "close").map((p) => p.key)).toEqual(["COMPOUND", "SINGLE", "COMPOSITE_SINGLE"]);
+  });
+  it("평균 달성률 차가 같으면 고정 순서에서 앞선 속성(복합(단일))이 먼저다 (D134)", () => {
+    const tie = PATTERN_KEYS.map((key) => pattern(key, key === "SINGLE" ? {} : { sharedCount: 3, rateDiffAvg: 1.2, closeCount: 1 }));
+    expect(tabPatterns(tie, "strong").map((p) => p.key)).toEqual(["COMPOSITE_SINGLE", "COMPOUND", "DOUBLE", "TRIPLE"]);
+    expect(topPattern(tie, "close")?.key).toBe("COMPOSITE_SINGLE");
   });
   it("평균 달성률 차가 0.0이거나 곡이 없는 속성은 우세·열세에 들지 않는다(0곡·±0.0%)", () => {
     const zero = [pattern("SINGLE"), pattern("DOUBLE", { ties: 3, sharedCount: 3, rateDiffAvg: 0 })];

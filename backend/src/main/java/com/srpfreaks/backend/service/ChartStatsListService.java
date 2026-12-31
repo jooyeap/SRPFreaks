@@ -78,8 +78,8 @@ public class ChartStatsListService {
     public static final Map<String, InstrumentPart> PARTS = Map.of("guitar", InstrumentPart.GUITAR, "bass", InstrumentPart.BASS);
     public static final Map<String, DifficultyType> DIFFICULTIES = Map.of(
             "BAS", DifficultyType.BASIC, "ADV", DifficultyType.ADVANCED, "EXT", DifficultyType.EXTREME, "MAS", DifficultyType.MASTER);
-    public static final Set<String> PATTERNS = Set.of(PatternType.SINGLE.getLabel(), PatternType.COMPOUND.getLabel(),
-            PatternType.DOUBLE.getLabel(), PatternType.TRIPLE.getLabel());
+    public static final Set<String> PATTERNS = Set.of(PatternType.SINGLE.getLabel(), PatternType.COMPOSITE_SINGLE.getLabel(),
+            PatternType.COMPOUND.getLabel(), PatternType.DOUBLE.getLabel(), PatternType.TRIPLE.getLabel());
     private static final BigDecimal MAX_TIER = new BigDecimal("99.9");
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 

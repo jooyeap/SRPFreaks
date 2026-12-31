@@ -125,9 +125,12 @@ class RivalSummaryCalculatorTest {
         assertThat(r.totals().sharedCount()).isZero();
         assertThat(r.totals().scoreDiffSum()).isEqualByComparingTo("0.00");
         assertThat(r.patterns()).extracting(RivalSummaryResponse.PatternSummary::key)
-                .containsExactly("SINGLE", "COMPOUND", "COMPOSITE_SINGLE", "DOUBLE", "TRIPLE");
+                .containsExactly("SINGLE", "COMPOSITE_SINGLE", "COMPOUND", "DOUBLE", "TRIPLE");
         assertThat(r.patterns()).extracting(RivalSummaryResponse.PatternSummary::pattern)
-                .containsExactly("단일", "복합", "복합(단일)", "이중", "삼중");
+                .containsExactly("단일", "복합(단일)", "복합", "이중", "삼중");
+        // 레이더 꼭짓점과 분포 줄도 같은 순서를 쓴다
+        assertThat(r.distribution()).extracting(RivalSummaryResponse.PatternDiffs::key)
+                .containsExactly("SINGLE", "COMPOSITE_SINGLE", "COMPOUND", "DOUBLE", "TRIPLE");
         assertThat(r.patterns()).allSatisfy(p -> assertThat(p.sharedCount()).isZero());
         assertThat(r.tiers()).isEmpty();
         assertThat(r.distribution()).hasSize(5).allSatisfy(p -> assertThat(p.diffs()).isEmpty());

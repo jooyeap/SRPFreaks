@@ -286,6 +286,19 @@ class ChartStatsListServiceTest {
     }
 
     @Test
+    void 복합_단일은_복합과_따로_고른다() {
+        rows(
+                row(1, "6.0", "GUITAR", "MASTER", "복합", 3, "285", null, 5, 2),
+                row(2, "6.0", "GUITAR", "MASTER", "복합(단일)", 3, "240", null, 9, 0),
+                row(3, "6.0", "GUITAR", "MASTER", "단일", 3, "270", null, 7, 4));
+
+        assertThat(ids(filter(null, null, List.of("복합(단일)"), null, null, null, null, null))).containsExactly(2L);
+        assertThat(ids(filter(null, null, List.of("복합"), null, null, null, null, null))).containsExactly(1L);
+        assertThat(ids(filter(null, null, List.of("복합", "복합(단일)"), null, null, null, null, null)))
+                .containsExactlyInAnyOrder(1L, 2L);
+    }
+
+    @Test
     void 서열표_기준_난이도_전체_있음_미정과_구간() {
         sample();
 

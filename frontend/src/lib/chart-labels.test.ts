@@ -24,7 +24,7 @@ describe("patternLabel 복합(단일) (D62)", () => {
 
   it("서열표 필터 칩과 관리자 선택지에 복합(단일)이 있다", () => {
     expect(PATTERN_OPTIONS).toContain("복합(단일)");
-    expect(PATTERN_CHOICES).toContain("복합(단일)");
+    expect(PATTERN_CHOICES).toEqual(["단일", "복합(단일)", "복합", "이중", "삼중", "레이팅 제외"]);
     expect(PATTERN_OPTIONS.filter((v) => v !== "단일")).toContain("복합(단일)");
   });
 });
