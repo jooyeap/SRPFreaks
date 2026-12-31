@@ -90,6 +90,8 @@ describe("시험 기능 조건과 문구", () => {
     expect(actionLabel("TESTER_GRANT", koT)).toBe("테스터 지정");
     expect(actionLabel("TESTER_REVOKE", jaT)).toBe("テスターの解除");
     expect(actionKind("TESTER_GRANT")).toBe("users");
+    expect(actionLabel("NEXT_SEASON_CHANGE_SAVE", koT)).toBe("다음 시즌 변경 저장");
+    expect(actionKind("NEXT_SEASON_CHANGE_CANCEL")).toBe("table");
     expect(koT("NextSeason.lead")).toBe("테스터에게만 보이는 시험 화면입니다. 지금 레이팅에는 반영되지 않습니다.");
     expect(jaT("NextSeason.lead")).toBe("テスターだけに表示される試験画面です。今のレーティングには反映されません。");
     expect(jaT("Nav.testFeatures")).toBe("試験機能");

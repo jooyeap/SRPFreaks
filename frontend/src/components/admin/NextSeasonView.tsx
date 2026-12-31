@@ -415,7 +415,7 @@ function Row({ item, rank, rules, chartCount }: { item: NextSeasonItem; rank: nu
             </span>
           </p>
           <StageRatePill stage={item.stage} rate={item.achievementRate} align="end" />
-          <p className="whitespace-nowrap text-xs text-fg-sub">{t.rich("diff", { n: num, value: formatSigned(item.diff) })}</p>
+          <p className="whitespace-nowrap text-xs text-fg-sub">{t.rich("diff", { n: num, value: item.diff === null ? "–" : formatSigned(item.diff) })}</p>
         </div>
         <Chevron open={open} className="max-[359px]:hidden" />
       </div>
@@ -448,7 +448,9 @@ function Breakdown({ item, rules }: { item: NextSeasonItem; rules: NextSeasonRul
     },
     { key: "over", label: t("over", { cap: rules.capRate, rate: item.overRate.toFixed(2), multiplier: rules.overMultiplier }), value: formatSigned(item.over) },
     { key: "reward", label: t("reward", { items: rewards }), value: formatSigned(item.reward) },
-    { key: "current", label: t("currentScaled", { score: formatScore(item.currentScore), percent: rules.comparePercent }), value: formatScore(item.currentScaled) },
+    item.currentScore === null || item.currentScaled === null
+      ? { key: "current", label: t("currentNotRated"), value: "–" }
+      : { key: "current", label: t("currentScaled", { score: formatScore(item.currentScore), percent: rules.comparePercent }), value: formatScore(item.currentScaled) },
   ];
   return (
     <div className="px-3 pb-2 max-[359px]:px-2">

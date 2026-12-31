@@ -144,6 +144,17 @@ describe("NextSeasonView (D131)", () => {
     expect(screen.getAllByText("새로 포함")).toHaveLength(1);
   });
 
+  it("지금은 레이팅 대상이 아니던 채보는 견줄 점수가 없어 `–`이고 이유를 알린다 (D135)", async () => {
+    const data = response();
+    data.groups[0].items = [item({ title: "Newly Rated", currentScore: null, currentScaled: null, diff: null, inCurrentList: false })];
+    serve({ mine: () => json(data) });
+    render(tree());
+    fireEvent.click(await screen.findByRole("button", { name: "Newly Rated" }));
+
+    expect(row("Newly Rated").getByText(/^차이/)).toHaveTextContent("차이 –");
+    expect(row("Newly Rated").getByText("지금 시즌에서는 레이팅 대상이 아닙니다.")).toBeInTheDocument();
+  });
+
   it("줄을 누르면 계산 내역이 펼쳐지고 aria-expanded로 알린다", async () => {
     serve();
     render(tree());

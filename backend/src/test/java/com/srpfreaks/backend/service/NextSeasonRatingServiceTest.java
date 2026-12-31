@@ -22,6 +22,8 @@ import com.srpfreaks.backend.entity.TableStatus;
 import com.srpfreaks.backend.entity.User;
 import com.srpfreaks.backend.entity.SongDifficulty;
 import com.srpfreaks.backend.mapper.ChartRatingRow;
+import com.srpfreaks.backend.mapper.NextSeasonChangeMapper;
+import com.srpfreaks.backend.mapper.NextSeasonValueRow;
 import com.srpfreaks.backend.mapper.RatingCandidate;
 import com.srpfreaks.backend.mapper.SkillMapper;
 import com.srpfreaks.backend.repository.AppSettingRepository;
@@ -66,6 +68,8 @@ class NextSeasonRatingServiceTest {
     private final SkillMapper mapper = Mockito.mock(SkillMapper.class);
     private final UserRepository users = Mockito.mock(UserRepository.class);
     private final SongDifficultyRepository charts = Mockito.mock(SongDifficultyRepository.class);
+    /** 기본은 바뀌는 채보가 없는 상태(빈 목록)다. */
+    private final NextSeasonChangeMapper changes = Mockito.mock(NextSeasonChangeMapper.class);
 
     private SkillService skillService;
     private NextSeasonRatingService service;
@@ -74,7 +78,7 @@ class NextSeasonRatingServiceTest {
     @BeforeEach
     void setUp() {
         skillService = new SkillService(settings, tables, tiers, mapper);
-        service = new NextSeasonRatingService(skillService, new TesterAccessPolicy(users), charts);
+        service = new NextSeasonRatingService(skillService, new TesterAccessPolicy(users), charts, changes);
         String[][] values = {{"pivot", "6.0"}, {"high_slope", "5"}, {"high_offset", "15"}, {"low_slope", "10"},
                 {"low_offset", "45"}, {"cap_rate", "80"}, {"max_rate", "95"}, {"bonus", "3.2"},
                 {"score_multiplier", "20"}, {"list_single", "15"}, {"list_other", "25"},
@@ -440,6 +444,106 @@ class NextSeasonRatingServiceTest {
         assertThatThrownBy(() -> service.previewRecord(ACTOR, 900L, new BigDecimal("90"), false)).isInstanceOf(ApiException.class);
         verify(mapper, never()).findRatingCandidates(any(), any(), any(), any());
         verify(charts, never()).findByIdAndDeletedFalse(any());
+    }
+
+    // ---- 다음 시즌에 바뀌는 난이도·속성 (D135)
+
+    /** 같은 채보를 바뀐 난이도·속성으로 돌려준다(쿼리가 주는 모양 그대로, 값이 비어 있을 수 있다). */
+    private static RatingCandidate changed(RatingCandidate now, String tier, String pattern) {
+        return new RatingCandidate(now.songDifficultyId(), now.songId(), now.title(), now.part(), now.difficulty(), now.level(),
+                tier == null ? null : new BigDecimal(tier), pattern, now.bestRate(), now.fullCombo(), null);
+    }
+
+    private void changes(RatingCandidate... rows) {
+        when(changes.findMyChangedCharts(eq(1L), eq(ACTOR), eq("SUPER_RANDOM_PLUS"))).thenReturn(List.of(rows));
+    }
+
+    @Test
+    void 바뀐_난이도와_속성으로_계산하고_지금_점수는_그대로다() {
+        RatingCandidate now = cand(PatternType.SINGLE, "5.8", "90.21");
+        candidates(List.of(now));
+        NextSeasonRatingResponse before = service.preview(ACTOR);
+        // 5.8 -> R 13: 13 × 12.8 + 10.21 × 3 + 3 + 3 = 166.4 + 30.63 + 6 = 203.03
+        assertThat(before.next().totalScore()).isEqualByComparingTo("203.03");
+
+        changes(changed(now, "5.7", "복합(단일)"));
+        NextSeasonRatingResponse after = service.preview(ACTOR);
+
+        // 5.7 -> R 12: 12 × 12.8 + 10.21 × 3 + 3 + 3 = 153.6 + 30.63 + 6 = 190.23
+        Item item = group(after, Group.COMPOSITE_SINGLE).items().get(0);
+        assertThat(item.score()).isEqualByComparingTo("190.23");
+        assertThat(item.ratingConstant()).isEqualByComparingTo("12");
+        assertThat(item.tier()).isEqualByComparingTo("5.7");
+        assertThat(item.pattern()).isEqualTo("복합(단일)");
+        assertThat(group(after, Group.SINGLE).items()).isEmpty();
+        assertThat(after.next().totalScore()).isEqualByComparingTo("190.23");
+        // 지금 점수는 지금 난이도(R 13)로: (13 × 0.8 + 3.2 × 10.21 / 15) × 20 = 208 + 43.5626… = 251.56, 80% = 201.25
+        assertThat(item.currentScore()).isEqualByComparingTo("251.56");
+        assertThat(item.currentScaled()).isEqualByComparingTo("201.25");
+        assertThat(item.diff()).isEqualByComparingTo("-11.02");   // 190.23 − 201.2501… = −11.0201…
+        assertThat(after.current()).isEqualTo(before.current());
+        assertThat(item.inCurrentList()).isTrue();
+    }
+
+    @Test
+    void 지금은_대상이_아니던_채보가_들어오고_미정과_레이팅_제외가_되면_나간다() {
+        RatingCandidate stay = cand(PatternType.SINGLE, "6.0", "80.00");       // 195
+        RatingCandidate toUndecided = cand(PatternType.SINGLE, "6.0", "85.00");
+        RatingCandidate toExcluded = cand(PatternType.TRIPLE, "6.0", "85.00");
+        RatingCandidate toNoPattern = cand(PatternType.TRIPLE, "6.0", "85.00");
+        candidates(List.of(stay, toUndecided, toExcluded, toNoPattern));
+        RatingCandidate decided = cand(PatternType.DOUBLE, null, "80.00");     // 지금은 미정이라 후보 쿼리에 없다
+        changes(changed(toUndecided, null, "단일"), changed(toExcluded, "6.0", "레이팅 제외"),
+                changed(toNoPattern, "6.0", null), changed(decided, "5.2", "이중"));
+
+        NextSeasonRatingResponse r = service.preview(ACTOR);
+
+        assertThat(r.groups().stream().flatMap(g -> g.items().stream()).map(Item::songDifficultyId))
+                .containsExactly(stay.songDifficultyId(), decided.songDifficultyId());
+        Item entered = group(r, Group.OTHER).items().get(0);
+        // 5.2 -> R 7: 7 × 12.8 + 3 = 92.6. 지금은 점수가 없어 견줄 값도 없다
+        assertThat(entered.score()).isEqualByComparingTo("92.60");
+        assertThat(entered.currentScore()).isNull();
+        assertThat(entered.currentScaled()).isNull();
+        assertThat(entered.diff()).isNull();
+        assertThat(entered.inCurrentList()).isFalse();
+        assertThat(r.next().totalScore()).isEqualByComparingTo("287.60");
+        assertThat(r.current().chartCount()).isEqualTo(4);   // 지금 목록은 그대로
+    }
+
+    @Test
+    void 난이도별_점수와_후보곡도_바뀐_값으로_묶인다() {
+        RatingCandidate now = cand(PatternType.SINGLE, "5.8", "90.21");
+        List<RatingCandidate> rows = new ArrayList<>(many(15, PatternType.SINGLE));
+        rows.add(now);
+        candidates(rows);
+        assertThat(service.charts(ACTOR, new BigDecimal("5.8")).charts()).hasSize(1);
+
+        changes(changed(now, "5.7", "단일"));
+
+        assertThat(service.charts(ACTOR, new BigDecimal("5.8")).charts()).isEmpty();
+        assertThat(service.charts(ACTOR, new BigDecimal("5.7")).charts()).singleElement()
+                .satisfies(c -> assertThat(c.score()).isEqualByComparingTo("190.23"));
+        assertThat(service.candidates(ACTOR).groups().get(0).items()).singleElement()
+                .satisfies(c -> assertThat(c.entry().score()).isEqualByComparingTo("190.23"));
+    }
+
+    @Test
+    void 입력_중_예상은_바뀐_난이도로_내고_미정에서_값이_생기면_대상이_된다() {
+        candidates(List.of());
+        target(900L, null, PatternType.SINGLE, null);
+        when(changes.findNextValues(1L, 900L)).thenReturn(List.of(new NextSeasonValueRow(900L, new BigDecimal("5.7"), "단일")));
+
+        NextSeasonPreviewResponse r = service.previewRecord(ACTOR, 900L, new BigDecimal("90.21"), false);
+
+        assertThat(r.notRatedReason()).isNull();
+        assertThat(r.score()).isEqualByComparingTo("190.23");
+        assertThat(r.totalAfter()).isEqualByComparingTo("190.23");
+
+        target(901L, "6.0", PatternType.SINGLE, null);
+        when(changes.findNextValues(1L, 901L)).thenReturn(List.of(new NextSeasonValueRow(901L, null, "단일")));
+        assertThat(service.previewRecord(ACTOR, 901L, new BigDecimal("90"), false).notRatedReason())
+                .isEqualTo(NotRatedReason.TIER_UNDECIDED);
     }
 
     // ---- 테스터끼리 보기 (D132 개정)

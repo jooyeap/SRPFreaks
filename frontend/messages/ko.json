@@ -1701,6 +1701,8 @@
     "actionDifficultyDelete": "채보 삭제",
     "actionTableEntryCreate": "서열표에 채보 추가",
     "actionTableEntryUpdate": "서열표 값 수정",
+    "actionNextSeasonChangeSave": "다음 시즌 변경 저장",
+    "actionNextSeasonChangeCancel": "다음 시즌 변경 취소",
     "actionUserRoleChange": "역할 변경",
     "actionUserBlock": "계정 차단",
     "actionUserUnblock": "차단 해제",
@@ -2672,6 +2674,7 @@
     "rewardNone": "없음",
     "rewardBelowA": "A 미만",
     "currentScaled": "지금 점수 {score}의 {percent}%",
+    "currentNotRated": "지금 시즌에서는 레이팅 대상이 아닙니다.",
     "floored": "합계가 0점보다 낮아 0점으로 계산했습니다.",
     "songLink": "곡 상세 보기",
     "scoreTableLink": "다음 시즌 점수표 보기"
