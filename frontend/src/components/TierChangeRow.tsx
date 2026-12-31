@@ -24,11 +24,14 @@ import type { MergedTierChange } from "@/lib/tier-changes";
 export function TierChangeRow({
   item,
   showDate = false,
+  mark,
   className = "",
 }: {
   item: MergedTierChange;
   /** 줄에 `MM-DD`를 쓸지. 날짜 제목 아래에 놓이는 화면(공지사항)은 쓰지 않는다 */
   showDate?: boolean;
+  /** `변경`/`추가` 대신 보일 표시와 읽어 줄 글(다음 시즌 변경, D135). 없으면 전과 같다 */
+  mark?: { text: string; label: string };
   /** 카드 안쪽 여백처럼 화면마다 다른 것만 받는다 */
   className?: string;
 }) {
@@ -44,7 +47,7 @@ export function TierChangeRow({
     row.title,
     `${partLabel(row.part)} ${difficultyLabel(row.difficulty)} ${formatLevel(row.level)}`,
     meta,
-    kind,
+    mark?.label ?? kind,
     date,
     ...texts,
   ]
@@ -60,7 +63,7 @@ export function TierChangeRow({
           <span className="min-w-0 flex-1">{meta ? <span className="block truncate text-[10px] font-bold text-fg-dim">{meta}</span> : title}</span>
           {/* 표시가 `속성 | 추천`보다 3px 높아, 그만큼 아래로 삐져나오게 해서 곡명 위치를 밀지 않는다 */}
           <span className={`flex shrink-0 items-center gap-1.5 ${meta ? "-mb-[3px]" : ""}`}>
-            <span className="rounded border border-ctl px-1 text-[10px] font-bold leading-4 text-fg-sub">{kind}</span>
+            <span className="rounded border border-ctl px-1 text-[10px] font-bold leading-4 text-fg-sub">{mark?.text ?? kind}</span>
             {date ? (
               <time dateTime={row.changedAt} className="font-num text-[11px] text-fg-dim">
                 {date}

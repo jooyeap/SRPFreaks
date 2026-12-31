@@ -20,6 +20,7 @@ import { RatingCutlineCard } from "@/components/song/RatingCutlineCard";
 import { SeasonScoreCard } from "@/components/season/SeasonScoreCard";
 import { SeasonPending } from "@/components/season/SeasonPending";
 import { SongRankingCard } from "@/components/song/SongRankingCard";
+import { NextSeasonChangeCard } from "@/components/season/NextSeasonChangeCard";
 import { TierHistorySection } from "@/components/song/TierHistorySection";
 import { SongNavBar } from "@/components/song/SongNavBar";
 import { useDetailNav } from "@/components/song/use-detail-nav";
@@ -169,6 +170,7 @@ export function SongDetailView({
     setEditTarget({
       tableId,
       songDifficultyId: chart.id,
+      songId: song.data.id,
       title: song.data.title,
       part: chart.instrumentPart,
       difficulty: chart.difficultyType,
@@ -333,6 +335,7 @@ export function SongDetailView({
               <InfoCards song={data} />
             </>
           )}
+          {seasonOn ? <NextSeasonChangeCard viewerId={userId} songId={data.id} /> : null}
           <TierHistorySection songId={data.id} />
         </>
       ),
@@ -418,7 +421,7 @@ export function SongDetailView({
         }
         onClose={() => setRecordOpen(false)}
       />
-      <TableEntryEditDialog target={editTarget} onClose={() => setEditTarget(null)} />
+      <TableEntryEditDialog target={editTarget} viewerId={userId} seasonOn={seasonOn} onClose={() => setEditTarget(null)} />
       <SongEditDialog target={songEdit} onClose={() => setSongEdit(null)} />
       {canEditTable ? (
         <ChartAddDialog

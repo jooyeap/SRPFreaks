@@ -26,6 +26,7 @@ const entry: TableEntryResponse = {
 const existing: TableEntryTarget = {
   tableId: 3,
   songDifficultyId: 10,
+  songId: 3,
   title: "테스트곡",
   part: "GUITAR",
   difficulty: "MASTER",
@@ -53,10 +54,10 @@ describe("TableEntryEditDialog", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  function renderDialog(target: TableEntryTarget | null) {
+  function renderDialog(target: TableEntryTarget | null, seasonOn = false) {
     return render(
       <QueryClientProvider client={client}>
-        <TableEntryEditDialog target={target} onClose={onClose} />
+        <TableEntryEditDialog target={target} viewerId={7} seasonOn={seasonOn} onClose={onClose} />
       </QueryClientProvider>,
     );
   }
@@ -227,5 +228,43 @@ describe("TableEntryEditDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(window.location.pathname).toBe("/here");
     resetHistoryLayersForTest();
+  });
+
+  // ---- 지금 시즌 | 다음 시즌 전환 (D135)
+
+  it("기본은 지금 시즌이고, 다음 시즌을 고르면 넣어 둔 값으로 폼이 열려 다음 시즌 주소로만 저장한다", async () => {
+    const change = { ...existing, songId: 3, changedAt: "2026-12-31T03:00:00Z", created: false, beforeTier: 5.8, afterTier: 5.7, beforePattern: "단일", afterPattern: "복합(단일)", beforeRecommend: "상", afterRecommend: "상" };
+    fetchMock.mockImplementation((_url, init) =>
+      Promise.resolve(json(init?.method === "PUT" ? { ...change, changed: true } : { content: [change], page: 0, size: 30, totalElements: 1, totalPages: 1 })),
+    );
+    renderDialog(existing);
+    expect(screen.getByRole("button", { name: "지금 시즌" })).toHaveAttribute("aria-pressed", "true");
+    expect(fetchMock).not.toHaveBeenCalled(); // 지금 시즌을 고치는 동안에는 다음 시즌 값을 묻지 않는다
+
+    fireEvent.click(screen.getByRole("button", { name: "다음 시즌" }));
+    const input = await screen.findByLabelText("레이팅 상수 난이도");
+    expect(input).toHaveValue("5.7");
+    expect(screen.getByLabelText("속성")).toHaveValue("복합(단일)");
+    fireEvent.change(input, { target: { value: "5.6" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(String(put?.[0])).toMatch(/\/admin\/next-season-changes\/10$/);
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ tierLabel: 5.6, pattern: "복합(단일)" });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["skill", 7, "next-season"] });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["difficulty-tables"] });
+  });
+
+  it("다음 시즌 모드에서는 다음 시즌이 먼저 열리고, 표에 없는 채보에는 전환이 없다", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json({ content: [], page: 0, size: 30, totalElements: 0, totalPages: 0 })));
+    const { unmount } = renderDialog(existing, true);
+    expect(screen.getByRole("button", { name: "다음 시즌" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByLabelText("레이팅 상수 난이도")).toHaveValue("5.8"); // 넣어 둔 변경이 없으면 지금 값
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    unmount();
+
+    renderDialog({ ...existing, tier: null, entry: null }, true);
+    expect(screen.queryByRole("button", { name: "다음 시즌" })).toBeNull();
   });
 });

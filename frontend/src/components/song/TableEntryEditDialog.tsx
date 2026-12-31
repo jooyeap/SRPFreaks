@@ -2,8 +2,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { NextSeasonTableForm } from "@/components/season/NextSeasonTableForm";
 import { useToast } from "@/components/Toast";
 import { ChartBadge } from "@/components/table/Badges";
 import { ApiError } from "@/lib/api";
@@ -27,6 +28,7 @@ import { useExitPresence, useHeldWhileOpen, ownEvent } from "@/lib/use-exit-pres
 export interface TableEntryTarget {
   tableId: number;
   songDifficultyId: number;
+  songId: number;
   title: string;
   part: InstrumentPart;
   difficulty: DifficultyType;
@@ -39,9 +41,21 @@ const FIELD = "rounded-[10px] border border-line bg-card px-3 py-2 text-fg";
 
 /**
  * 서열표 값 수정 창(ROOT·ADMIN). RecordDialog와 같이 브라우저 기본 <dialog>를 쓴다
+ * 표에 있는 채보면 위에 `지금 시즌 | 다음 시즌` 전환이 있고, 다음 시즌 쪽은 다음 시즌 변경(D135)의 폼을 쓴다.
  * (바깥 클릭 차단, 포커스 가두기, Esc 닫기를 브라우저가 처리한다). 모바일은 아래에서 올라오는 시트, md 이상은 가운데 창이다.
  */
-export function TableEntryEditDialog({ target, onClose }: { target: TableEntryTarget | null; onClose: () => void }) {
+export function TableEntryEditDialog({
+  target,
+  viewerId,
+  seasonOn = false,
+  onClose,
+}: {
+  target: TableEntryTarget | null;
+  viewerId: number;
+  /** 다음 시즌 모드(D133)면 `다음 시즌`이 먼저 열린다 */
+  seasonOn?: boolean;
+  onClose: () => void;
+}) {
   const t = useTranslations();
   const ref = useRef<HTMLDialogElement>(null);
   // 뒤로 가기를 누르면 이 창만 닫힌다(lib/history-layers.ts)
@@ -99,10 +113,35 @@ export function TableEntryEditDialog({ target, onClose }: { target: TableEntryTa
             {shown.entry ? t("Song.editTableEntry") : t("Song.addToTable")}
           </h2>
           {/* key: 다른 채보로 열면 폼을 새로 만들어 초기값이 맞게 한다 */}
-          <TableEntryForm key={shown.songDifficultyId} target={shown} onDone={onClose} />
+          <SeasonForms key={shown.songDifficultyId} target={shown} viewerId={viewerId} seasonOn={seasonOn} onDone={onClose} />
         </>
       ) : null}
     </dialog>
+  );
+}
+
+/** 지금 시즌과 다음 시즌 가운데 고른 쪽의 폼. 표에 없는 채보는 다음 시즌 값을 넣을 수 없어 전환을 두지 않는다. */
+function SeasonForms({ target, viewerId, seasonOn, onDone }: { target: TableEntryTarget; viewerId: number; seasonOn: boolean; onDone: () => void }) {
+  const t = useTranslations("NextSeasonChanges");
+  const [next, setNext] = useState(seasonOn && target.entry !== null);
+  if (target.entry === null) return <TableEntryForm target={target} onDone={onDone} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <div role="group" aria-label={t("seasonAria")} className="flex gap-0.5 rounded-xl border border-line bg-table-head p-1">
+        {[false, true].map((value) => (
+          <button
+            key={String(value)}
+            type="button"
+            aria-pressed={next === value}
+            onClick={() => setNext(value)}
+            className={`min-h-11 flex-1 rounded-lg px-1 text-[13px] compact:min-h-9 ${next === value ? "bg-chip-on-bg font-bold text-chip-on-fg" : "text-fg-sub hover:text-fg"}`}
+          >
+            {value ? t("seasonNext") : t("seasonNow")}
+          </button>
+        ))}
+      </div>
+      {next ? <NextSeasonTableForm viewerId={viewerId} songId={target.songId} target={target} pattern={target.entry.pattern} onDone={onDone} /> : <TableEntryForm target={target} onDone={onDone} />}
+    </div>
   );
 }
 
