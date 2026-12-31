@@ -11,6 +11,7 @@ import com.srpfreaks.backend.entity.LabeledEnum;
 import com.srpfreaks.backend.entity.PatternType;
 import com.srpfreaks.backend.entity.Recommend;
 import com.srpfreaks.backend.entity.SongDifficulty;
+import com.srpfreaks.backend.entity.User;
 import com.srpfreaks.backend.repository.AuditLogRepository;
 import com.srpfreaks.backend.repository.DifficultyTableEntryRepository;
 import com.srpfreaks.backend.repository.DifficultyTableRepository;
@@ -82,21 +83,29 @@ public class TableEntryAdminService {
         }
         table.bumpRevision();
 
+        auditLogRepository.save(log(userRepository.getReferenceById(actorId), created ? "TABLE_ENTRY_CREATE" : "TABLE_ENTRY_UPDATE",
+                entry, before));
+        return TableEntryResponse.of(entry, null);
+    }
+
+    /** 값을 고친 로그. 다음 시즌 변경의 적용·되돌리기(D135)도 같은 모양으로 남겨야 공개 이력과 알림이 평소처럼 나온다. */
+    static AuditLog updateLog(User actor, DifficultyTableEntry entry, Map<String, Object> before) {
+        return log(actor, "TABLE_ENTRY_UPDATE", entry, before);
+    }
+
+    private static AuditLog log(User actor, String action, DifficultyTableEntry entry, Map<String, Object> before) {
         Map<String, Object> detail = new LinkedHashMap<>();
-        detail.put("difficultyTableId", tableId);
-        detail.put("songDifficultyId", songDifficultyId);
+        detail.put("difficultyTableId", entry.getDifficultyTable().getId());
+        detail.put("songDifficultyId", entry.getSongDifficulty().getId());
         detail.put("after", snapshot(entry));
         if (before != null) {
             detail.put("before", before);
         }
-        auditLogRepository.save(AuditLog.record(userRepository.getReferenceById(actorId),
-                created ? "TABLE_ENTRY_CREATE" : "TABLE_ENTRY_UPDATE", "DIFFICULTY_TABLE_ENTRY",
-                String.valueOf(entry.getId()), detail));
-        return TableEntryResponse.of(entry, null);
+        return AuditLog.record(actor, action, "DIFFICULTY_TABLE_ENTRY", String.valueOf(entry.getId()), detail);
     }
 
     /** 감사 로그용 값 요약. null 값도 남겨야 "지웠다"가 보이므로 Map.of 대신 LinkedHashMap을 쓴다. */
-    private static Map<String, Object> snapshot(DifficultyTableEntry entry) {
+    static Map<String, Object> snapshot(DifficultyTableEntry entry) {
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("tier", entry.getTierLabel() == null ? null : entry.getTierLabel().toPlainString());
         values.put("recommend", entry.getRecommend() == null ? null : entry.getRecommend().getLabel());

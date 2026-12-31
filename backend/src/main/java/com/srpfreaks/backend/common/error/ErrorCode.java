@@ -33,6 +33,10 @@ public enum ErrorCode {
     LIST_LIMIT(HttpStatus.BAD_REQUEST, "더 이상 리스트를 만들 수 없습니다. 쓰지 않는 리스트를 지운 뒤 다시 시도해 주세요."),
     /** 내 리스트(D76): 리스트 하나에 담을 수 있는 곡 수 상한(설정 list.max_items)에 도달했을 때. */
     LIST_ITEMS_LIMIT(HttpStatus.BAD_REQUEST, "이 리스트에는 더 이상 곡을 담을 수 없습니다. 담긴 곡을 뺀 뒤 다시 시도해 주세요."),
+    /** 다음 시즌 변경 적용(D135): 화면이 본 뒤에 변경이 달라졌거나 이미 적용됐을 때. */
+    NEXT_SEASON_CHANGED(HttpStatus.CONFLICT, "변경 목록이 달라졌습니다. 개수를 다시 확인한 뒤 적용해 주세요."),
+    /** 다음 시즌 변경 되돌리기(D135): 마지막 적용이 아니거나 이미 되돌렸을 때. */
+    NEXT_SEASON_REVERT_GONE(HttpStatus.CONFLICT, "되돌릴 수 있는 적용이 없습니다. 화면을 새로 고쳐 확인해 주세요."),
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
     /** 사진 입력(D55): 이번 주(최근 7일) 한도 또는 오늘 전체 한도를 다 썼을 때. 상태 API가 언제 풀리는지 알려 준다. */
     RECOGNIZE_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "사진 인식 한도를 모두 사용했습니다. 나중에 다시 시도해 주세요."),
