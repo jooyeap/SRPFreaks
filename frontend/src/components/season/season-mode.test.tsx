@@ -298,7 +298,7 @@ describe("화면째 막는 곳 (SeasonGate)", () => {
 });
 
 describe("모드의 설명서", () => {
-  it("점수표만 다음 시즌 값으로 바뀌고 나머지는 지금 시즌 표시가 붙는다", async () => {
+  it("점수표와 규칙 설명이 다음 시즌 것으로 바뀌고, 아직 없는 기능의 설명에만 지금 시즌 표시가 붙는다", async () => {
     enterSeasonMode(7);
     serve(seasonUser());
     render(app(<GuidePage />));
@@ -309,7 +309,21 @@ describe("모드의 설명서", () => {
     expect(screen.getByText(/플레이어 티어 최소 점수 ÷ 50/)).toBeInTheDocument();
     expect(screen.queryByText(/÷ 40/)).toBeNull();
     expect(screen.queryByText("참고: 달성률 1%의 점수")).toBeNull();
-    expect(screen.getByRole("note")).toHaveTextContent("나머지 설명은 지금 시즌 기준입니다.");
+    expect(screen.getByRole("note")).toHaveTextContent("레이팅 설명도 다음 시즌 기준이고");
+    // 요약과 고르는 방식: 15 + 10 + 25 = 50. 지금 시즌 규칙은 남지 않는다
+    expect(screen.getByText("50보면")).toBeInTheDocument();
+    expect(screen.getByText("단일 상위 15개, 복합(단일) 상위 10개, 그 외 속성 상위 25개를 더합니다.")).toBeInTheDocument();
+    expect(screen.getByText("단일 상위 15곡, 복합(단일) 상위 10곡, 그 외 속성(복합·이중·삼중) 상위 25곡으로 산정합니다.")).toBeInTheDocument();
+    expect(screen.getByText(/복합\(단일\)이 10곡을 넘어도/)).toBeInTheDocument();
+    expect(screen.queryByText("40보면")).toBeNull();
+    expect(screen.queryByText(/단일 속성 상위 15/)).toBeNull();
+    // 점수 참고: 서버 NextSeasonRatingRules와 같은 숫자
+    const ref = screen.getByRole("heading", { name: "참고: 달성률과 점수" }).parentElement as HTMLElement;
+    expect(ref).toHaveTextContent("1%마다 3점씩 오릅니다.");
+    expect(ref).toHaveTextContent("80%(S)에서 +3점, 87.5%(S+)에서 +3점, 95%(SS)에서 +2점");
+    expect(ref).toHaveTextContent("73% 미만은 6점을 뺍니다.");
+    expect(ref).toHaveTextContent("상수 20인 곡은 1%마다 3.2점입니다.");
+    // 모드에서 쓸 수 없는 기능: 임계 안내, 레이팅 저장
     expect(screen.getAllByText("지금 시즌")).toHaveLength(2);
   });
 
@@ -320,6 +334,9 @@ describe("모드의 설명서", () => {
     expect(screen.getByRole("table", { name: /^레이팅 점수표/ })).toBeInTheDocument();
     expect(screen.getByText("참고: 달성률 1%의 점수")).toBeInTheDocument();
     expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.getByText("40보면")).toBeInTheDocument();
+    expect(screen.queryByText("50보면")).toBeNull();
+    expect(screen.queryByText("지금 시즌")).toBeNull();
     expect(called("/next-season-rating")).toBe(false);
   });
 });

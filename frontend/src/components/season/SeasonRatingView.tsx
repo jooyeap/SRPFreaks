@@ -24,7 +24,7 @@ const GROUPS = {
   SINGLE: { emptyKey: "Rating.emptySingle", term: "nextSingle" },
   // `?`가 없다: 복합(단일)이 어떤 채보인지 정해 둔 설명 문구가 없다
   COMPOSITE_SINGLE: { emptyKey: "Season.emptyCompositeSingle", term: null },
-  OTHER: { emptyKey: "Rating.emptyOther", term: "nextOther" },
+  OTHER: { emptyKey: "Season.emptyOther", term: "nextOther" },
 } as const satisfies Record<NextSeasonGroupKey, { emptyKey: string; term: TermKey | null }>;
 
 /**

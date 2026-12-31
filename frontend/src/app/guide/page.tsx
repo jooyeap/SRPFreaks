@@ -1,8 +1,9 @@
 import { useTranslations } from "next-intl";
 import { ConstantTable } from "@/components/guide/ConstantTable";
-import { CurrentSeasonChip, GuideScoreTable, GuideSeasonNotice } from "@/components/guide/GuideSeason";
+import { CurrentSeasonChip, GuideScoreTable, GuideSeasonNotice, SeasonSwap } from "@/components/guide/GuideSeason";
 import { GuideTabs } from "@/components/guide/GuideTabs";
 import { RivalGuide } from "@/components/guide/RivalGuide";
+import { NEXT_SEASON_CHART_COUNT, NEXT_SEASON_LIMITS } from "@/lib/next-season-guide";
 import { DEFAULT_COEFFICIENTS, pointsPerPercentAboveCap } from "@/lib/rating-guide";
 
 // 항목은 번역 키로 들고 있다가 화면에서 `t(...)`로 푼다. SRN+는 어느 언어에서나 같은 이름이라 키가 없다.
@@ -61,13 +62,12 @@ function RatingGuide() {
 
       <GuideSeasonNotice />
 
-      <section aria-label={t("Guide.summaryAria")} className="grid gap-2.5 sm:grid-cols-3">
+      <section aria-label={t("Guide.summaryAria")} className="season-wait grid gap-2.5 sm:grid-cols-3">
         {SUMMARY.map((item) => (
           <div key={item.text} className="flex items-center gap-3.5 rounded-2xl border border-line bg-card px-4 py-3.5 sm:flex-col sm:items-start sm:gap-2">
-            <span className="font-num w-[76px] shrink-0 text-xl font-bold text-fg sm:w-auto">{item.head ? t(item.head) : "SRN+"}</span>
+            <span className="font-num w-[76px] shrink-0 text-xl font-bold text-fg sm:w-auto">{item.head === "Guide.sum40Head" ? <SeasonSwap season={t("Season.guideSumHead", { count: NEXT_SEASON_CHART_COUNT })}>{t(item.head)}</SeasonSwap> : item.head ? t(item.head) : "SRN+"}</span>
             <span className="text-[13px] leading-relaxed text-fg-sub">
-              {t(item.text)}
-              {item.text === "Guide.sum40Text" ? <CurrentSeasonChip /> : null}
+              {item.text === "Guide.sum40Text" ? <SeasonSwap season={t("Season.guideSumText", NEXT_SEASON_LIMITS)}>{t(item.text)}</SeasonSwap> : t(item.text)}
             </span>
           </div>
         ))}
@@ -120,11 +120,26 @@ function RatingGuide() {
         </div>
 
         <div className="space-y-2.5 rounded-2xl border border-line bg-card p-4">
-          <h3 className="text-[15px] font-bold text-fg">{t("Guide.selectHeading")}<CurrentSeasonChip /></h3>
+          <h3 className="text-[15px] font-bold text-fg">{t("Guide.selectHeading")}</h3>
           <ul className="list-disc space-y-2 pl-[18px] text-[13px] leading-relaxed text-fg-sub">
-            {SELECTION.map((line) => (
-              <li key={line}>{t(line)}</li>
-            ))}
+            {SELECTION.map((line) =>
+              line === "Guide.sel1" ? (
+                <SeasonSwap
+                  key={line}
+                  season={
+                    <>
+                      <li>{t("Season.guideSelect", NEXT_SEASON_LIMITS)}</li>
+                      <li>{t("Season.guideSelectOver", { composite: NEXT_SEASON_LIMITS.composite })}</li>
+                      <li>{t("Season.guideSelectShort")}</li>
+                    </>
+                  }
+                >
+                  <li>{t(line)}</li>
+                </SeasonSwap>
+              ) : (
+                <li key={line}>{t(line)}</li>
+              ),
+            )}
           </ul>
         </div>
 
@@ -140,7 +155,7 @@ function RatingGuide() {
         <h2 className="text-lg font-bold text-fg">{t("Guide.screenHeading")}</h2>
         {SCREEN.map((item) => (
           <div key={item.head} className="space-y-1.5 rounded-2xl border border-line bg-card p-4">
-            <h3 className="text-[15px] font-bold text-fg">{t(item.head)}</h3>
+            <h3 className="text-[15px] font-bold text-fg">{t(item.head)}{item.head === "Guide.progressHeading" ? null : <CurrentSeasonChip />}</h3>
             <p className="text-[13px] leading-relaxed text-fg-sub">{t.rich(item.text, b)}</p>
           </div>
         ))}
