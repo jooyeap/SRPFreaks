@@ -442,8 +442,8 @@ class RivalSummaryCalculatorTest {
                 .usingComparatorForType(BigDecimal::compareTo, BigDecimal.class)
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple("SINGLE", d("64.00")),
-                        org.assertj.core.groups.Tuple.tuple("COMPOUND", d("-100.50")),   // 내 목록에 없으면 0으로 본다
                         org.assertj.core.groups.Tuple.tuple("COMPOSITE_SINGLE", d("0.00")),
+                        org.assertj.core.groups.Tuple.tuple("COMPOUND", d("-100.50")),   // 내 목록에 없으면 0으로 본다
                         org.assertj.core.groups.Tuple.tuple("DOUBLE", d("0.00")),
                         org.assertj.core.groups.Tuple.tuple("TRIPLE", d("-222.00")));
         // 총점 차: 내 총점 744.00 - 상대 총점 1002.50 = -258.50 = 64.00 - 100.50 - 222.00
