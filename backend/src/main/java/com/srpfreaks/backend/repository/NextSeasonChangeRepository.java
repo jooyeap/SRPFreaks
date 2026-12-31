@@ -2,6 +2,8 @@ package com.srpfreaks.backend.repository;
 
 import com.srpfreaks.backend.entity.NextSeasonChange;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
@@ -13,4 +15,16 @@ public interface NextSeasonChangeRepository extends JpaRepository<NextSeasonChan
     Optional<NextSeasonChange> findByDifficultyTableIdAndSongDifficultyId(Long difficultyTableId, Long songDifficultyId);
 
     List<NextSeasonChange> findByDifficultyTableIdAndSongDifficultyIdIn(Long difficultyTableId, Collection<Long> songDifficultyIds);
+
+    /** 표의 모든 변경(적용한 뒤 비울 때). */
+    List<NextSeasonChange> findByDifficultyTableId(Long difficultyTableId);
+
+    /** 적용할 변경: 삭제된 곡·채보는 뺀다. */
+    @Query("""
+            select c from NextSeasonChange c
+            join fetch c.songDifficulty d
+            join fetch d.song s
+            where c.difficultyTable.id = :tableId and d.deleted = false and s.deleted = false
+            """)
+    List<NextSeasonChange> findActiveByTable(@Param("tableId") Long tableId);
 }

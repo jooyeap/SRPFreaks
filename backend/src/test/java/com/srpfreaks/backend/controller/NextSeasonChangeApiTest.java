@@ -45,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 다음 시즌 변경(D135)을 실제 서버 + 실제 MySQL로 확인한다. 가장 중요한 두 가지:
  * (1) 변경을 넣어도 일반 유저와 비로그인이 보는 응답이 한 글자도 달라지지 않는다
- * (2) 조회는 테스터와 ADMIN 이상, 입력과 취소는 ADMIN 이상만 된다
+ * (2) 조회는 테스터와 ADMIN 이상, 입력과 취소는 ADMIN 이상, 적용과 되돌리기는 ROOT만 된다
  * Docker가 필요하다. 비밀값은 다른 통합 테스트와 같은 테스트용 더미 값이다.
  */
 @SpringBootTest(
@@ -129,8 +129,13 @@ class NextSeasonChangeApiTest {
     void clear() {
         tx(() -> {
             em.createQuery("delete from NextSeasonChange").executeUpdate();
+            em.createQuery("delete from NextSeasonApplyEntry").executeUpdate();
+            em.createQuery("delete from NextSeasonApply").executeUpdate();
             em.createQuery("delete from AuditLog").executeUpdate();
         });
+        now(horizon, "5.8", PatternType.SINGLE);
+        now(undecided, null, PatternType.SINGLE);
+        now(melody, "6.2", PatternType.DOUBLE);
     }
 
     private void tx(Runnable work) {
@@ -347,7 +352,7 @@ class NextSeasonChangeApiTest {
         tx(() -> {
             DifficultyTableEntry entry = em.createQuery("select e from DifficultyTableEntry e where e.songDifficulty.id = :id",
                     DifficultyTableEntry.class).setParameter("id", chartId).getSingleResult();
-            entry.changeTier(new BigDecimal(tier), false, null);
+            entry.changeTier(tier == null ? null : new BigDecimal(tier), false, null);
             entry.changePattern(pattern, false);
         });
     }
@@ -464,5 +469,184 @@ class NextSeasonChangeApiTest {
     private void rated(Long chartId, boolean value) {
         tx(() -> em.createNativeQuery("UPDATE difficulty_table_entries SET rating_enabled = :value WHERE song_difficulty_id = :id")
                 .setParameter("value", value).setParameter("id", chartId).executeUpdate());
+    }
+
+    // ---- 적용과 되돌리기 (ROOT)
+
+    private static final String APPLY = "/api/v1/admin/next-season-applies";
+
+    private static String text(String json, String field) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"" + field + "\":\"?([^\",}]+)").matcher(json);
+        assertThat(matcher.find()).as(field + " in " + json).isTrue();
+        return matcher.group(1);
+    }
+
+    private String status() throws Exception {
+        return get(APPLY + "/status", rootId);
+    }
+
+    private HttpResponse<String> apply(String version) throws Exception {
+        return send("POST", APPLY, rootId, "{\"version\": \"" + version + "\"}");
+    }
+
+    private HttpResponse<String> revert(String applyId) throws Exception {
+        return send("POST", APPLY + "/" + applyId + "/revert", rootId, null);
+    }
+
+    /** 채보의 지금 값: 난이도|속성|추천|반영 스위치 */
+    private String nowOf(Long chartId) {
+        DifficultyTableEntry e = em.createQuery("select e from DifficultyTableEntry e where e.songDifficulty.id = :id", DifficultyTableEntry.class)
+                .setParameter("id", chartId).getSingleResult();
+        return e.getTierLabel() + "|" + e.getPatternType().getLabel() + "|" + e.getRecommend().getLabel() + "|" + e.isRatingEnabled();
+    }
+
+    private long count(String entity) {
+        return em.createQuery("select count(x) from " + entity + " x", Long.class).getSingleResult();
+    }
+
+    private void three() throws Exception {
+        save(horizon, "5.7", "복합(단일)");
+        save(undecided, "5.2", "단일");
+        save(melody, "6.2", "삼중");
+    }
+
+    @Test
+    void 적용과_되돌리기는_ROOT만_된다() throws Exception {
+        save(horizon, "5.7", "단일");
+        String version = "{\"version\": \"" + text(status(), "version") + "\"}";
+        for (Long actor : new Long[] {null, userId, testerId, adminId}) {
+            int expected = actor == null ? 401 : 403;
+            assertThat(send("GET", APPLY + "/status", actor, null).statusCode()).isEqualTo(expected);
+            assertThat(send("POST", APPLY, actor, version).statusCode()).isEqualTo(expected);
+            assertThat(send("POST", APPLY + "/1/revert", actor, null).statusCode()).isEqualTo(expected);
+        }
+        assertThat(nowOf(horizon)).isEqualTo("5.8|단일|상|true");
+        assertThat(count("NextSeasonApply")).isZero();
+    }
+
+    @Test
+    void 적용하면_지금_서열표가_바뀌고_이력과_알림이_평소_수정처럼_나오며_대기_목록이_빈다() throws Exception {
+        get("/api/v1/notifications", userId);   // 알림을 여기까지 읽었다
+        three();
+        String before = status();
+        assertThat(before).contains("\"all\":3,\"tier\":2,\"pattern\":2").contains("\"lastApply\":null");
+
+        HttpResponse<String> applied = apply(text(before, "version"));
+
+        assertThat(applied.statusCode()).as(applied.body()).isEqualTo(200);
+        assertThat(applied.body()).isEqualTo("{\"chartCount\":3}");
+        // 난이도와 속성만 바뀌고 추천도와 반영 스위치는 그대로다
+        assertThat(nowOf(horizon)).isEqualTo("5.7|복합(단일)|상|true");
+        assertThat(nowOf(undecided)).isEqualTo("5.2|단일|상|true");
+        assertThat(nowOf(melody)).isEqualTo("6.2|삼중|상|true");
+        assertThat(get(READ + "/counts", testerId)).contains("\"all\":0");
+        assertThat(status()).contains("\"all\":0").contains("\"chartCount\":3");
+        // 공개 이력: 바뀐 채보마다 한 줄, 바꾼 사람은 없다
+        assertThat(get("/api/v1/songs/tier-changes", null)).contains("\"totalElements\":3")
+                .contains("\"beforeTier\":5.8,\"afterTier\":5.7,\"beforePattern\":\"단일\",\"afterPattern\":\"복합(단일)\"").doesNotContain("Croot");
+        assertThat(get("/api/v1/songs/" + songId + "/tier-history", null)).contains("\"totalElements\":1");
+        assertThat(get("/api/v1/notifications", userId)).contains("\"beforeTier\":5.8").contains("\"afterTier\":5.7");
+        assertThat(actions()).filteredOn("TABLE_ENTRY_UPDATE"::equals).hasSize(3);
+        assertThat(actions()).filteredOn("NEXT_SEASON_APPLY"::equals).hasSize(1);
+        // 지금 레이팅도 새 난이도로 계산된다: R 12 → (12 × 0.8 + 3.2 × 10.21 / 15) × 20 = 235.56
+        assertThat(get("/api/v1/skills/me", userId)).contains("\"totalScore\":235.56");
+    }
+
+    @Test
+    void 화면이_본_뒤에_변경이_달라졌으면_409이고_아무것도_바뀌지_않는다() throws Exception {
+        save(horizon, "5.7", "단일");
+        String seen = text(status(), "version");
+
+        save(horizon, "5.6", "단일");   // 개수는 같고 값만 다르다
+        assertThat(apply(seen).statusCode()).isEqualTo(409);
+
+        save(horizon, "5.7", "단일");
+        now(horizon, "5.9", PatternType.SINGLE);   // 지금 시즌의 값이 달라졌다
+        assertThat(apply(seen).statusCode()).isEqualTo(409);
+
+        assertThat(nowOf(horizon)).startsWith("5.9|단일");
+        assertThat(count("NextSeasonApply")).isZero();
+        assertThat(get(READ + "/counts", testerId)).contains("\"all\":1");
+        assertThat(send("POST", APPLY, rootId, "{}").statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void 동시에_두_번_눌러도_한_번만_적용된다() throws Exception {
+        three();
+        String version = text(status(), "version");
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + APPLY))
+                .header("Authorization", "Bearer " + jwtTokenProvider.generateAccessToken(rootId)).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"version\": \"" + version + "\"}")).build();
+
+        List<java.util.concurrent.CompletableFuture<Integer>> calls = java.util.stream.IntStream.range(0, 4)
+                .mapToObj(i -> client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenApply(HttpResponse::statusCode)).toList();
+        List<Integer> codes = calls.stream().map(java.util.concurrent.CompletableFuture::join).sorted().toList();
+
+        assertThat(codes).containsExactly(200, 409, 409, 409);
+        assertThat(count("NextSeasonApply")).isEqualTo(1);
+        assertThat(actions()).filteredOn("TABLE_ENTRY_UPDATE"::equals).hasSize(3);
+    }
+
+    @Test
+    void 중간에_실패하면_서열표와_대기_목록과_이력이_모두_그대로다() throws Exception {
+        three();
+        String version = text(status(), "version");
+        // 마지막 채보의 적용 기록만 저장에 실패하게 만든다
+        tx(() -> em.createNativeQuery("ALTER TABLE next_season_apply_entries ADD CONSTRAINT ck_test_fail CHECK (song_difficulty_id <> " + melody + ")").executeUpdate());
+        try {
+            assertThat(apply(version).statusCode()).isGreaterThanOrEqualTo(400);
+        } finally {
+            tx(() -> em.createNativeQuery("ALTER TABLE next_season_apply_entries DROP CHECK ck_test_fail").executeUpdate());
+        }
+
+        assertThat(nowOf(horizon)).isEqualTo("5.8|단일|상|true");
+        assertThat(nowOf(undecided)).isEqualTo("null|단일|상|true");
+        assertThat(actions()).doesNotContain("TABLE_ENTRY_UPDATE", "NEXT_SEASON_APPLY");
+        assertThat(count("NextSeasonApply")).isZero();
+        assertThat(text(status(), "version")).isEqualTo(version);
+        assertThat(apply(version).statusCode()).isEqualTo(200);   // 다시 누르면 그대로 적용된다
+    }
+
+    @Test
+    void 되돌리면_전_값과_대기_목록으로_돌아가고_그_뒤에_고친_채보는_건너뛴다() throws Exception {
+        three();
+        assertThat(apply(text(status(), "version")).statusCode()).isEqualTo(200);
+        String applyId = text(status().substring(status().indexOf("lastApply")), "id");
+        now(horizon, "5.5", PatternType.COMPOSITE_SINGLE);   // 적용한 뒤에 또 고쳤다
+        save(undecided, "5.3", "단일");                       // 적용한 뒤에 새로 넣은 다음 시즌 변경
+
+        HttpResponse<String> reverted = revert(applyId);
+
+        assertThat(reverted.statusCode()).as(reverted.body()).isEqualTo(200);
+        assertThat(reverted.body()).isEqualTo("{\"restored\":2,\"skipped\":1}");
+        assertThat(nowOf(horizon)).startsWith("5.5|복합(단일)");
+        assertThat(nowOf(undecided)).startsWith("null|단일");
+        assertThat(nowOf(melody)).startsWith("6.2|이중");
+        String waiting = get(READ, testerId);
+        assertThat(waiting).contains("\"totalElements\":2")
+                .contains("\"beforeTier\":null,\"afterTier\":5.3")                        // 새로 넣은 것을 둔다
+                .contains("\"beforePattern\":\"이중\",\"afterPattern\":\"삼중\"")          // 되돌린 변경이 돌아온다
+                .doesNotContain("Sample Horizon");
+        assertThat(actions()).filteredOn("TABLE_ENTRY_UPDATE"::equals).hasSize(5);
+        assertThat(actions()).filteredOn("NEXT_SEASON_REVERT"::equals).hasSize(1);
+
+        assertThat(revert(applyId).statusCode()).isEqualTo(409);   // 한 번만 된다
+        assertThat(status()).contains("\"lastApply\":null");
+    }
+
+    @Test
+    void 마지막_적용만_되돌릴_수_있다() throws Exception {
+        save(horizon, "5.7", "단일");
+        apply(text(status(), "version"));
+        String first = text(status().substring(status().indexOf("lastApply")), "id");
+        save(horizon, "5.6", "단일");
+        apply(text(status(), "version"));
+
+        assertThat(revert(first).statusCode()).isEqualTo(409);
+        assertThat(nowOf(horizon)).startsWith("5.6|");
+        String second = text(status().substring(status().indexOf("lastApply")), "id");
+        assertThat(revert(second).statusCode()).isEqualTo(200);
+        assertThat(nowOf(horizon)).startsWith("5.7|");
+        assertThat(revert(first).statusCode()).isEqualTo(409);
     }
 }
