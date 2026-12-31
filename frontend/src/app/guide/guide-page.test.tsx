@@ -13,7 +13,7 @@ describe("레이팅 설명서", () => {
 
     expect(screen.getByRole("heading", { name: "포함되는 채보" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "포함되지 않는 채보" })).toBeInTheDocument();
-    expect(screen.getByText("속성이 단일, 복합, 이중, 삼중 중 하나인 채보")).toBeInTheDocument();
+    expect(screen.getByText("속성이 단일, 복합(단일), 복합, 이중, 삼중 중 하나인 채보")).toBeInTheDocument();
     expect(screen.getByText("제외된 채보도 기록은 그대로 남습니다.")).toBeInTheDocument();
   });
 
