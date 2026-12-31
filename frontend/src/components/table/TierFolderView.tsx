@@ -9,6 +9,7 @@ import { AverageToggle } from "@/components/table/FilterChips";
 import { SortSelect } from "@/components/table/SortSelect";
 import { filterSummary, TableFilterPanel } from "@/components/table/TableFilterPanel";
 import { ScrollTopButton } from "@/components/ScrollTopButton";
+import { SeasonMovesBar } from "@/components/season/SeasonTableChange";
 import { TableSearch } from "@/components/table/TableSearch";
 import { FolderHeader } from "@/components/table/FolderHeader";
 import { FolderNeighborBar } from "@/components/table/FolderNeighborBar";
@@ -19,10 +20,8 @@ import { FolderDetailPanel } from "@/components/table/FolderDetailPanel";
 import { FolderTabs, folderPanelId, folderTabId } from "@/components/table/FolderTabs";
 import { ApiError } from "@/lib/api";
 import {
-  allGroupsKey,
   decidedGroups,
   EMPTY_FILTERS,
-  fetchAllTierGroups,
   fetchDifficultyTables,
   filterTierGroup,
   findGroupByParam,
@@ -32,6 +31,8 @@ import {
   tableKeys,
   type TableFilters,
 } from "@/lib/difficulty-table";
+import { useSeasonMode } from "@/lib/season-mode";
+import { tierGroupsOptions } from "@/lib/season-table";
 import { FilterCarryNotice } from "@/components/table/FilterCarryNotice";
 import {
   clearFilterCarried,
@@ -118,6 +119,7 @@ export function TierFolderView({
   carry?: FolderCarry | null;
 }) {
   const t = useTranslations();
+  const seasonOn = useSeasonMode();
   const [includeZero, setIncludeZero] = useState(carry?.includeZero ?? false);
   const [sort, setSort] = useState<TableSort>(carry?.sort ?? DEFAULT_SORT);
   // 서열표에서 눌러 들어왔으면 그때의 필터, 아니면 없음. 속성별 화면의 칸으로 들어왔으면(?pattern=) 그 속성을 더 건다(D93). 옆 폴더에서 싣고 온 값(carry)이 있으면 그것이 먼저다(D99: 옮겨도 필터가 이어진다)
@@ -152,9 +154,7 @@ export function TierFolderView({
   });
   const tableId = tables.data?.id ?? null;
   const groups = useQuery({
-    queryKey: allGroupsKey(userId, tableId ?? 0),
-    queryFn: ({ signal }) => fetchAllTierGroups(tableId ?? 0, signal),
-    enabled: tableId !== null,
+    ...tierGroupsOptions(seasonOn, userId, tableId),
     select: decidedGroups, // 미정 묶음은 서열표 화면에서 뺀다(곡 상세·홈과 캐시는 같이 쓰고 여기서만 거른다)
   });
 
@@ -413,6 +413,7 @@ export function TierFolderView({
           if (carryQuery !== "" && hasFilters(filters)) markFilterCarried();
         }}
       />
+      <SeasonMovesBar group={rawGroup} />
       {/* 목록 탭: 한 줄 검색·필터 + 곡 목록 카드(머리가 진행도 요약, D113 개정).
           도넛·속성별 현황·임계 안내는 현황 탭이다.
           현황 탭에서도 검색 글자·필터 상태가 남도록 hidden으로만 가린다 */}

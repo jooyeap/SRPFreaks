@@ -110,31 +110,40 @@ public class DifficultyTableViewService {
                         .thenComparing(DifficultyTableEntry::getId))
                 .toList();
 
+        return summarize(tier, sorted.stream()
+                .map(e -> TableEntryResponse.of(e, mine(bests.get(e.getSongDifficulty().getId()))))
+                .toList());
+    }
+
+    /** 내 최고 기록 → 응답의 내 기록. 기록이 없으면 null. */
+    static MyRecord mine(RecordBest best) {
+        return best == null ? null
+                : new MyRecord(best.bestRate(), best.fullCombo(), AchievementStage.of(best.bestRate(), best.fullCombo()));
+    }
+
+    /** 정렬이 끝난 줄들로 묶음 하나의 개수와 평균을 낸다. 다음 시즌 서열표(D135)도 같은 계산을 쓴다. */
+    static TierGroupResponse summarize(BigDecimal tier, List<TableEntryResponse> rows) {
         int exc = 0, fc = 0, ss = 0, sPlus = 0, s = 0, belowS = 0, recorded = 0;
         BigDecimal sum = BigDecimal.ZERO;
-        List<TableEntryResponse> rows = new java.util.ArrayList<>();
-        for (DifficultyTableEntry e : sorted) {
-            RecordBest best = bests.get(e.getSongDifficulty().getId());
-            MyRecord mineRecord = null;
-            if (best != null) {
-                AchievementStage stage = AchievementStage.of(best.bestRate(), best.fullCombo());
-                mineRecord = new MyRecord(best.bestRate(), best.fullCombo(), stage);
-                recorded++;
-                sum = sum.add(best.bestRate());
-                // 단계는 가장 높은 하나만 센다. 기록이 있으면 단계가 항상 있으므로(C 이상)
-                // S에 못 미친 A/B/C는 "S 미만" 칩 하나로 합친다. 기록 없는 채보는 여기까지 오지 않는다(D24).
-                switch (stage) {
-                    case EXC -> exc++;
-                    case FC -> fc++;
-                    case SS -> ss++;
-                    case S_PLUS -> sPlus++;
-                    case S -> s++;
-                    case A, B, C -> belowS++;
-                }
+        for (TableEntryResponse row : rows) {
+            MyRecord mine = row.mine();
+            if (mine == null) {
+                continue;
             }
-            rows.add(TableEntryResponse.of(e, mineRecord));
+            recorded++;
+            sum = sum.add(mine.rate());
+            // 단계는 가장 높은 하나만 센다. 기록이 있으면 단계가 항상 있으므로(C 이상)
+            // S에 못 미친 A/B/C는 "S 미만" 칩 하나로 합친다. 기록 없는 채보는 세지 않는다(D24).
+            switch (mine.stage()) {
+                case EXC -> exc++;
+                case FC -> fc++;
+                case SS -> ss++;
+                case S_PLUS -> sPlus++;
+                case S -> s++;
+                case A, B, C -> belowS++;
+            }
         }
-        int total = sorted.size();
+        int total = rows.size();
         BigDecimal avgRecorded = recorded == 0 ? null : sum.divide(BigDecimal.valueOf(recorded), 2, RoundingMode.HALF_UP);
         BigDecimal avgWithZero = total == 0 ? BigDecimal.ZERO.setScale(2)
                 : sum.divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);

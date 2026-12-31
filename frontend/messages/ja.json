@@ -2630,6 +2630,11 @@
     "close": "閉じる"
   },
   "NextSeasonChanges": {
+    "patternChip": "属性の変更",
+    "movesBoth": "次シーズンに<n>{incoming}</n>譜面が入り、<n>{outgoing}</n>譜面が出ます",
+    "movesIn": "次シーズンに<n>{incoming}</n>譜面が入ります",
+    "movesOut": "次シーズンに<n>{outgoing}</n>譜面が出ます",
+    "movesView": "見る",
     "view": "変更",
     "lead": "次シーズンに変わる予定の譜面です。シーズンが始まるまでに変わることがあります。",
     "add": "+ 譜面を追加",

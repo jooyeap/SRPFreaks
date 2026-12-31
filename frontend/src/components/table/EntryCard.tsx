@@ -1,3 +1,4 @@
+import { SeasonChangeChip } from "@/components/season/SeasonTableChange";
 import { ChartLine } from "@/components/table/ChartLine";
 import { RatedScore } from "@/components/table/RatedScore";
 import { tableDetailHref } from "@/components/song/TableContext";
@@ -73,6 +74,7 @@ function EntryLine({
       jacket={jacket}
       pattern={entry.pattern}
       recommend={entry.recommend}
+      topExtra={<SeasonChangeChip entry={entry} tier={tier} />}
       title={entry.title}
       href={tableDetailHref(entry)}
       titleClass={stage === "EXC" || stage === "FC" ? "stage-name" : "text-fg"}

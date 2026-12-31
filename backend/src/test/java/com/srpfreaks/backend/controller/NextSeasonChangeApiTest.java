@@ -201,7 +201,7 @@ class NextSeasonChangeApiTest {
     private Map<String, String> visibleToEveryone() throws Exception {
         List<String> open = List.of(
                 "/api/v1/difficulty-tables",
-                "/api/v1/difficulty-tables/" + tableId + "/entries?includeUndecided=true&size=20",
+                "/api/v1/difficulty-tables/" + tableId + "/entries?undecided=true&size=20",
                 "/api/v1/songs",
                 "/api/v1/songs/charts",
                 "/api/v1/songs/chart-folders",
@@ -210,7 +210,7 @@ class NextSeasonChangeApiTest {
                 "/api/v1/songs/tier-changes",
                 "/api/v1/players");
         List<String> signedIn = List.of(
-                "/api/v1/difficulty-tables/" + tableId + "/entries?mine=true&includeUndecided=true&size=20",
+                "/api/v1/difficulty-tables/" + tableId + "/entries?mine=true&undecided=true&size=20",
                 "/api/v1/songs/charts",
                 "/api/v1/songs/chart-folders",
                 "/api/v1/songs/chart-folders?pattern=" + URLEncoder.encode("단일", StandardCharsets.UTF_8),
@@ -258,7 +258,7 @@ class NextSeasonChangeApiTest {
 
     @Test
     void 조회는_테스터와_ADMIN_이상만_된다() throws Exception {
-        for (String path : List.of(READ, READ + "/counts")) {
+        for (String path : List.of(READ, READ + "/counts", "/api/v1/next-season-table/entries")) {
             assertThat(send("GET", path, null, null).statusCode()).as(path).isEqualTo(401);
             assertThat(send("GET", path, userId, null).statusCode()).as(path).isEqualTo(403);
             for (Long actor : List.of(testerId, adminId, rootId)) {
@@ -417,6 +417,37 @@ class NextSeasonChangeApiTest {
         assertThat(get("/api/v1/next-season-rating/charts?tier=5.8", testerId)).contains("\"charts\":[]");
         assertThat(get("/api/v1/next-season-rating/preview?songDifficultyId=" + horizon + "&achievement=90.21", testerId))
                 .contains("\"score\":190.23");
+    }
+
+    // ---- 다음 시즌 서열표
+
+    @Test
+    void 다음_시즌_서열표는_바뀐_난이도와_속성으로_묶이고_지금_서열표는_그대로다() throws Exception {
+        String table = "/api/v1/next-season-table/entries?size=20";
+        String now = get("/api/v1/difficulty-tables/" + tableId + "/entries?mine=true&undecided=true&size=20", testerId);
+        // 바뀔 것이 없으면 묶음은 6.2 · 5.8 · 미정이고 바뀐 채보도 없다
+        assertThat(get(table, testerId)).contains("\"totalElements\":3").contains("\"incoming\":0,\"outgoing\":0,\"changes\":[]")
+                .doesNotContain("\"incoming\":1");
+
+        save(horizon, "6.2", "복합(단일)");
+        save(undecided, "5.8", "단일");
+        String next = get(table, testerId);
+
+        // 6.2 = 멜로디 + 5.8에서 온 Horizon(내 기록 90.21, S+), 5.8 = 미정에서 온 채보(내 기록 80.00, S). 미정 묶음은 비어서 사라진다
+        assertThat(next).contains("\"totalElements\":2")
+                .contains("{\"group\":{\"tier\":6.2,\"total\":2,\"recorded\":1,\"exc\":0,\"fc\":0,\"ss\":0,\"sPlus\":1,\"s\":0,\"belowS\":0,\"averageRecorded\":90.21,\"averageWithZero\":45.11")
+                .contains("{\"group\":{\"tier\":5.8,\"total\":1,\"recorded\":1,\"exc\":0,\"fc\":0,\"ss\":0,\"sPlus\":0,\"s\":1,\"belowS\":0,\"averageRecorded\":80.00,\"averageWithZero\":80.00")
+                .contains("\"incoming\":1,\"outgoing\":0,\"changes\":[{\"songDifficultyId\":" + horizon + ",\"nowTier\":5.8,\"nowPattern\":\"단일\"}]")
+                .contains("\"incoming\":1,\"outgoing\":1,\"changes\":[{\"songDifficultyId\":" + undecided + ",\"nowTier\":null,\"nowPattern\":\"단일\"}]")
+                .contains("\"pattern\":\"복합(단일)\"");
+        assertThat(get("/api/v1/difficulty-tables/" + tableId + "/entries?mine=true&undecided=true&size=20", testerId)).isEqualTo(now);
+
+        // 속성만 바뀌면 들어오고 나간 수에 넣지 않는다
+        send("DELETE", WRITE + "/" + horizon, adminId, null);
+        send("DELETE", WRITE + "/" + undecided, adminId, null);
+        save(melody, "6.2", "삼중");
+        assertThat(get(table, testerId)).doesNotContain("\"incoming\":1").doesNotContain("\"outgoing\":1")
+                .contains("\"changes\":[{\"songDifficultyId\":" + melody + ",\"nowTier\":6.2,\"nowPattern\":\"이중\"}]");
     }
 
     @Test

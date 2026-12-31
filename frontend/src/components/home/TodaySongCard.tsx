@@ -10,7 +10,9 @@ import type { RecordChart } from "@/components/record/RecordForm";
 import { SongJacket } from "@/components/SongJacket";
 import { ChartBadge } from "@/components/table/Badges";
 import type { TierGroupResponse } from "@/lib/api-types";
-import { allGroupsKey, decidedGroups, fetchAllTierGroups, fetchDifficultyTables, pickRatingTable, tableKeys } from "@/lib/difficulty-table";
+import { decidedGroups, fetchDifficultyTables, pickRatingTable, tableKeys } from "@/lib/difficulty-table";
+import { useSeasonMode } from "@/lib/season-mode";
+import { tierGroupsOptions } from "@/lib/season-table";
 import { formatTier } from "@/lib/format";
 import { useJackets } from "@/lib/jackets";
 import { playDayKey } from "@/lib/play-day";
@@ -27,6 +29,7 @@ import { readTodayPin, writeTodayPin } from "@/lib/today-song-store";
  */
 export function TodaySongCard({ userId }: { userId: number }) {
   const t = useTranslations("TodaySong");
+  const seasonOn = useSeasonMode();
   const playLevel = useQuery({
     queryKey: skillKeys.playLevel(userId),
     queryFn: ({ signal }) => fetchMyPlayLevel(signal),
@@ -37,11 +40,7 @@ export function TodaySongCard({ userId }: { userId: number }) {
     select: pickRatingTable,
   });
   const tableId = tables.data?.id ?? null;
-  const groups = useQuery({
-    queryKey: allGroupsKey(userId, tableId ?? 0),
-    queryFn: ({ signal }) => fetchAllTierGroups(tableId ?? 0, signal),
-    enabled: tableId !== null,
-  });
+  const groups = useQuery(tierGroupsOptions(seasonOn, userId, tableId));
 
   if (groups.isError || tables.isError) {
     return (

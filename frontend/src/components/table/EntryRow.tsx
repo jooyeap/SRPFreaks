@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SeasonChangeChip } from "@/components/season/SeasonTableChange";
 import { ChartBadge, RecommendBadge } from "@/components/table/Badges";
 import { RatedScore } from "@/components/table/RatedScore";
 import { StageRatePill } from "@/components/table/StageRatePill";
@@ -98,6 +99,8 @@ export function EntryRow({
         >
           {entry.title}
         </Link>
+        {/* 다음 시즌에 바뀌는 채보(D135): 곡명 바로 뒤. 곡명이 길면 곡명이 줄고 칩은 그대로다 */}
+        <SeasonChangeChip entry={entry} tier={tier} />
       </span>
       <span>
         <ChartBadge part={entry.part} difficulty={entry.difficulty} level={entry.level} />

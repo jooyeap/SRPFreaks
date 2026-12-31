@@ -33,7 +33,8 @@ import { NearbyFolders, TierProgressCard } from "@/components/song/TierProgressC
 import { SongDetailTabs, type SongDetailTabItem } from "@/components/song/SongDetailTabs";
 import { TableSummaryStrip } from "@/components/song/TableSummaryStrip";
 import { ApiError } from "@/lib/api";
-import { allGroupsKey, fetchAllTierGroups, fetchDifficultyTables, pickRatingTable, tableKeys } from "@/lib/difficulty-table";
+import { fetchDifficultyTables, pickRatingTable, tableKeys } from "@/lib/difficulty-table";
+import { currentTableValues, tierGroupsOptions } from "@/lib/season-table";
 import { difficultyLabel, formatTier, partLabel } from "@/lib/format";
 import { availableCombos } from "@/lib/song-admin";
 import { useRecordDelete } from "@/components/RecordDeleteProvider";
@@ -126,11 +127,7 @@ export function SongDetailView({
     select: pickRatingTable,
   });
   const tableId = tables.data?.id ?? null;
-  const groupsQuery = useQuery({
-    queryKey: allGroupsKey(userId, tableId ?? 0),
-    queryFn: ({ signal }) => fetchAllTierGroups(tableId ?? 0, signal),
-    enabled: tableId !== null,
-  });
+  const groupsQuery = useQuery(tierGroupsOptions(seasonOn, userId, tableId));
   const groups = groupsQuery.data ?? null;
 
   // 이전/다음 곡 이동: 열린 창이 있으면 스와이프를 끈다. 바는 목록에서 들어온 기억이 지금 채보와 맞을 때만 보인다(use-detail-nav)
@@ -175,8 +172,8 @@ export function SongDetailView({
       part: chart.instrumentPart,
       difficulty: chart.difficultyType,
       level: chart.level,
-      tier: found?.group.tier ?? null,
-      entry: found?.entry ?? null,
+      // 다음 시즌 모드에서도 지금 시즌의 값으로 연다(currentTableValues)
+      ...(found ? currentTableValues(found.group.tier, found.entry) : { tier: null, entry: null }),
     });
   };
   // isSuccess: 서열표를 못 받았을 때(오류)는 found가 null이라 "추가"로 보이는데, 저장하면 이미 있는 줄을 빈 값으로 덮어쓸 수 있어서 숨긴다.
