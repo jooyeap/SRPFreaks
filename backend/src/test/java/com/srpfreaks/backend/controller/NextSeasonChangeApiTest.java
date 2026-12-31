@@ -191,8 +191,8 @@ class NextSeasonChangeApiTest {
         return "{\"tierLabel\": " + tier + ", \"pattern\": " + (pattern == null ? "null" : "\"" + pattern + "\"") + "}";
     }
 
-    private List<?> actions() {
-        return em.createQuery("select a.action from AuditLog a order by a.id").getResultList();
+    private List<String> actions() {
+        return em.createQuery("select a.action from AuditLog a order by a.id", String.class).getResultList();
     }
 
     // ---- 새지 않음
