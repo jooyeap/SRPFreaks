@@ -77,16 +77,18 @@ function serve(over: { mine?: () => Response; list?: () => Response; detail?: ()
   fetchMock.mockImplementation((input) => {
     const url = String(input);
     if (/\/testers\/\d+$/.test(url)) return Promise.resolve(over.detail?.() ?? json({ userId: 21, nickname: "sample_ace", rating: response() }));
+    if (url.includes("/next-season-changes/counts")) return Promise.resolve(json({ all: 6, tier: 5, pattern: 3, mine: 4 }));
+    if (url.includes("/next-season-changes")) return Promise.resolve(json({ content: [], page: 0, size: 30, totalElements: 0, totalPages: 0 }));
     if (url.includes("/testers")) return Promise.resolve(over.list?.() ?? json(testers()));
     return Promise.resolve(over.mine?.() ?? json(response()));
   });
 }
 
-const moves = { onPageChange: vi.fn(), onOpenTester: vi.fn(), onBackToList: vi.fn() };
+const moves = { onPageChange: vi.fn(), onFilterChange: vi.fn(), onOpenTester: vi.fn(), onBackToList: vi.fn() };
 
 function Harness({ isAdmin, at }: { isAdmin?: boolean; at?: Partial<NextSeasonPlace> }) {
   const [tab, setTab] = useState<NextSeasonTab>("single");
-  return <NextSeasonView viewerId={9} isAdmin={isAdmin} place={{ view: "mine", userId: null, page: 0, tab, ...at }} moves={{ ...moves, onTabChange: setTab }} />;
+  return <NextSeasonView viewerId={9} isAdmin={isAdmin} place={{ view: "mine", userId: null, page: 0, tab, filter: "all", ...at }} moves={{ ...moves, onTabChange: setTab }} />;
 }
 const tree = (isAdmin?: boolean, at?: Partial<NextSeasonPlace>) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -153,6 +155,14 @@ describe("NextSeasonView (D131)", () => {
 
     expect(row("Newly Rated").getByText(/^차이/)).toHaveTextContent("차이 –");
     expect(row("Newly Rated").getByText("지금 시즌에서는 레이팅 대상이 아닙니다.")).toBeInTheDocument();
+  });
+
+  it("`변경` 탭에 바뀔 채보 수가 붙고 주소로 연다 (D135)", async () => {
+    serve();
+    render(tree(false, { view: "changes" }));
+    expect(await screen.findByRole("link", { name: "변경 6" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "변경 6" })).toHaveAttribute("href", "/next-season?view=changes");
+    expect(await screen.findByText("다음 시즌에 바뀔 예정인 채보입니다. 시즌이 시작되기 전까지 달라질 수 있습니다.")).toBeInTheDocument();
   });
 
   it("줄을 누르면 계산 내역이 펼쳐지고 aria-expanded로 알린다", async () => {
@@ -311,8 +321,12 @@ describe("next-season 주소", () => {
   const read = (query: string) => placeFromParams(new URLSearchParams(query), 9);
 
   it("주소를 읽고 다시 만들면 같다", () => {
-    expect(read("")).toEqual({ view: "mine", userId: null, page: 0, tab: "single" });
-    const detail = { view: "testers", userId: 21, page: 1, tab: "other" } as const;
+    expect(read("view=changes&filter=tier")).toEqual({ view: "changes", userId: null, page: 0, tab: "single", filter: "tier" });
+    expect(read("view=changes&filter=x").filter).toBe("all");
+    expect(nextSeasonHref({ view: "changes", filter: "all" })).toBe("/next-season?view=changes");
+    expect(nextSeasonHref({ view: "changes", filter: "mine", tab: "other" })).toBe("/next-season?view=changes&filter=mine");
+    expect(read("")).toEqual({ view: "mine", userId: null, page: 0, tab: "single", filter: "all" });
+    const detail = { view: "testers", userId: 21, page: 1, tab: "other", filter: "all" } as const;
     expect(nextSeasonHref(detail)).toBe("/next-season?view=testers&page=2&user=21&group=other");
     expect(read("view=testers&page=2&user=21&group=other")).toEqual(detail);
     expect(nextSeasonHref({ view: "mine", tab: "single" })).toBe("/next-season");
@@ -320,7 +334,7 @@ describe("next-season 주소", () => {
 
   it("본인을 가리키면 내 점수이고, 이상한 값은 기본값이다", () => {
     expect(read("view=testers&user=9").view).toBe("mine");
-    expect(read("view=testers&user=abc&page=-1")).toEqual({ view: "testers", userId: null, page: 0, tab: "single" });
+    expect(read("view=testers&user=abc&page=-1")).toEqual({ view: "testers", userId: null, page: 0, tab: "single", filter: "all" });
     expect(read("view=zzz&user=21").userId).toBeNull();
   });
 });

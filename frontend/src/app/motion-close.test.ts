@@ -81,6 +81,7 @@ describe("눌림·닫힘 모션 (D82, 모션 PR 4)", () => {
       "components/song/TableEntryEditDialog.tsx",
       "components/song/ChartAddDialog.tsx",
       "components/songs/SongCreateDialog.tsx",
+      "components/season/SeasonSheet.tsx",
       "components/rating/RatingCardDialog.tsx",
       "components/record/RecordDialog.tsx",
       "components/mypage/AnalysisHelpSheet.tsx",

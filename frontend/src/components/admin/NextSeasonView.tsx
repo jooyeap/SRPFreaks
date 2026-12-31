@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { NextSeasonChanges } from "@/components/season/NextSeasonChanges";
 import { NextSeasonTesters } from "@/components/admin/NextSeasonTesters";
 import { BACK_BUTTON_CLASS, BackArrow } from "@/components/BackArrow";
 import { BackLink } from "@/components/BackLink";
@@ -20,6 +21,7 @@ import { patternLabel } from "@/lib/chart-labels";
 import { chartTierAttrs } from "@/lib/chart-tier";
 import { formatScore, formatTier } from "@/lib/format";
 import { useJackets } from "@/lib/jackets";
+import { fetchNextSeasonChangeCounts, nextSeasonChangeKeys, type ChangeFilter } from "@/lib/next-season-changes";
 import {
   fetchNextSeasonRating,
   fetchNextSeasonTester,
@@ -46,6 +48,8 @@ const num = (chunks: ReactNode) => <span className="font-num">{chunks}</span>;
 export interface NextSeasonMoves {
   onTabChange: (tab: NextSeasonTab) => void;
   onPageChange: (page: number) => void;
+  /** 변경 목록의 필터를 골랐다 */
+  onFilterChange: (filter: ChangeFilter) => void;
   /** 목록에서 한 사람(또는 나)을 눌렀다 */
   onOpenTester: () => void;
   /** 상세에서 목록으로 돌아간다 */
@@ -57,7 +61,7 @@ export interface NextSeasonMoves {
  *
  * 지금 레이팅에는 영향이 없는 시험 화면이다. 점수와 차이는 서버 값을 그대로 보여 준다.
  * 새 점수의 티어 색은 다음 시즌 곡 수(서버의 정원 50)로 나눈 기준을 쓴다(D133). 지금 기준(÷ 40)을 쓰면 뜻이 달라진다.
- * 탭은 `내 점수`와 `테스터`이고, 테스터 상세는 내 점수와 같은 본문(Body)을 쓴다.
+ * 탭은 `내 점수`·`테스터`·`변경`(D135)이고, 테스터 상세는 내 점수와 같은 본문(Body)을 쓴다.
  */
 export function NextSeasonView({
   viewerId,
@@ -96,24 +100,30 @@ export function NextSeasonView({
       {place.view === "testers" && place.userId !== null ? (
         <TesterDetail key={place.userId} viewerId={viewerId} userId={place.userId} tab={place.tab} moves={moves} />
       ) : (
-        <Overview viewerId={viewerId} place={place} moves={moves} />
+        <Overview viewerId={viewerId} isAdmin={isAdmin} place={place} moves={moves} />
       )}
     </div>
   );
 }
 
-/** `내 점수 | 테스터 n` 탭과 그 본문. 테스터 수는 목록 응답의 전체 수라서 받기 전에는 글자만 보인다. */
-function Overview({ viewerId, place, moves }: { viewerId: number; place: NextSeasonPlace; moves: NextSeasonMoves }) {
+/** `내 점수 | 테스터 n | 변경 n` 탭과 그 본문. 수는 받기 전에는 글자만 보이고, 변경이 없으면 변경 수도 쓰지 않는다. */
+function Overview({ viewerId, isAdmin, place, moves }: { viewerId: number; isAdmin: boolean; place: NextSeasonPlace; moves: NextSeasonMoves }) {
   const t = useTranslations("NextSeason");
+  const tChanges = useTranslations("NextSeasonChanges");
   const testers = useQuery({
     queryKey: nextSeasonKeys.testers(viewerId, place.page),
     queryFn: ({ signal }) => fetchNextSeasonTesters(place.page, signal),
     placeholderData: keepPreviousData,
   });
+  const changes = useQuery({
+    queryKey: nextSeasonChangeKeys.counts(viewerId),
+    queryFn: ({ signal }) => fetchNextSeasonChangeCounts(signal),
+  });
   const showTesters = place.view === "testers";
   const tabs = [
-    { on: !showTesters, href: nextSeasonHref({ tab: place.tab }), text: t("viewMine"), count: null },
+    { on: place.view === "mine", href: nextSeasonHref({ tab: place.tab }), text: t("viewMine"), count: null },
     { on: showTesters, href: nextSeasonHref({ view: "testers" }), text: t("viewTesters"), count: testers.data?.totalElements ?? null },
+    { on: place.view === "changes", href: nextSeasonHref({ view: "changes" }), text: tChanges("view"), count: changes.data?.all || null },
   ];
   return (
     <>
@@ -133,7 +143,9 @@ function Overview({ viewerId, place, moves }: { viewerId: number; place: NextSea
           </Link>
         ))}
       </nav>
-      {showTesters ? (
+      {place.view === "changes" ? (
+        <NextSeasonChanges viewerId={viewerId} isAdmin={isAdmin} filter={place.filter} onFilterChange={moves.onFilterChange} counts={changes.data ?? null} />
+      ) : showTesters ? (
         testers.data ? (
           <>
             <p className="break-keep text-xs text-fg-sub">{t("testersNote")}</p>

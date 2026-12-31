@@ -29,6 +29,13 @@ describe("서열표 변경 줄 (홈 새소식·공지사항 공용)", () => {
     expect(name).toBe("Sample Song, Guitar MAS 9.60, 복합(단일) | 추천 상, 변경, 기준 5.8 → 5.9, 상수 13.00 → 14.00, 속성 단일 → 복합(단일)");
   });
 
+  it("표시를 주면 `변경` 대신 그 글자가 보이고 읽는 이름에는 읽어 줄 글이 들어간다 (D135)", () => {
+    render(<TierChangeRow item={merged(base)} mark={{ text: "▲ 0.1", label: "0.1 올라감" }} />);
+    expect(screen.getByText("▲ 0.1")).toBeInTheDocument();
+    expect(screen.queryByText("변경")).toBeNull();
+    expect(screen.getByRole("link").getAttribute("aria-label")).toContain(", 0.1 올라감, ");
+  });
+
   it("날짜(MM-DD)는 showDate일 때만 줄과 읽는 이름에 나온다", () => {
     const { rerender } = render(<TierChangeRow item={merged(base)} />);
     expect(screen.queryByText("11-01")).toBeNull();

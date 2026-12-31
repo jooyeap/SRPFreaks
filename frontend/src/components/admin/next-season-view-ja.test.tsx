@@ -37,7 +37,7 @@ const body: NextSeasonRatingResponse = {
   ],
 };
 
-const MOVES = { onTabChange: () => {}, onPageChange: () => {}, onOpenTester: () => {}, onBackToList: () => {} };
+const MOVES = { onTabChange: () => {}, onPageChange: () => {}, onFilterChange: () => {}, onOpenTester: () => {}, onBackToList: () => {} };
 const list = {
   content: [
     { rank: 1, userId: 21, nickname: "sample", currentScore: 100, nextScore: 90, nextTier: null, chartCount: 48, limit: 50, lackCount: 2, totalDiff: -10, me: false },
@@ -52,7 +52,7 @@ it("다음 시즌 미리보기가 일본어로 나온다", async () => {
     ));
   const { container } = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <NextSeasonView viewerId={9} place={{ view: "mine", userId: null, page: 0, tab: "single" }} moves={MOVES} />
+      <NextSeasonView viewerId={9} place={{ view: "mine", userId: null, page: 0, tab: "single", filter: "all" }} moves={MOVES} />
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole("button", { name: "サンプル曲" }));
@@ -71,7 +71,7 @@ it("테스터 목록이 일본어로 나온다", async () => {
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json" } }))));
   const { container } = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <NextSeasonView viewerId={9} place={{ view: "testers", userId: null, page: 0, tab: "single" }} moves={MOVES} />
+      <NextSeasonView viewerId={9} place={{ view: "testers", userId: null, page: 0, tab: "single", filter: "all" }} moves={MOVES} />
     </QueryClientProvider>,
   );
   expect(await screen.findByRole("list", { name: "テスター一覧" })).toHaveTextContent("あと2曲");

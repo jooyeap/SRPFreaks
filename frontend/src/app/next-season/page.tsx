@@ -30,6 +30,7 @@ function NextSeasonContent({ viewerId, isAdmin }: { viewerId: number; isAdmin: b
       moves={{
         onTabChange: (tab) => replace({ tab }),
         onPageChange: (page) => replace({ page }),
+        onFilterChange: (filter) => replace({ filter }),
         onOpenTester: () => {
           openedFromList.current = true;
         },
