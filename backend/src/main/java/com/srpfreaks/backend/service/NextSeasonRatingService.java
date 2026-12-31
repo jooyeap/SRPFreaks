@@ -27,6 +27,7 @@ import com.srpfreaks.backend.entity.LabeledEnum;
 import com.srpfreaks.backend.entity.PatternType;
 import com.srpfreaks.backend.entity.User;
 import com.srpfreaks.backend.mapper.ChartRatingRow;
+import com.srpfreaks.backend.mapper.NextSeasonChangeMapper;
 import com.srpfreaks.backend.mapper.RatingCandidate;
 import com.srpfreaks.backend.repository.SongDifficultyRepository;
 import com.srpfreaks.backend.service.NextSeasonRatingRules.Breakdown;
@@ -52,6 +53,9 @@ import java.util.stream.Stream;
  * 흐름: 지금 레이팅과 후보 채보를 한 번 읽음(SkillService.ratingBasis) -> 채보마다 새 규칙으로 계산
  *       -> 그룹 3개로 나눠 상위만 뽑음 -> 합계 -> 지금과 같은 티어 구간표에 대입.
  *
+ * 다음 시즌에 난이도·속성이 바뀔 채보(D135)는 바뀐 값으로 계산한다({@link #nextCharts}). 비교용 "지금 점수"와 지금 총점은
+ * 언제나 지금 값이다. 바뀌는 채보가 없으면 두 후보가 같다.
+ *
  * 모자란 칸은 0점이다(다른 그룹의 곡으로 채우지 않는다).
  * 정원을 넘친 복합(단일)은 그 외로 옮기지 않고 뺀다.
  */
@@ -67,11 +71,12 @@ public class NextSeasonRatingService {
     private final SkillService skillService;
     private final TesterAccessPolicy testerAccessPolicy;
     private final SongDifficultyRepository songDifficultyRepository;
+    private final NextSeasonChangeMapper nextSeasonChangeMapper;
 
     /** actorId는 토큰의 본인이다. 다른 유저를 지정할 방법은 없다. */
     public NextSeasonRatingResponse preview(Long actorId) {
         testerAccessPolicy.require(actorId);
-        return calculate(skillService.ratingBasis(actorId));
+        return calculate(actorId, skillService.ratingBasis(actorId));
     }
 
     /**
@@ -84,7 +89,7 @@ public class NextSeasonRatingService {
         List<User> users = testerAccessPolicy.allowedUsers();
         Map<Long, RatingBasis> basis = skillService.ratingBasisAll(users.stream().map(User::getId).toList());
         List<Ranked> ranked = users.stream()
-                .map(user -> new Ranked(user, calculate(basis.get(user.getId()))))
+                .map(user -> new Ranked(user, calculate(user.getId(), basis.get(user.getId()))))
                 .sorted(Comparator.comparing((Ranked r) -> r.rating().next().totalScore()).reversed()
                         .thenComparing(r -> r.user().getId()))
                 .toList();
@@ -108,14 +113,15 @@ public class NextSeasonRatingService {
     public NextSeasonTesterDetailResponse tester(Long actorId, Long userId) {
         testerAccessPolicy.require(actorId);
         User user = testerAccessPolicy.findAllowed(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-        return new NextSeasonTesterDetailResponse(user.getId(), user.getNickname(), calculate(skillService.ratingBasis(user.getId())));
+        return new NextSeasonTesterDetailResponse(user.getId(), user.getNickname(),
+                calculate(user.getId(), skillService.ratingBasis(user.getId())));
     }
 
     /** 목록 바로 다음 순위의 후보곡(D133). 곡 수는 지금 시즌 후보곡과 같다. 정원을 넘친 복합(단일)도 자기 그룹의 후보다. */
     public NextSeasonCandidatesResponse candidates(Long actorId) {
         testerAccessPolicy.require(actorId);
         RatingBasis basis = skillService.ratingBasis(actorId);
-        List<Rated> rated = rate(basis);
+        List<Rated> rated = rate(actorId, basis);
         Set<Long> currentIds = currentIds(basis);
         List<GroupCandidates> groups = new ArrayList<>();
         for (Group group : Group.values()) {
@@ -132,12 +138,12 @@ public class NextSeasonRatingService {
     }
 
     /**
-     * 기준 난이도 하나에 속한 내 채보의 점수(D133). 서열표 폴더 한 화면이 한 번에 쓰는 양이라 페이지를 나누지 않는다.
+     * 다음 시즌의 기준 난이도 하나에 속한 내 채보의 점수(D133·D135). 서열표 폴더 한 화면이 한 번에 쓰는 양이라 페이지를 나누지 않는다.
      * 순위와 보더는 그 난이도 안이 아니라 그룹 전체로 센다.
      */
     public NextSeasonChartsResponse charts(Long actorId, BigDecimal tier) {
         testerAccessPolicy.require(actorId);
-        List<Rated> rated = rate(skillService.ratingBasis(actorId));
+        List<Rated> rated = rate(actorId, skillService.ratingBasis(actorId));
         List<ChartScore> charts = new ArrayList<>();
         for (Group group : Group.values()) {
             List<Rated> ranked = ranked(rated, group);
@@ -161,13 +167,13 @@ public class NextSeasonRatingService {
     public NextSeasonPreviewResponse previewRecord(Long actorId, Long chartId, BigDecimal rate, boolean fullCombo) {
         testerAccessPolicy.require(actorId);
         songDifficultyRepository.findByIdAndDeletedFalse(chartId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-        ChartRatingRow row = skillService.chartRatingRow(actorId, chartId, skillService.ratingConfig());
+        ChartRatingRow row = nextRow(skillService.chartRatingRow(actorId, chartId, skillService.ratingConfig()));
         NotRatedReason reason = row == null ? NotRatedReason.NOT_RATED : SkillService.notRatedReason(row);
         if (reason != null) {
             return NextSeasonPreviewResponse.notRated(reason, NextSeasonRatingRules.totalLimit());
         }
         RatingBasis basis = skillService.ratingBasis(actorId);
-        List<Rated> before = rate(basis);
+        List<Rated> before = rate(actorId, basis);
         Rated mine = before.stream().filter(r -> r.id().equals(chartId)).findFirst().orElse(null);
         PatternType pattern = LabeledEnum.fromLabel(PatternType.class, row.pattern());
         Group group = NextSeasonRatingRules.groupOf(pattern);
@@ -225,10 +231,48 @@ public class NextSeasonRatingService {
                 .collect(Collectors.toSet());
     }
 
+    /**
+     * 다음 시즌의 후보 채보(D135): 지금 후보에서 바뀌는 채보를 빼고, 바뀐 값으로 다시 넣는다.
+     * 빼고 넣는 두 단계로 하는 이유: 지금은 미정·속성 없음이라 후보에 없던 채보가 들어와야 하고, 반대로 미정·레이팅 제외가 되는
+     * 채보는 나가야 해서 값만 덮어써서는 맞지 않는다. score는 비교용 지금 점수라 지금 후보가 아니던 채보는 null이다.
+     */
+    private List<ScoredChart> nextCharts(Long userId, RatingBasis basis) {
+        List<RatingCandidate> changed = basis.tableId() == null ? List.of()
+                : nextSeasonChangeMapper.findMyChangedCharts(basis.tableId(), userId, basis.noteOption().name());
+        if (changed.isEmpty()) {
+            return basis.charts();
+        }
+        Map<Long, ScoredChart> now = basis.charts().stream()
+                .collect(Collectors.toMap(c -> c.candidate().songDifficultyId(), c -> c));
+        Set<Long> changedIds = changed.stream().map(RatingCandidate::songDifficultyId).collect(Collectors.toSet());
+        List<ScoredChart> charts = new ArrayList<>(basis.charts().stream()
+                .filter(c -> !changedIds.contains(c.candidate().songDifficultyId())).toList());
+        for (RatingCandidate c : changed) {
+            if (c.tier() != null && c.pattern() != null) {   // 레이팅 제외는 rate()의 그룹 판정이 뺀다
+                ScoredChart before = now.get(c.songDifficultyId());
+                charts.add(new ScoredChart(c, LabeledEnum.fromLabel(PatternType.class, c.pattern()),
+                        before == null ? null : before.score()));
+            }
+        }
+        return charts;
+    }
+
+    /** 채보 한 줄의 서열표 값을 다음 시즌 값으로 바꾼다. 바뀌지 않는 채보와 서열표에 없는 채보는 그대로다. */
+    private ChartRatingRow nextRow(ChartRatingRow row) {
+        if (row == null || row.entryId() == null) {
+            return row;
+        }
+        return skillService.ratingTableId()
+                .flatMap(tableId -> nextSeasonChangeMapper.findNextValues(tableId, row.chartId()).stream().findFirst())
+                .map(next -> new ChartRatingRow(row.chartId(), row.entryId(), next.tier(), next.pattern(), row.ratingEnabled(),
+                        row.bestRate()))
+                .orElse(row);
+    }
+
     /** 후보 채보마다 새 규칙의 점수를 낸다. 어느 그룹에도 들지 않는 채보는 뺀다. */
-    private static List<Rated> rate(RatingBasis basis) {
+    private List<Rated> rate(Long userId, RatingBasis basis) {
         List<Rated> rated = new ArrayList<>();
-        for (ScoredChart chart : basis.charts()) {
+        for (ScoredChart chart : nextCharts(userId, basis)) {
             RatingCandidate c = chart.candidate();
             Group group = NextSeasonRatingRules.groupOf(chart.pattern());
             if (group != null) {
@@ -240,10 +284,10 @@ public class NextSeasonRatingService {
         return rated;
     }
 
-    private static NextSeasonRatingResponse calculate(RatingBasis basis) {
+    private NextSeasonRatingResponse calculate(Long userId, RatingBasis basis) {
         SkillResponse skill = basis.skill();
         Set<Long> currentIds = currentIds(basis);
-        List<Rated> rated = rate(basis);
+        List<Rated> rated = rate(userId, basis);
 
         // 지금 총점은 목록에 든 채보의 반올림 전 점수로 다시 더한다(차이를 반올림한 값끼리 빼지 않으려고)
         BigDecimal currentTotal = BigDecimal.ZERO;
@@ -299,16 +343,16 @@ public class NextSeasonRatingService {
     private static Item item(int rank, Rated r, Set<Long> currentIds) {
         RatingCandidate c = r.chart().candidate();
         Breakdown b = r.result();
-        BigDecimal current = r.chart().score();
-        BigDecimal scaled = current.multiply(NextSeasonRatingRules.COMPARE_RATIO);
+        BigDecimal current = r.chart().score();   // 지금 레이팅 대상이 아니면 null이고, 견줄 점수가 없어 차이도 null이다
+        BigDecimal scaled = current == null ? null : current.multiply(NextSeasonRatingRules.COMPARE_RATIO);
         return new Item(rank, c.songDifficultyId(), c.songId(), c.title(),
                 InstrumentPart.valueOf(c.part()), DifficultyType.valueOf(c.difficulty()), c.level(), c.tier(),
                 r.chart().pattern().getLabel(), c.bestRate(), c.fullCombo(),
                 AchievementStage.of(c.bestRate(), c.fullCombo()), r.constant(),
                 b.baseRate(), RatingCalculator.display(b.base()), b.overRate(), RatingCalculator.display(b.over()),
                 b.rewards().stream().map(w -> new RewardLine(w.kind(), w.points())).toList(), b.reward(),
-                b.floored(), RatingCalculator.display(b.score()), RatingCalculator.display(current),
-                RatingCalculator.display(scaled), RatingCalculator.display(b.score().subtract(scaled)),
+                b.floored(), RatingCalculator.display(b.score()), display(current),
+                display(scaled), scaled == null ? null : display(b.score().subtract(scaled)),
                 currentIds.contains(c.songDifficultyId()));
     }
 

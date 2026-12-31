@@ -1701,6 +1701,8 @@
     "actionDifficultyDelete": "譜面の削除",
     "actionTableEntryCreate": "難易度表に譜面を追加",
     "actionTableEntryUpdate": "難易度表の値を編集",
+    "actionNextSeasonChangeSave": "次シーズンの変更を保存",
+    "actionNextSeasonChangeCancel": "次シーズンの変更を取り消し",
     "actionUserRoleChange": "ロール変更",
     "actionUserBlock": "アカウントブロック",
     "actionUserUnblock": "ブロック解除",
@@ -2672,6 +2674,7 @@
     "rewardNone": "なし",
     "rewardBelowA": "A未満",
     "currentScaled": "現在のスコア {score} の{percent}%",
+    "currentNotRated": "現在のシーズンではレーティング対象外です。",
     "floored": "合計が0点を下回ったため、0点として計算しました。",
     "songLink": "曲詳細を見る",
     "scoreTableLink": "次シーズンのスコア表を見る"

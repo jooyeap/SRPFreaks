@@ -285,14 +285,15 @@ public class SkillService {
             List<Scored> scored = table.map(t -> score(userId, config, calculator, t)).orElseGet(List::of);
             result.put(userId, new RatingBasis(rateScored(scored, config, tiers).skill(),
                     scored.stream().map(s -> new ScoredChart(s.candidate(), s.pattern(), s.score())).toList(),
-                    calculator, tiers));
+                    calculator, tiers, table.map(DifficultyTable::getId).orElse(null), config.noteOption()));
         }
         return result;
     }
 
-    /** {@link #ratingBasis}의 결과. charts의 점수는 반올림하지 않은 지금 점수이고, tiers는 min_score 오름차순이다. */
+    /** {@link #ratingBasis}의 결과. charts의 점수는 반올림하지 않은 지금 점수이고, tiers는 min_score 오름차순이다.
+     * tableId(없으면 null)와 noteOption은 이 값들을 읽은 서열표와 옵션이다. 다음 시즌 변경(D135)이 같은 표에서 읽게 한다. */
     public record RatingBasis(SkillResponse skill, List<ScoredChart> charts, RatingCalculator calculator,
-                              List<PlayerTier> tiers) {
+                              List<PlayerTier> tiers, Long tableId, NoteOption noteOption) {
 
         /** 합계(반올림 전)에 맞는 플레이어 티어. 지금 레이팅과 같은 구간표·같은 판정을 쓴다. */
         public PlayerTierResponse tierOf(BigDecimal total) {
@@ -307,6 +308,13 @@ public class SkillService {
     /** 레이팅이 쓰는 노트 옵션(설정 rating.note_option). 스냅샷 목록처럼 계산 없이 옵션만 필요할 때 쓴다. */
     public NoteOption ratingNoteOption() {
         return RatingConfig.from(ratingSettings()).noteOption();
+    }
+
+    /** 레이팅이 쓰는 서열표의 id. 아직 없으면 빈 값. 다음 시즌 변경(D135)이 같은 표를 보게 하려고 둔다. */
+    public Optional<Long> ratingTableId() {
+        return difficultyTableRepository
+                .findFirstByNoteOptionAndStatusOrderByIdAsc(ratingNoteOption(), TableStatus.ACTIVE)
+                .map(DifficultyTable::getId);
     }
 
     /** 지금 설정으로 만든 레이팅 계산기. 레이팅 목록 밖의 채보 점수(라이벌 비교, D56)를 같은 수식으로 계산할 때 쓴다. */

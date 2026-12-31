@@ -36,6 +36,7 @@ public record NextSeasonRatingResponse(Summary current, Summary next, BigDecimal
      * 목록의 한 채보. 앞쪽 필드 이름은 레이팅 목록 항목(SkillEntryResponse)과 같다.
      * rank = 다음 시즌 그룹 안의 순위(1부터), score = 다음 시즌 점수, currentScore = 지금 점수.
      * currentScaled = 지금 점수의 80%, diff = score − currentScaled.
+     * tier·pattern은 다음 시즌 값이다(D135). 지금은 레이팅 대상이 아닌 채보면 currentScore·currentScaled·diff가 null이다.
      * inCurrentList = 지금 레이팅 목록에 있는지(false면 화면에 `새로 포함`), floored = 0점으로 올렸는지.
      */
     public record Item(int rank, Long songDifficultyId, Long songId, String title, InstrumentPart part,
