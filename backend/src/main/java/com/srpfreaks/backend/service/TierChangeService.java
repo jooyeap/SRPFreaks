@@ -41,8 +41,7 @@ public class TierChangeService {
         return new PageResponse<>(content, safePage, safeSize, total, totalPages);
     }
 
-    /** 다음 시즌 변경 목록(D135)도 같은 줄 모양을 쓴다. */
-    static TierChangeResponse toResponse(TierChangeRow row) {
+    private static TierChangeResponse toResponse(TierChangeRow row) {
         return new TierChangeResponse(
                 row.changedAt().toInstant(ZoneOffset.UTC),
                 "TABLE_ENTRY_CREATE".equals(row.action()),

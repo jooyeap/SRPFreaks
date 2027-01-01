@@ -27,6 +27,7 @@ import com.srpfreaks.backend.entity.LabeledEnum;
 import com.srpfreaks.backend.entity.PatternType;
 import com.srpfreaks.backend.entity.User;
 import com.srpfreaks.backend.mapper.ChartRatingRow;
+import com.srpfreaks.backend.mapper.NextSeasonCandidateRow;
 import com.srpfreaks.backend.mapper.NextSeasonChangeMapper;
 import com.srpfreaks.backend.mapper.RatingCandidate;
 import com.srpfreaks.backend.repository.SongDifficultyRepository;
@@ -53,7 +54,7 @@ import java.util.stream.Stream;
  * 흐름: 지금 레이팅과 후보 채보를 한 번 읽음(SkillService.ratingBasis) -> 채보마다 새 규칙으로 계산
  *       -> 그룹 3개로 나눠 상위만 뽑음 -> 합계 -> 지금과 같은 티어 구간표에 대입.
  *
- * 다음 시즌에 난이도·속성이 바뀔 채보(D135)는 바뀐 값으로 계산한다({@link #nextCharts}). 비교용 "지금 점수"와 지금 총점은
+ * 다음 시즌에 난이도·속성·레이팅 반영이 바뀔 채보(D135)는 바뀐 값으로 계산한다({@link #nextCharts}). 비교용 "지금 점수"와 지금 총점은
  * 언제나 지금 값이다. 바뀌는 채보가 없으면 두 후보가 같다.
  *
  * 모자란 칸은 0점이다(다른 그룹의 곡으로 채우지 않는다).
@@ -234,23 +235,23 @@ public class NextSeasonRatingService {
     /**
      * 다음 시즌의 후보 채보(D135): 지금 후보에서 바뀌는 채보를 빼고, 바뀐 값으로 다시 넣는다.
      * 빼고 넣는 두 단계로 하는 이유: 지금은 미정·속성 없음이라 후보에 없던 채보가 들어와야 하고, 반대로 미정·레이팅 제외가 되는
-     * 채보는 나가야 해서 값만 덮어써서는 맞지 않는다. score는 비교용 지금 점수라 지금 후보가 아니던 채보는 null이다.
+     * 채보는 나가야 해서 값만 덮어써서는 맞지 않는다. 레이팅 반영도 같다: 다음 시즌의 스위치가 꺼진 채보는 빼기만 하고 다시 넣지 않는다. score는 비교용 지금 점수라 지금 후보가 아니던 채보는 null이다.
      */
     private List<ScoredChart> nextCharts(Long userId, RatingBasis basis) {
-        List<RatingCandidate> changed = basis.tableId() == null ? List.of()
+        List<NextSeasonCandidateRow> changed = basis.tableId() == null ? List.of()
                 : nextSeasonChangeMapper.findMyChangedCharts(basis.tableId(), userId, basis.noteOption().name());
         if (changed.isEmpty()) {
             return basis.charts();
         }
         Map<Long, ScoredChart> now = basis.charts().stream()
                 .collect(Collectors.toMap(c -> c.candidate().songDifficultyId(), c -> c));
-        Set<Long> changedIds = changed.stream().map(RatingCandidate::songDifficultyId).collect(Collectors.toSet());
+        Set<Long> changedIds = changed.stream().map(NextSeasonCandidateRow::songDifficultyId).collect(Collectors.toSet());
         List<ScoredChart> charts = new ArrayList<>(basis.charts().stream()
                 .filter(c -> !changedIds.contains(c.candidate().songDifficultyId())).toList());
-        for (RatingCandidate c : changed) {
-            if (c.tier() != null && c.pattern() != null) {   // 레이팅 제외는 rate()의 그룹 판정이 뺀다
+        for (NextSeasonCandidateRow c : changed) {
+            if (c.ratingEnabled() && c.tier() != null && c.pattern() != null) {   // 레이팅 제외는 rate()의 그룹 판정이 뺀다
                 ScoredChart before = now.get(c.songDifficultyId());
-                charts.add(new ScoredChart(c, LabeledEnum.fromLabel(PatternType.class, c.pattern()),
+                charts.add(new ScoredChart(c.toCandidate(), LabeledEnum.fromLabel(PatternType.class, c.pattern()),
                         before == null ? null : before.score()));
             }
         }
@@ -264,7 +265,7 @@ public class NextSeasonRatingService {
         }
         return skillService.ratingTableId()
                 .flatMap(tableId -> nextSeasonChangeMapper.findNextValues(tableId, row.chartId()).stream().findFirst())
-                .map(next -> new ChartRatingRow(row.chartId(), row.entryId(), next.tier(), next.pattern(), row.ratingEnabled(),
+                .map(next -> new ChartRatingRow(row.chartId(), row.entryId(), next.tier(), next.pattern(), next.ratingEnabled(),
                         row.bestRate()))
                 .orElse(row);
     }
