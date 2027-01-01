@@ -392,6 +392,8 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  /* 빛·밝기 filter가 걸린 글자는 줄 전체로 넓힌 링크·버튼의 ::after보다 위에 놓여 클릭을 가로챈다. 글자일 뿐이라 클릭은 통과시킨다(누르는 요소에 직접 붙이지 않는다) */
+  pointer-events: none;
 }
 :root[data-theme="light"] .tier-score { filter: brightness(0.6) saturate(1.5); }
 @media (prefers-color-scheme: light) {

@@ -355,6 +355,8 @@ function GroupList({ group, label, showTitle, rules, chartCount }: { group: Next
 
 /**
  * 채보 한 줄. 곡명 버튼의 눌리는 영역을 ::after로 줄 전체에 넓힌다.
+ * 누르는 동안 버튼이 줄어드는 공통 효과(globals.css)는 끈다(active:scale-none). scale이 걸리면 ::after의 기준이 줄이 아니라
+ * 버튼이 되어, 곡명 밖(화살표·점수)을 눌렀을 때 영역이 사라지고 클릭이 일어나지 않는다.
  * 줄 전체를 <button>으로 감싸지 않는 이유: 버튼 이름이 줄의 모든 숫자가 되어 화면 읽기가 길어진다.
  *
  * 360px 미만에서는 재킷을 줄이고 화살표를 순위 아래로 옮긴다.
@@ -403,7 +405,7 @@ function Row({ item, rank, rules, chartCount }: { item: NextSeasonItem; rank: nu
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => setOpen(!open)}
-            className="block w-full truncate text-left text-[13px] text-fg after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-check-line"
+            className="block w-full truncate text-left text-[13px] text-fg active:scale-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-check-line"
           >
             {item.title}
           </button>
