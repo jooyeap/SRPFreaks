@@ -291,7 +291,7 @@ export async function loadCardJackets(model: { sections: readonly { tiles: reado
 }
 
 /** 곡 타일 하나. 다음 시즌 카드의 기본 디자인(lib/season-card-draw.ts)도 쓴다 */
-export function drawTile(ctx: Ctx, tile: CardTileView, f: CardFonts, compact: boolean, images: Map<string, HTMLImageElement>): void {
+export function drawTile(ctx: Ctx, tile: CardTileView, f: CardFonts, compact: boolean, images: Map<string, HTMLImageElement>, chipWidthText = tile.stageText): void {
   const { x, y, w, h } = tile;
   roundRect(ctx, x, y, w, h, 10);
   ctx.fillStyle = CARD_PANEL;
@@ -334,7 +334,7 @@ export function drawTile(ctx: Ctx, tile: CardTileView, f: CardFonts, compact: bo
 
   // 달성률 + 단계 칩. 칩 안에 단계 글자를 그대로 쓰고 색은 단계 색 표를 따른다(색만으로 전달하지 않는다)
   ctx.font = `700 11px ${f.num}`;
-  const chipW = ctx.measureText(tile.stageText).width + 12;
+  const chipW = ctx.measureText(chipWidthText).width + 12;
   const chipH = 17;
   const chipX = right - chipW;
   const chipY = titleBase - 13;

@@ -29,6 +29,9 @@ import { tierChipOf, tierChipWidth } from "@/lib/tier-chip";
 type Ctx = CanvasRenderingContext2D;
 type Images = Map<string, HTMLImageElement>;
 
+/** 글자가 가장 넓은 달성 단계 */
+const WIDEST_STAGE = "EXC";
+
 /** 세로 이미지의 두 칸 바탕 */
 const PART_BG = "#1d2230";
 
@@ -62,10 +65,12 @@ function drawScore(ctx: Ctx, tile: SeasonCardTile, x: number, base: number, size
   text(ctx, tile.scoreDecText, left + iw, base, decFont, fill);
 }
 
-/** 달성 단계 글자 칩. 오른쪽 끝이 right이고 폭을 돌려준다. 재킷 위에서도 읽히게 불투명한 바탕을 먼저 깐다 */
-function drawStageChip(ctx: Ctx, tile: SeasonCardTile, right: number, y: number, h: number, size: number, f: CardFonts): number {
+/** 단계 칩의 폭: 가장 넓은 `EXC`가 들어가는 폭. 단계마다 폭이 다르면 옆과 아래의 달성률이 칸마다 어긋난다 */
+const stageChipWidth = (ctx: Ctx, size: number, f: CardFonts) => width(ctx, WIDEST_STAGE, `700 ${size}px ${f.num}`) + 12;
+
+/** 달성 단계 글자 칩. 오른쪽 끝이 right이고 폭은 w로 모든 단계가 같다. 재킷 위에서도 읽히게 불투명한 바탕을 먼저 깐다 */
+function drawStageChip(ctx: Ctx, tile: SeasonCardTile, right: number, y: number, w: number, h: number, size: number, f: CardFonts): void {
   const font = `700 ${size}px ${f.num}`;
-  const w = width(ctx, tile.stageText, font) + 12;
   roundRect(ctx, right - w, y, w, h, 5);
   ctx.fillStyle = BG;
   ctx.fill();
@@ -75,7 +80,6 @@ function drawStageChip(ctx: Ctx, tile: SeasonCardTile, right: number, y: number,
   ctx.fill();
   ctx.restore();
   text(ctx, tile.stageText, right - w / 2, y + h / 2 + size * 0.36, font, tile.stageColor, "center");
-  return w;
 }
 
 /** 난이도 알약 `MAS 9.50`. 폭을 돌려준다 */
@@ -152,8 +156,11 @@ function drawJacketTile(ctx: Ctx, tile: SeasonCardTile, f: CardFonts, images: Im
   const title = truncateText(tile.title, w - 20, (value) => width(ctx, value, titleFont));
   text(ctx, title, x + 10, bottom - 56, titleFont, TEXT);
   drawScore(ctx, tile, x + 10, bottom - 20, 29, "left", f);
-  drawStageChip(ctx, tile, x + w - 9, bottom - 47, 17, 12, f);
-  text(ctx, tile.rateText, x + w - 9, bottom - 15, `700 15px ${f.num}`, tile.stageColor, "right");
+  // 단계와 달성률은 폭이 같은 한 칸이고 둘 다 가운데에 맞춘다. 칸 폭은 달성률 다섯 글자(`88.88`)와 EXC 칩 중 넓은 쪽이다
+  const rateFont = `700 15px ${f.num}`;
+  const colW = Math.max(width(ctx, "88.88", rateFont), stageChipWidth(ctx, 12, f));
+  drawStageChip(ctx, tile, x + w - 9, bottom - 47, colW, 17, 12, f);
+  text(ctx, tile.rateText, x + w - 9 - colW / 2, bottom - 15, rateFont, tile.stageColor, "center");
 }
 
 /** 목록 디자인: 한 줄 */
@@ -180,7 +187,8 @@ function drawRow(ctx: Ctx, tile: SeasonCardTile, f: CardFonts, images: Images): 
   const right = x + w - 10;
   const scoreW = width(ctx, tile.scoreIntText, `700 23px ${f.num}`) + width(ctx, tile.scoreDecText, `700 14px ${f.num}`);
   drawScore(ctx, tile, right, y + 23, 23, "right", f);
-  const chipW = drawStageChip(ctx, tile, right, y + 31, 16, 11, f);
+  const chipW = stageChipWidth(ctx, 11, f);
+  drawStageChip(ctx, tile, right, y + 31, chipW, 16, 11, f);
   text(ctx, tile.rateText, right - chipW - 5, y + 43.5, `700 13px ${f.num}`, tile.stageColor, "right");
 
   const left = x + 91;
@@ -286,7 +294,7 @@ export function drawSeasonCard(ctx: Ctx, m: SeasonCardModel, f: CardFonts, image
   for (const section of m.sections) {
     drawSectionTitle(ctx, section, m.design !== "list", accentColor(m.header.tier), f);
     for (const tile of section.tiles) {
-      if (m.design === "basic") drawTile(ctx, tile, f, m.layout === "landscape", images);
+      if (m.design === "basic") drawTile(ctx, tile, f, m.layout === "landscape", images, WIDEST_STAGE);
       else if (m.design === "jacket") drawJacketTile(ctx, tile, f, images);
       else drawRow(ctx, tile, f, images);
     }
