@@ -4,9 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { SONG_CARD, SONG_CARD_TITLE } from "@/components/song/card-style";
 import { ChartBadge } from "@/components/table/Badges";
-import type { TierChangeResponse } from "@/lib/api-types";
 import { formatPlayedDate } from "@/lib/format";
-import { asMergedChange, changeMark, fetchNextSeasonChangesOfSong, nextSeasonChangeKeys } from "@/lib/next-season-changes";
+import { asMergedChange, changeMark, fetchNextSeasonChangesOfSong, nextSeasonChangeKeys, type NextSeasonChange } from "@/lib/next-season-changes";
 import { newsChangeTexts } from "@/lib/tier-change-texts";
 
 /**
@@ -37,7 +36,7 @@ export function NextSeasonChangeCard({ viewerId, songId }: { viewerId: number; s
   );
 }
 
-function Mark({ row }: { row: TierChangeResponse }) {
+function Mark({ row }: { row: NextSeasonChange }) {
   const t = useTranslations();
   const mark = changeMark(row, t);
   return (
@@ -48,7 +47,7 @@ function Mark({ row }: { row: TierChangeResponse }) {
   );
 }
 
-function Line({ row, withMark }: { row: TierChangeResponse; withMark: boolean }) {
+function Line({ row, withMark }: { row: NextSeasonChange; withMark: boolean }) {
   const t = useTranslations();
   return (
     <li className="flex flex-wrap items-start gap-2 py-1.5 text-[13px]">

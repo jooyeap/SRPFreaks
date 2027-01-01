@@ -8,16 +8,19 @@ import { formatTier } from "@/lib/format";
 import { nextSeasonHref } from "@/lib/next-season";
 
 /**
- * 다음 시즌 모드의 서열표 줄에 붙는 칩(D135, 시안 최종-1의 2번): 난이도가 바뀌면 `5.8 → 5.7`, 속성만 바뀌면 `속성 변경`.
+ * 다음 시즌 모드의 서열표 줄에 붙는 칩(D135, 시안 최종-1의 2번): 난이도가 바뀌면 `5.8 → 5.7`,
+ * 아니면 `속성 변경` > `추천 변경` > `반영 변경` 가운데 하나.
  * 지금 시즌의 서열표에는 now가 없어 아무것도 그리지 않는다.
  */
 export function SeasonChangeChip({ entry, tier }: { entry: TableEntryResponse; tier: number | null }) {
   const t = useTranslations();
   if (!entry.now) return null;
-  const moved = entry.now.tier !== tier;
+  const { now } = entry;
+  const moved = now.tier !== tier;
+  const kind = now.pattern !== entry.pattern ? "patternChip" : now.recommend !== entry.recommend ? "recommendChip" : "ratingChip";
   return (
     <span className="shrink-0 whitespace-nowrap rounded-full border border-check-line bg-check-bg px-1.5 text-[10px] font-bold leading-4 text-check-fg">
-      {moved ? <span className="font-num">{`${formatTier(entry.now.tier, t)} → ${formatTier(tier, t)}`}</span> : t("NextSeasonChanges.patternChip")}
+      {moved ? <span className="font-num">{`${formatTier(now.tier, t)} → ${formatTier(tier, t)}`}</span> : t(`NextSeasonChanges.${kind}`)}
     </span>
   );
 }

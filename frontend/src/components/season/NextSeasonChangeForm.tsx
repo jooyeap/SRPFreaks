@@ -5,21 +5,25 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useMemo, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
-import type { z } from "zod";
 import { ChartBadge } from "@/components/table/Badges";
 import { useToast } from "@/components/Toast";
 import { ApiError } from "@/lib/api";
-import { patternLabel } from "@/lib/chart-labels";
+import { patternLabel, recommendLabel } from "@/lib/chart-labels";
 import { formatTier } from "@/lib/format";
 import { nextSeasonKeys } from "@/lib/next-season";
-import { asMergedChange, cancelNextSeasonChange, saveNextSeasonChange, type NextSeasonTarget } from "@/lib/next-season-changes";
-import { makeTableEntrySchema, PATTERN_CHOICES } from "@/lib/table-entry-admin";
+import { asMergedChange, cancelNextSeasonChange, saveNextSeasonChange, type NextSeasonChange, type NextSeasonTarget } from "@/lib/next-season-changes";
+import {
+  makeTableEntrySchema,
+  PATTERN_CHOICES,
+  RECOMMEND_CHOICES,
+  toTableEntryBody,
+  type TableEntryFormValues,
+  type TableEntryUpdateBody,
+} from "@/lib/table-entry-admin";
 import { newsChangeTexts } from "@/lib/tier-change-texts";
+import type { MergedTierChange } from "@/lib/tier-changes";
 
 const FIELD = "w-full rounded-[10px] border border-line bg-card px-3 py-2 text-fg";
-
-const makeSchema = (t: Parameters<typeof makeTableEntrySchema>[0]) => makeTableEntrySchema(t).pick({ tier: true, pattern: true });
-type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
 /**
  * 채보 하나의 다음 시즌 값(D135, ADMIN 이상, 시안 최종-2의 3번). 변경 목록의 창과 곡 상세의 `다음 시즌` 쪽이 같이 쓴다.
@@ -41,29 +45,43 @@ export function NextSeasonChangeForm({
   const ids = useId();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const schema = useMemo(() => makeSchema(t), [t]);
+  const schema = useMemo(() => makeTableEntrySchema(t), [t]);
   const {
     register,
     handleSubmit,
     setError,
+    setValue,
     control,
     formState: { errors },
-  } = useForm<FormValues>({
+  } = useForm<TableEntryFormValues>({
     resolver: zodResolver(schema),
     mode: "onTouched",
     defaultValues: {
       tier: target.nextTier === null ? "" : target.nextTier.toFixed(1),
+      recommend: RECOMMEND_CHOICES.find((value) => value === target.nextRecommend) ?? "",
       pattern: PATTERN_CHOICES.find((value) => value === target.nextPattern) ?? "",
+      ratingEnabled: target.nextRatingEnabled ?? false,
     },
   });
-  const parsed = schema.safeParse({ tier: useWatch({ control, name: "tier" }), pattern: useWatch({ control, name: "pattern" }) });
-  const entered = parsed.success ? toBody(parsed.data) : null;
-  const same = entered !== null && entered.tierLabel === target.tier && entered.pattern === target.pattern;
+  const ratingEnabled = useWatch({ control, name: "ratingEnabled" });
+  const parsed = schema.safeParse({
+    tier: useWatch({ control, name: "tier" }),
+    recommend: useWatch({ control, name: "recommend" }),
+    pattern: useWatch({ control, name: "pattern" }),
+    ratingEnabled,
+  });
+  const entered = parsed.success ? toTableEntryBody(parsed.data) : null;
+  const same =
+    entered !== null &&
+    entered.tierLabel === target.tier &&
+    entered.pattern === target.pattern &&
+    entered.recommend === target.recommend &&
+    entered.ratingEnabled === (target.ratingEnabled ?? false);
 
   // 다음 시즌의 점수·목록·개수를 모두 새로 받는다. 지금 시즌의 값은 바뀌지 않으므로 건드리지 않는다
   const refresh = () => queryClient.invalidateQueries({ queryKey: nextSeasonKeys.preview(viewerId) });
   const save = useMutation({
-    mutationFn: (values: FormValues) => saveNextSeasonChange(target.songDifficultyId, toBody(values)),
+    mutationFn: (values: TableEntryFormValues) => saveNextSeasonChange(target.songDifficultyId, toTableEntryBody(values)),
     onSuccess: (chart) => {
       toast(chart.changed ? t("NextSeasonChanges.saved") : t("NextSeasonChanges.resetDone"));
       void refresh();
@@ -72,6 +90,7 @@ export function NextSeasonChangeForm({
     onError: (error) => {
       if (!(error instanceof ApiError) || !error.fieldErrors) return;
       if (error.fieldErrors.tierLabel) setError("tier", { message: error.fieldErrors.tierLabel });
+      if (error.fieldErrors.recommend) setError("recommend", { message: error.fieldErrors.recommend });
       if (error.fieldErrors.pattern) setError("pattern", { message: error.fieldErrors.pattern });
     },
   });
@@ -115,16 +134,52 @@ export function NextSeasonChangeForm({
           {...register("tier")}
         />
       </Field>
-      <Field id={`${ids}-pattern`} label={t("Song.pattern")} now={target.pattern === null ? t("Song.none") : patternLabel(target.pattern, t)} error={errors.pattern?.message}>
-        <select id={`${ids}-pattern`} aria-describedby={`${ids}-pattern-now`} className={FIELD} {...register("pattern")}>
-          <option value="">{t("Song.none")}</option>
-          {PATTERN_CHOICES.map((value) => (
-            <option key={value} value={value}>
-              {patternLabel(value, t)}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <div className="grid grid-cols-2 items-end gap-3">
+        <Field id={`${ids}-recommend`} label={t("Song.recommendLevel")} now={target.recommend === null ? t("Song.none") : recommendLabel(target.recommend, t)} error={errors.recommend?.message}>
+          <select id={`${ids}-recommend`} aria-describedby={`${ids}-recommend-now`} className={FIELD} {...register("recommend")}>
+            <option value="">{t("Song.none")}</option>
+            {RECOMMEND_CHOICES.map((value) => (
+              <option key={value} value={value}>
+                {recommendLabel(value, t)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field id={`${ids}-pattern`} label={t("Song.pattern")} now={target.pattern === null ? t("Song.none") : patternLabel(target.pattern, t)} error={errors.pattern?.message}>
+          <select id={`${ids}-pattern`} aria-describedby={`${ids}-pattern-now`} className={FIELD} {...register("pattern")}>
+            <option value="">{t("Song.none")}</option>
+            {PATTERN_CHOICES.map((value) => (
+              <option key={value} value={value}>
+                {patternLabel(value, t)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 text-sm text-fg-sub">
+          <span id={`${ids}-rating`}>{t("Song.ratingEnabled")}</span>
+          <Now id={`${ids}-rating-now`} value={target.ratingEnabled ? t("Song.on") : t("Song.off")} />
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          <span aria-hidden="true" className="text-xs font-semibold text-fg">{ratingEnabled ? t("Song.on") : t("Song.off")}</span>
+          {/* 모양은 지금 시즌 폼의 스위치와 같고, 누르는 영역만 위아래로 넓혀 44px이다 */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={ratingEnabled}
+            aria-labelledby={`${ids}-rating`}
+            aria-describedby={`${ids}-rating-now`}
+            onClick={() => setValue("ratingEnabled", !ratingEnabled, { shouldDirty: true })}
+            className={`relative h-6 w-11 shrink-0 rounded-lg border border-ctl motion-switch-track after:absolute after:-inset-x-2 after:-inset-y-[11px] after:content-[''] ${ratingEnabled ? "bg-chip-on-bg" : "bg-table-head"}`}
+          >
+            <span
+              aria-hidden="true"
+              className={`absolute left-0.5 top-0.5 h-4.5 w-4.5 rounded-full motion-switch-thumb ${ratingEnabled ? "translate-x-5 bg-chip-on-fg" : "bg-fg-dim"}`}
+            />
+          </button>
+        </span>
+      </div>
       {entered ? (
         <div role="status" className="break-keep rounded-xl bg-table-head px-3 py-2.5 text-[13px] leading-6 text-fg">
           {same ? <p>{t("NextSeasonChanges.same")}</p> : changeLines(target, entered, t).map((line) => <p key={line}>{line}</p>)}
@@ -163,29 +218,29 @@ export function NextSeasonChangeForm({
   );
 }
 
-function toBody(values: FormValues): { tierLabel: number | null; pattern: string | null } {
-  return { tierLabel: values.tier === "" ? null : Number(values.tier), pattern: values.pattern === "" ? null : values.pattern };
-}
-
-/** 저장하면 무엇이 바뀌는지. 기준과 상수는 한 줄, 속성은 다음 줄이다. 글자는 변경 목록과 같은 곳(newsChangeTexts)에서 만든다. */
-function changeLines(target: NextSeasonTarget, next: { tierLabel: number | null; pattern: string | null }, t: Parameters<typeof newsChangeTexts>[1]): string[] {
-  const row = {
+/** 저장하면 무엇이 바뀌는지. 기준과 상수가 한 줄, 속성과 추천이 한 줄, 레이팅 반영이 한 줄이다. 글자는 변경 목록과 같은 곳(newsChangeTexts)에서 만든다. */
+function changeLines(target: NextSeasonTarget, next: TableEntryUpdateBody, t: Parameters<typeof newsChangeTexts>[1]): string[] {
+  const row: NextSeasonChange = {
     changedAt: "", created: false, songId: 0, title: target.title, songDifficultyId: target.songDifficultyId, part: target.part, difficulty: target.difficulty, level: target.level,
-    beforeTier: target.tier, afterTier: next.tierLabel, beforePattern: target.pattern, afterPattern: next.pattern, beforeRecommend: null, afterRecommend: null,
+    beforeTier: target.tier, afterTier: next.tierLabel, beforePattern: target.pattern, afterPattern: next.pattern, beforeRecommend: target.recommend, afterRecommend: next.recommend,
+    beforeRatingEnabled: target.ratingEnabled ?? false, afterRatingEnabled: next.ratingEnabled,
   };
-  const texts = newsChangeTexts(asMergedChange(row), t);
-  return target.tier === next.tierLabel ? texts : [texts.slice(0, 2).join(" · "), ...texts.slice(2)];
+  const change = asMergedChange(row);
+  const line = (part: Partial<MergedTierChange>) => newsChangeTexts({ latest: row, created: false, tiers: [], patterns: [], recommends: [], ...part }, t).join(" · ");
+  return [
+    line({ tiers: change.tiers }),
+    line({ patterns: change.patterns, recommends: change.recommends }),
+    line({ ratings: change.ratings }),
+  ].filter((text) => text !== "");
 }
 
 function Field({ id, label, now, error, children }: { id: string; label: string; now: string; error?: string; children: ReactNode }) {
-  const t = useTranslations("NextSeasonChanges");
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2 text-sm text-fg-sub">
+    <div className="flex min-w-0 flex-col gap-1">
+      {/* 두 칸으로 나뉜 좁은 폭에서 값이 길면(`레이팅 제외`) 지금 값이 아래로 내려간다 */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm text-fg-sub">
         <label htmlFor={id}>{label}</label>
-        <span id={`${id}-now`} className="shrink-0 text-xs text-fg-dim">
-          {t.rich("now", { value: now, n: (chunks) => <b className="font-num text-fg-sub">{chunks}</b> })}
-        </span>
+        <Now id={`${id}-now`} value={now} />
       </div>
       {children}
       {error ? (
@@ -194,5 +249,15 @@ function Field({ id, label, now, error, children }: { id: string; label: string;
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** `지금 5.8`: 지금 시즌의 값 */
+function Now({ id, value }: { id: string; value: string }) {
+  const t = useTranslations("NextSeasonChanges");
+  return (
+    <span id={id} className="ml-auto shrink-0 text-xs text-fg-dim">
+      {t.rich("now", { value, n: (chunks) => <b className="font-num text-fg-sub">{chunks}</b> })}
+    </span>
   );
 }

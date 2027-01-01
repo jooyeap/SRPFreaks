@@ -16,7 +16,7 @@ const DANGER_BUTTON = "min-h-11 rounded-xl border border-danger px-3 text-sm fon
 const n = (chunks: ReactNode) => <b className="font-num text-fg">{chunks}</b>;
 
 /**
- * 설정 화면 맨 아래의 `다음 시즌 난이도·속성 적용`(D135, ROOT만, 시안 최종-3).
+ * 설정 화면 맨 아래의 `다음 시즌 변경 적용`(D135, ROOT만, 시안 최종-3).
  * 모든 유저의 점수가 한 번에 바뀌는 버튼이라 다른 설정과 떨어뜨려 붉은 테두리로 두고, 확인 창에서 개수를 보고
  * `적용`을 직접 입력해야 눌린다. 화면이 본 내용의 지문을 같이 보내, 그사이 달라졌으면 서버가 거절한다.
  */
@@ -148,6 +148,8 @@ function ApplyForm({ status, onCancel, onDone, onChanged }: { status: NextSeason
     [t("countAll"), status.all],
     [t("countTier"), status.tier],
     [t("countPattern"), status.pattern],
+    [t("countRecommend"), status.recommend],
+    [t("countRating"), status.ratingEnabled],
   ] as const;
   return (
     <form

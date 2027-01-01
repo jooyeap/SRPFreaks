@@ -7,7 +7,7 @@ import { leaveSeasonMode } from "@/lib/season-mode";
 
 /**
  * 서열표 전체 묶음을 읽는 화면(서열표·폴더·곡 상세·홈)이 모두 쓰는 한 곳(D135).
- * 다음 시즌 모드면 바뀔 난이도와 속성으로 묶은 서열표를 테스터 전용 API에서, 아니면 지금 서열표를 그대로 읽는다.
+ * 다음 시즌 모드면 바뀔 값으로 묶은 서열표를 테스터 전용 API에서, 아니면 지금 서열표를 그대로 읽는다.
  * 키가 서로 달라(다음 시즌 키는 유저 번호가 든 ["skill", …] 아래) 모드를 끄면 바로 지금 값이 보인다.
  */
 export function tierGroupsOptions(seasonOn: boolean, userId: number, tableId: number | null) {
@@ -35,7 +35,7 @@ export interface SeasonTierGroupResponse {
   group: TierGroupResponse;
   incoming: number;
   outgoing: number;
-  changes: { songDifficultyId: number; nowTier: number | null; nowPattern: string | null }[];
+  changes: { songDifficultyId: number; nowTier: number | null; nowPattern: string | null; nowRecommend: string | null; nowRatingEnabled: boolean }[];
 }
 
 const GROUPS_PER_REQUEST = 20;
@@ -53,7 +53,12 @@ export async function fetchSeasonTierGroups(signal?: AbortSignal): Promise<TierG
 }
 
 export function toTierGroup({ group, incoming, outgoing, changes }: SeasonTierGroupResponse): TierGroupResponse {
-  const nowOf = new Map(changes.map((change) => [change.songDifficultyId, { tier: change.nowTier, pattern: change.nowPattern }]));
+  const nowOf = new Map(
+    changes.map((change) => [
+      change.songDifficultyId,
+      { tier: change.nowTier, pattern: change.nowPattern, recommend: change.nowRecommend, ratingEnabled: change.nowRatingEnabled },
+    ]),
+  );
   return {
     ...group,
     seasonMoves: { incoming, outgoing },
@@ -69,5 +74,7 @@ export function toTierGroup({ group, incoming, outgoing, changes }: SeasonTierGr
  * 다음 시즌 값이 지금 서열표에 저장된다. 그래서 지금 값으로 되돌려 넣는다.
  */
 export function currentTableValues(tier: number | null, entry: TableEntryResponse): { tier: number | null; entry: TableEntryResponse } {
-  return entry.now ? { tier: entry.now.tier, entry: { ...entry, pattern: entry.now.pattern } } : { tier, entry };
+  if (!entry.now) return { tier, entry };
+  const { tier: nowTier, ...values } = entry.now;
+  return { tier: nowTier, entry: { ...entry, ...values } };
 }

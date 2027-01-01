@@ -83,8 +83,8 @@ export interface TableEntryResponse {
   /** 레이팅 반영 스위치(D28). 꺼져 있으면 기준 난이도·속성이 있어도 레이팅에서 빠진다. */
   ratingEnabled: boolean;
   mine: MyRecord | null;
-  /** 다음 시즌 모드(D135)에서만: 난이도나 속성이 바뀌는 채보의 지금 값. 지금 서열표의 응답에는 없다 */
-  now?: { tier: number | null; pattern: string | null };
+  /** 다음 시즌 모드(D135)에서만: 다음 시즌에 바뀌는 채보의 지금 값. 지금 서열표의 응답에는 없다 */
+  now?: { tier: number | null; pattern: string | null; recommend: string | null; ratingEnabled: boolean };
 }
 
 /**

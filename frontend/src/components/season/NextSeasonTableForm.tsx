@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { ErrorRetry } from "@/components/ErrorRetry";
 import { NextSeasonChangeForm } from "@/components/season/NextSeasonChangeForm";
+import type { TableEntryResponse } from "@/lib/api-types";
 import { fetchNextSeasonChangesOfSong, nextSeasonChangeKeys, type NextSeasonTarget } from "@/lib/next-season-changes";
 
 /**
@@ -14,14 +15,14 @@ export function NextSeasonTableForm({
   viewerId,
   songId,
   target,
-  pattern,
+  entry,
   onDone,
 }: {
   viewerId: number;
   songId: number;
   /** 지금 서열표의 값 */
   target: Pick<NextSeasonTarget, "songDifficultyId" | "title" | "part" | "difficulty" | "level" | "tier">;
-  pattern: string | null;
+  entry: Pick<TableEntryResponse, "pattern" | "recommend" | "ratingEnabled">;
   onDone: () => void;
 }) {
   const t = useTranslations();
@@ -51,10 +52,14 @@ export function NextSeasonTableForm({
         difficulty: target.difficulty,
         level: target.level,
         tier: target.tier,
-        pattern,
+        pattern: entry.pattern,
+        recommend: entry.recommend,
+        ratingEnabled: entry.ratingEnabled,
         changed: change !== undefined,
         nextTier: change ? change.afterTier : target.tier,
-        nextPattern: change ? change.afterPattern : pattern,
+        nextPattern: change ? change.afterPattern : entry.pattern,
+        nextRecommend: change ? change.afterRecommend : entry.recommend,
+        nextRatingEnabled: change ? change.afterRatingEnabled : entry.ratingEnabled,
       }}
       submitLabel={t("Song.save")}
       onDone={onDone}

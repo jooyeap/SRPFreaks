@@ -233,7 +233,7 @@ describe("TableEntryEditDialog", () => {
   // ---- 지금 시즌 | 다음 시즌 전환 (D135)
 
   it("기본은 지금 시즌이고, 다음 시즌을 고르면 넣어 둔 값으로 폼이 열려 다음 시즌 주소로만 저장한다", async () => {
-    const change = { ...existing, songId: 3, changedAt: "2026-12-31T03:00:00Z", created: false, beforeTier: 5.8, afterTier: 5.7, beforePattern: "단일", afterPattern: "복합(단일)", beforeRecommend: "상", afterRecommend: "상" };
+    const change = { ...existing, songId: 3, changedAt: "2026-12-31T03:00:00Z", created: false, beforeTier: 5.8, afterTier: 5.7, beforePattern: "단일", afterPattern: "복합(단일)", beforeRecommend: "상", afterRecommend: "하", beforeRatingEnabled: true, afterRatingEnabled: false };
     fetchMock.mockImplementation((_url, init) =>
       Promise.resolve(json(init?.method === "PUT" ? { ...change, changed: true } : { content: [change], page: 0, size: 30, totalElements: 1, totalPages: 1 })),
     );
@@ -245,13 +245,15 @@ describe("TableEntryEditDialog", () => {
     const input = await screen.findByLabelText("레이팅 상수 난이도");
     expect(input).toHaveValue("5.7");
     expect(screen.getByLabelText("속성")).toHaveValue("복합(단일)");
+    expect(screen.getByLabelText("추천도")).toHaveValue("하");
+    expect(screen.getByRole("switch", { name: "레이팅 반영" })).not.toBeChecked();
     fireEvent.change(input, { target: { value: "5.6" } });
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
 
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
     expect(String(put?.[0])).toMatch(/\/admin\/next-season-changes\/10$/);
-    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ tierLabel: 5.6, pattern: "복합(단일)" });
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ tierLabel: 5.6, recommend: "하", pattern: "복합(단일)", ratingEnabled: false });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["skill", 7, "next-season"] });
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["difficulty-tables"] });
   });

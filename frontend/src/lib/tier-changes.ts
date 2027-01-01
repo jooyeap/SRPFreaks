@@ -81,6 +81,8 @@ export interface MergedTierChange {
   tiers: (number | null)[];
   patterns: (string | null)[];
   recommends: (string | null)[];
+  /** 레이팅 반영의 흐름. 다음 시즌 변경(D135)에서만 넣는다. 공개 서열표 변경의 응답에는 이 값이 없다 */
+  ratings?: boolean[];
 }
 
 function pushDistinct<T>(chain: T[], value: T): void {
