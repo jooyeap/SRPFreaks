@@ -11,6 +11,7 @@ import { drawSeasonCard } from "@/lib/season-card-draw";
  * 먼저 배포한 50곡 카드 두 장(재킷 가로, 목록 세로)이 그대로인지 확인한다. 디자인을 고르게 하면서 세 장이 더해졌고 같은 함수를 나눠 쓴다.
  * 캔버스에 보낸 명령 전체(순서·좌표·색·글꼴)를 지문으로 비교한다. 지문은 디자인 고르기를 만들기 전 코드로 뽑았다.
  * 2026-12-30에 정원이 20/5에서 15/10으로 바뀌어 가득 찬 네 줄만 새로 뽑았다(그리기·배치 코드는 그대로라 덜 찬 네 줄의 지문은 같다).
+ * 2027-01-01에 단계 칩 폭을 모든 단계가 같게 맞추면서 여덟 줄을 새로 뽑았다.
  * 이 두 장을 일부러 바꿀 때만 새 값으로 고친다.
  */
 const STAGES = ["EXC", "FC", "SS", "S+", "S", "A", "B", "C"] as const;
@@ -69,14 +70,14 @@ function fingerprint(layout: Parameters<typeof buildSeasonCardModel>[0], t: type
 
 describe("먼저 배포한 50곡 카드 두 장은 바뀌지 않는다", () => {
   it.each([
-    ["재킷 가로 ko", "jacket-landscape", koT, true, [15, 10, 25], "1920x1229:a2eee24078dd6cf0"],
-    ["재킷 가로 ja 재킷 끔", "jacket-landscape", jaT, false, [15, 10, 25], "1920x1229:e7130c7abc5ecd16"],
-    ["재킷 가로 덜 참", "jacket-landscape", koT, true, [7, 0, 12], "1920x829:1450a8dfc6a00cd3"],
-    ["재킷 가로 한쪽만", "jacket-landscape", koT, true, [0, 0, 12], "1920x654:3f4324f6e91ad0a2"],
-    ["목록 세로 ko", "list-portrait", koT, true, [15, 10, 25], "1080x1836:225f3d5e907f8571"],
-    ["목록 세로 ja 재킷 끔", "list-portrait", jaT, false, [15, 10, 25], "1080x1836:4f1d15291ea7a1fb"],
-    ["목록 세로 덜 참", "list-portrait", koT, true, [7, 0, 12], "1080x1019:cd3a8aff1bf2d13a"],
-    ["목록 세로 한쪽만", "list-portrait", koT, true, [3, 2, 0], "1080x656:9ccd7d2e70023732"],
+    ["재킷 가로 ko", "jacket-landscape", koT, true, [15, 10, 25], "1920x1229:ae9acd611182027e"],
+    ["재킷 가로 ja 재킷 끔", "jacket-landscape", jaT, false, [15, 10, 25], "1920x1229:50c0744fc9dd3683"],
+    ["재킷 가로 덜 참", "jacket-landscape", koT, true, [7, 0, 12], "1920x829:1e6d716b1eb7679a"],
+    ["재킷 가로 한쪽만", "jacket-landscape", koT, true, [0, 0, 12], "1920x654:e4d858575a56820d"],
+    ["목록 세로 ko", "list-portrait", koT, true, [15, 10, 25], "1080x1836:f46aff7433a638df"],
+    ["목록 세로 ja 재킷 끔", "list-portrait", jaT, false, [15, 10, 25], "1080x1836:5cfd543f5bafd8e9"],
+    ["목록 세로 덜 참", "list-portrait", koT, true, [7, 0, 12], "1080x1019:cb39cfc69f829a80"],
+    ["목록 세로 한쪽만", "list-portrait", koT, true, [3, 2, 0], "1080x656:db36b74f9c9e0226"],
   ] as const)("%s", (_name, layout, t, jacket, counts, expected) => {
     expect(fingerprint(layout, t, jacket, counts)).toBe(expected);
   });
