@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * 다음 시즌 모드의 서열표(D135): 지금 서열표를 바뀔 난이도와 속성으로 다시 묶는다. 읽기 전용이고 테스터와 ADMIN 이상만 본다.
+ * 다음 시즌 모드의 서열표(D135): 지금 서열표를 바뀔 난이도와 속성으로 다시 묶고, 추천도와 레이팅 반영도 바뀔 값으로 준다. 읽기 전용이고 테스터와 ADMIN 이상만 본다.
  *
  * 지금 서열표(DifficultyTableViewService)와 다른 서비스·다른 주소로 두는 이유: 공개 읽기 주소가 다음 시즌 값을 알 길이 없게 하려는 것이다.
  * 묶음의 개수·평균 계산만 그쪽 것을 같이 쓴다. 엔티티의 값은 고치지 않고 응답 줄에만 다음 시즌 값을 쓴다.
@@ -76,9 +76,9 @@ public class NextSeasonTableService {
             NextSeasonValueRow change = next.get(chartId);
             BigDecimal tier = change == null ? nowTier : change.tier();
             Folder folder = folders.computeIfAbsent(tier, key -> new Folder());
-            folder.rows.add(change == null ? row : row.withPattern(change.pattern()));
+            folder.rows.add(change == null ? row : row.withNextSeason(change.pattern(), change.recommend(), change.ratingEnabled()));
             if (change != null) {
-                folder.changes.add(new NowValue(chartId, nowTier, row.pattern()));
+                folder.changes.add(new NowValue(chartId, nowTier, row.pattern(), row.recommend(), row.ratingEnabled()));
                 if (!NextSeasonChange.sameTier(nowTier, tier)) {
                     folder.incoming++;
                     folders.computeIfAbsent(nowTier, key -> new Folder()).outgoing++;

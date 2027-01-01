@@ -17,7 +17,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 
 /**
- * 다음 시즌에 바꿀 채보 하나의 기준 난이도·속성(D135). 적용하기 전에는 테스터의 다음 시즌 화면에만 쓴다.
+ * 다음 시즌에 바꿀 채보 하나의 기준 난이도·속성·추천도·레이팅 반영(D135). 적용하기 전에는 테스터의 다음 시즌 화면에만 쓴다.
  * 지금 서열표(DifficultyTableEntry)와 다른 테이블이라, 이 값을 읽지 않는 화면에는 새어 나갈 길이 없다.
  *
  * 필드마다 "바꾸는지"를 따로 둔다: 값이 null인 것은 "미정으로 바꿈"일 수 있고, 바꾸지 않는 필드는 지금 값을 따라가야 한다.
@@ -53,6 +53,20 @@ public class NextSeasonChange extends BaseTimeEntity {
     @Convert(converter = PatternType.DbConverter.class)
     @Column(name = "pattern_type", length = 20)
     private PatternType patternType;
+
+    @Column(name = "recommend_changed", nullable = false)
+    private boolean recommendChanged;
+
+    @Convert(converter = Recommend.DbConverter.class)
+    @Column(name = "recommend", length = 10)
+    private Recommend recommend;
+
+    @Column(name = "rating_enabled_changed", nullable = false)
+    private boolean ratingEnabledChanged;
+
+    /** 바꿀 반영 스위치 값. 바꾸지 않으면 null이다. */
+    @Column(name = "rating_enabled")
+    private Boolean ratingEnabled;
 
     private NextSeasonChange(DifficultyTable difficultyTable, SongDifficulty songDifficulty) {
         this.difficultyTable = difficultyTable;
@@ -90,6 +104,30 @@ public class NextSeasonChange extends BaseTimeEntity {
         this.patternType = null;
     }
 
+    /** 추천도를 이 값으로 바꾼다. null이면 추천도 없음으로 바꾼다. */
+    public void changeRecommend(Recommend value) {
+        this.recommendChanged = true;
+        this.recommend = value;
+    }
+
+    /** 추천도는 바꾸지 않는다(지금 값을 따라간다). */
+    public void keepRecommend() {
+        this.recommendChanged = false;
+        this.recommend = null;
+    }
+
+    /** 레이팅 반영 스위치를 이 값으로 바꾼다. */
+    public void changeRatingEnabled(boolean value) {
+        this.ratingEnabledChanged = true;
+        this.ratingEnabled = value;
+    }
+
+    /** 레이팅 반영 스위치는 바꾸지 않는다(지금 값을 따라간다). */
+    public void keepRatingEnabled() {
+        this.ratingEnabledChanged = false;
+        this.ratingEnabled = null;
+    }
+
     /** 다음 시즌의 기준 난이도: 바꾸면 바꿀 값, 아니면 지금 값. */
     public BigDecimal tierOver(BigDecimal now) {
         return tierChanged ? tierLabel : now;
@@ -98,6 +136,16 @@ public class NextSeasonChange extends BaseTimeEntity {
     /** 다음 시즌의 속성: 바꾸면 바꿀 값, 아니면 지금 값. */
     public PatternType patternOver(PatternType now) {
         return patternChanged ? patternType : now;
+    }
+
+    /** 다음 시즌의 추천도: 바꾸면 바꿀 값, 아니면 지금 값. */
+    public Recommend recommendOver(Recommend now) {
+        return recommendChanged ? recommend : now;
+    }
+
+    /** 다음 시즌의 레이팅 반영: 바꾸면 바꿀 값, 아니면 지금 값. */
+    public boolean ratingEnabledOver(boolean now) {
+        return ratingEnabledChanged ? Boolean.TRUE.equals(ratingEnabled) : now;
     }
 
     /** 기준 난이도 비교. 5.7과 5.70은 같고, 미정(null)끼리도 같다. */

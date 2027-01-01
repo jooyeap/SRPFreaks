@@ -12,7 +12,6 @@ import com.srpfreaks.backend.entity.DifficultyTableEntry;
 import com.srpfreaks.backend.entity.NextSeasonApply;
 import com.srpfreaks.backend.entity.NextSeasonApplyEntry;
 import com.srpfreaks.backend.entity.NextSeasonChange;
-import com.srpfreaks.backend.entity.PatternType;
 import com.srpfreaks.backend.entity.Role;
 import com.srpfreaks.backend.entity.TableStatus;
 import com.srpfreaks.backend.entity.User;
@@ -27,7 +26,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -39,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -75,6 +74,18 @@ public class NextSeasonApplyService {
         boolean patternDiffers() {
             return entry.getPatternType() != change.patternOver(entry.getPatternType());
         }
+
+        boolean recommendDiffers() {
+            return entry.getRecommend() != change.recommendOver(entry.getRecommend());
+        }
+
+        boolean ratingEnabledDiffers() {
+            return entry.isRatingEnabled() != change.ratingEnabledOver(entry.isRatingEnabled());
+        }
+
+        boolean differs() {
+            return tierDiffers() || patternDiffers() || recommendDiffers() || ratingEnabledDiffers();
+        }
     }
 
     public NextSeasonApplyStatusResponse status(Long actorId) {
@@ -86,7 +97,8 @@ public class NextSeasonApplyService {
                 .map(apply -> new LastApply(apply.getId(), apply.getChartCount(), apply.getCreatedAt()))
                 .orElse(null);
         return new NextSeasonApplyStatusResponse(pending.size(), count(pending, Pending::tierDiffers),
-                count(pending, Pending::patternDiffers), version(pending), last);
+                count(pending, Pending::patternDiffers), count(pending, Pending::recommendDiffers),
+                count(pending, Pending::ratingEnabledDiffers), version(pending), last);
     }
 
     /** 한 트랜잭션이라 중간에 하나라도 실패하면 모두 없던 일이 된다. 끝나면 대기 목록을 비운다. */
@@ -101,12 +113,13 @@ public class NextSeasonApplyService {
 
         // 값을 고치기 전에 센다. 고친 뒤에는 모두 "지금과 같음"이 되어 0이 나온다
         Map<String, Object> counts = Map.of("chartCount", pending.size(), "tierCount", count(pending, Pending::tierDiffers),
-                "patternCount", count(pending, Pending::patternDiffers));
+                "patternCount", count(pending, Pending::patternDiffers), "recommendCount", count(pending, Pending::recommendDiffers),
+                "ratingEnabledCount", count(pending, Pending::ratingEnabledDiffers));
         NextSeasonApply apply = NextSeasonApply.create(table);
         for (Pending p : pending) {
             NextSeasonApplyEntry row = NextSeasonApplyEntry.of(apply, p.entry(), p.change());
             apply.add(row);
-            change(actorId, p.entry(), row.isTierChanged(), row.getAfterTier(), row.isPatternChanged(), row.getAfterPattern());
+            change(actorId, p.entry(), row::applyTo);
         }
         applyRepository.save(apply);
         table.bumpRevision();
@@ -141,17 +154,10 @@ public class NextSeasonApplyService {
             if (entry == null || !row.untouched(entry)) {
                 continue;
             }
-            change(actorId, entry, row.isTierChanged(), row.getBeforeTier(), row.isPatternChanged(), row.getBeforePattern());
+            change(actorId, entry, row::revertOn);
             restored++;
             if (!waiting.contains(chartId)) {
-                NextSeasonChange back = NextSeasonChange.create(table, row.getSongDifficulty());
-                if (row.isTierChanged()) {
-                    back.changeTier(row.getAfterTier());
-                }
-                if (row.isPatternChanged()) {
-                    back.changePattern(row.getAfterPattern());
-                }
-                changeRepository.save(back);
+                changeRepository.save(row.toChange(table));
             }
         }
         apply.markReverted(Instant.now());
@@ -161,16 +167,10 @@ public class NextSeasonApplyService {
         return new NextSeasonRevertResponse(restored, skipped);
     }
 
-    /** 바꾸는 필드만 고치고(추천도와 반영 스위치는 그대로) 서열표 값 수정과 같은 로그를 남긴다. 고친 값의 "?" 표시는 평소처럼 해제한다. */
-    private void change(Long actorId, DifficultyTableEntry entry, boolean tierChanged, BigDecimal tier,
-                        boolean patternChanged, PatternType pattern) {
+    /** 값을 고치고(바꾸는 필드만) 서열표 값 수정과 같은 로그를 남긴다. 전 값은 고치기 전에 떠 두어야 한다. */
+    private void change(Long actorId, DifficultyTableEntry entry, Consumer<DifficultyTableEntry> edit) {
         Map<String, Object> before = TableEntryAdminService.snapshot(entry);
-        if (tierChanged) {
-            entry.changeTier(tier, false, entry.getTierOrder());
-        }
-        if (patternChanged) {
-            entry.changePattern(pattern, false);
-        }
+        edit.accept(entry);
         auditLogRepository.save(TableEntryAdminService.updateLog(userRepository.getReferenceById(actorId), entry, before));
     }
 
@@ -187,7 +187,7 @@ public class NextSeasonApplyService {
         for (NextSeasonChange change : changes) {
             DifficultyTableEntry entry = entries.get(change.getSongDifficulty().getId());
             Pending p = entry == null ? null : new Pending(entry, change);
-            if (p != null && (p.tierDiffers() || p.patternDiffers())) {
+            if (p != null && p.differs()) {
                 pending.add(p);
             }
         }
@@ -203,7 +203,9 @@ public class NextSeasonApplyService {
     private static String version(List<Pending> pending) {
         String text = pending.stream()
                 .map(p -> p.entry().getSongDifficulty().getId() + ":" + p.entry().getTierLabel() + ">" + p.change().tierOver(p.entry().getTierLabel())
-                        + ":" + p.entry().getPatternType() + ">" + p.change().patternOver(p.entry().getPatternType()))
+                        + ":" + p.entry().getPatternType() + ">" + p.change().patternOver(p.entry().getPatternType())
+                        + ":" + p.entry().getRecommend() + ">" + p.change().recommendOver(p.entry().getRecommend())
+                        + ":" + p.entry().isRatingEnabled() + ">" + p.change().ratingEnabledOver(p.entry().isRatingEnabled()))
                 .collect(Collectors.joining("\n"));
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

@@ -4,16 +4,17 @@ import com.srpfreaks.backend.common.error.ApiException;
 import com.srpfreaks.backend.common.error.ErrorCode;
 import com.srpfreaks.backend.dto.NextSeasonChangeCountsResponse;
 import com.srpfreaks.backend.dto.NextSeasonChangeRequest;
+import com.srpfreaks.backend.dto.NextSeasonChangeResponse;
 import com.srpfreaks.backend.dto.NextSeasonChartResponse;
 import com.srpfreaks.backend.dto.NextSeasonSongResponse;
 import com.srpfreaks.backend.dto.PageResponse;
-import com.srpfreaks.backend.dto.TierChangeResponse;
 import com.srpfreaks.backend.entity.AuditLog;
 import com.srpfreaks.backend.entity.DifficultyTable;
 import com.srpfreaks.backend.entity.DifficultyTableEntry;
 import com.srpfreaks.backend.entity.LabeledEnum;
 import com.srpfreaks.backend.entity.NextSeasonChange;
 import com.srpfreaks.backend.entity.PatternType;
+import com.srpfreaks.backend.entity.Recommend;
 import com.srpfreaks.backend.entity.Role;
 import com.srpfreaks.backend.entity.SongDifficulty;
 import com.srpfreaks.backend.entity.SongTitle;
@@ -46,7 +47,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 다음 시즌에 바꿀 난이도·속성을 미리 넣어 두기(D135). 조회는 TesterAccessPolicy, 입력과 취소는 ADMIN 이상이다.
+ * 다음 시즌에 바꿀 난이도·속성·추천도·레이팅 반영을 미리 넣어 두기(D135). 조회는 TesterAccessPolicy, 입력과 취소는 ADMIN 이상이다.
  *
  * 새지 않게 하는 방법: 지금 서열표를 고치지 않고(표의 revision도 올리지 않는다), 감사 로그도 공개 이력·알림이 읽는
  * TABLE_ENTRY_* 와 다른 종류로 남긴다. 누가 바꿨는지는 응답에 넣지 않는다.
@@ -79,7 +80,7 @@ public class NextSeasonChangeService {
     private final UserRepository userRepository;
 
     /** 바뀔 예정인 채보. 최근에 고친 것이 먼저다. songId를 주면 그 곡의 채보만(곡 상세 카드). */
-    public PageResponse<TierChangeResponse> changes(Long actorId, Filter filter, Long songId, int page, int size) {
+    public PageResponse<NextSeasonChangeResponse> changes(Long actorId, Filter filter, Long songId, int page, int size) {
         testerAccessPolicy.require(actorId);
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
@@ -89,9 +90,9 @@ public class NextSeasonChangeService {
         }
         String noteOption = skillService.ratingNoteOption().name();
         long total = mapper.countAll(tableId, actorId, noteOption, filter.name(), songId);
-        List<TierChangeResponse> content = mapper
+        List<NextSeasonChangeResponse> content = mapper
                 .findAll(tableId, actorId, noteOption, filter.name(), songId, safeSize, (long) safePage * safeSize).stream()
-                .map(TierChangeService::toResponse)
+                .map(NextSeasonChangeResponse::of)
                 .toList();
         return new PageResponse<>(content, safePage, safeSize, total, (int) ((total + safeSize - 1) / safeSize));
     }
@@ -154,7 +155,8 @@ public class NextSeasonChangeService {
     }
 
     /**
-     * 채보 하나의 다음 시즌 값을 넣거나 고친다(ADMIN 이상). 지금 값과 같은 필드는 "바꾸지 않음"으로 두고, 둘 다 같으면 변경을 지운다.
+     * 채보 하나의 다음 시즌 값을 넣거나 고친다(ADMIN 이상). 지금 값과 같은 필드는 "바꾸지 않음"으로 두고, 네 필드가 모두 같으면 변경을 지운다.
+     * 요청에 추천도나 레이팅 반영이 없으면(옛 화면) 그 필드는 넣어 둔 변경을 그대로 둔다.
      * 서열표에 없는 채보는 400이다(1차 범위 밖). 값이 그대로면 고친 시각도 로그도 남기지 않는다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -168,10 +170,14 @@ public class NextSeasonChangeService {
         NextSeasonChange change = changeRepository
                 .findByDifficultyTableIdAndSongDifficultyId(table.getId(), songDifficultyId).orElse(null);
 
-        PatternType pattern = request.pattern() == null ? null : LabeledEnum.fromLabel(PatternType.class, request.pattern());
-        boolean tierChanged = !NextSeasonChange.sameTier(request.tierLabel(), entry.getTierLabel());
+        PatternType pattern = request.getPattern() == null ? null : LabeledEnum.fromLabel(PatternType.class, request.getPattern());
+        Recommend recommend = nextRecommend(request, entry, change);
+        boolean ratingEnabled = nextRatingEnabled(request, entry, change);
+        boolean tierChanged = !NextSeasonChange.sameTier(request.getTierLabel(), entry.getTierLabel());
         boolean patternChanged = pattern != entry.getPatternType();
-        if (!tierChanged && !patternChanged) {
+        boolean recommendChanged = recommend != entry.getRecommend();
+        boolean ratingEnabledChanged = ratingEnabled != entry.isRatingEnabled();
+        if (!tierChanged && !patternChanged && !recommendChanged && !ratingEnabledChanged) {
             if (change != null) {
                 remove(actorId, table, change);
             }
@@ -183,7 +189,7 @@ public class NextSeasonChangeService {
             change = NextSeasonChange.create(table, chart);
         }
         if (tierChanged) {
-            change.changeTier(request.tierLabel());
+            change.changeTier(request.getTierLabel());
         } else {
             change.keepTier();
         }
@@ -192,12 +198,38 @@ public class NextSeasonChangeService {
         } else {
             change.keepPattern();
         }
+        if (recommendChanged) {
+            change.changeRecommend(recommend);
+        } else {
+            change.keepRecommend();
+        }
+        if (ratingEnabledChanged) {
+            change.changeRatingEnabled(ratingEnabled);
+        } else {
+            change.keepRatingEnabled();
+        }
         Map<String, Object> after = snapshot(change);
         if (!Objects.equals(before, after)) {
             change = changeRepository.save(change);
             audit(actorId, ACTION_SAVE, table, songDifficultyId, before, after);
         }
         return NextSeasonChartResponse.of(chart, entry, change);
+    }
+
+    /** 다음 시즌의 추천도. 요청에 없으면 지금 정해져 있는 다음 시즌 값(넣어 둔 변경, 없으면 지금 값)을 그대로 쓴다. */
+    private static Recommend nextRecommend(NextSeasonChangeRequest request, DifficultyTableEntry entry, NextSeasonChange change) {
+        if (request.isRecommendSent()) {
+            return request.getRecommend() == null ? null : LabeledEnum.fromLabel(Recommend.class, request.getRecommend());
+        }
+        return change == null ? entry.getRecommend() : change.recommendOver(entry.getRecommend());
+    }
+
+    /** 다음 시즌의 레이팅 반영. 요청에 없을 때의 처리는 추천도와 같다. */
+    private static boolean nextRatingEnabled(NextSeasonChangeRequest request, DifficultyTableEntry entry, NextSeasonChange change) {
+        if (request.getRatingEnabled() != null) {
+            return request.getRatingEnabled();
+        }
+        return change == null ? entry.isRatingEnabled() : change.ratingEnabledOver(entry.isRatingEnabled());
     }
 
     /** 넣어 둔 변경을 지운다(화면의 `지금 값으로`). 없으면 아무 일도 하지 않는다. */
@@ -253,6 +285,12 @@ public class NextSeasonChangeService {
         }
         if (change.isPatternChanged()) {
             values.put("pattern", change.getPatternType() == null ? null : change.getPatternType().getLabel());
+        }
+        if (change.isRecommendChanged()) {
+            values.put("recommend", change.getRecommend() == null ? null : change.getRecommend().getLabel());
+        }
+        if (change.isRatingEnabledChanged()) {
+            values.put("ratingEnabled", change.getRatingEnabled());
         }
         return values;
     }

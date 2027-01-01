@@ -136,6 +136,10 @@ class NextSeasonChangeApiTest {
         now(horizon, "5.8", PatternType.SINGLE);
         now(undecided, null, PatternType.SINGLE);
         now(melody, "6.2", PatternType.DOUBLE);
+        for (Long chart : List.of(horizon, undecided, melody)) {
+            recommended(chart, "상");
+            rated(chart, true);
+        }
     }
 
     private void tx(Runnable work) {
@@ -194,6 +198,19 @@ class NextSeasonChangeApiTest {
 
     private static String body(String tier, String pattern) {
         return "{\"tierLabel\": " + tier + ", \"pattern\": " + (pattern == null ? "null" : "\"" + pattern + "\"") + "}";
+    }
+
+    /** 네 필드를 모두 보낸다(새 화면). body()는 추천도와 레이팅 반영이 없는 옛 화면의 요청이다. */
+    private static String fullBody(String tier, String pattern, String recommend, boolean ratingEnabled) {
+        String old = body(tier, pattern);
+        return old.substring(0, old.length() - 1) + ", \"recommend\": " + (recommend == null ? "null" : "\"" + recommend + "\"")
+                + ", \"ratingEnabled\": " + ratingEnabled + "}";
+    }
+
+    private String saveAll(Long chartId, String tier, String pattern, String recommend, boolean ratingEnabled) throws Exception {
+        HttpResponse<String> response = send("PUT", WRITE + "/" + chartId, adminId, fullBody(tier, pattern, recommend, ratingEnabled));
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        return response.body();
     }
 
     private List<String> actions() {
@@ -257,6 +274,25 @@ class NextSeasonChangeApiTest {
         assertThat(actions()).doesNotContain("TABLE_ENTRY_CREATE", "TABLE_ENTRY_UPDATE")
                 .containsExactly("NEXT_SEASON_CHANGE_SAVE", "NEXT_SEASON_CHANGE_SAVE", "NEXT_SEASON_CHANGE_SAVE",
                         "NEXT_SEASON_CHANGE_SAVE", "NEXT_SEASON_CHANGE_CANCEL");
+    }
+
+    @Test
+    void 추천도와_레이팅_반영_변경도_적용하기_전에는_새지_않는다() throws Exception {
+        rated(undecided, false);
+        visibleToEveryone();
+        Map<String, String> before = visibleToEveryone();
+
+        saveAll(horizon, "5.8", "단일", "하", false);       // 지금 켜짐 → 다음 시즌 꺼짐
+        saveAll(undecided, "5.2", "단일", "중", true);      // 지금 꺼짐 → 다음 시즌 켜짐
+        saveAll(melody, "6.2", "이중", null, true);         // 추천도만 없앤다
+
+        assertThat(visibleToEveryone()).isEqualTo(before);
+        assertThat(get(READ + "/counts", testerId)).contains("\"all\":3");
+        assertThat(actions()).containsOnly("NEXT_SEASON_CHANGE_SAVE");
+        assertThat(nowOf(horizon)).isEqualTo("5.8|단일|상|true");
+        // 공개 서열표 변경의 줄에는 레이팅 반영이 없다
+        assertThat(apply(text(status(), "version")).statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/songs/tier-changes", null)).contains("\"afterRecommend\":\"하\"").doesNotContain("RatingEnabled");
     }
 
     // ---- 권한
@@ -345,6 +381,53 @@ class NextSeasonChangeApiTest {
         } finally {
             now(horizon, "5.8", PatternType.SINGLE);
         }
+    }
+
+    @Test
+    void 추천도나_반영만_바뀐_채보는_전체에서만_보이고_네_필드가_지금과_같으면_지워진다() throws Exception {
+        saveAll(horizon, "5.8", "단일", "중", true);
+        saveAll(melody, "6.2", "이중", "상", false);
+
+        // 내 기록: horizon에만 있다
+        assertThat(get(READ + "/counts", testerId)).isEqualTo("{\"all\":2,\"tier\":0,\"pattern\":0,\"mine\":1}");
+        assertThat(get(READ + "?filter=TIER", testerId)).contains("\"totalElements\":0");
+        assertThat(get(READ + "?filter=PATTERN", testerId)).contains("\"totalElements\":0");
+        assertThat(get(READ, testerId))
+                .contains("\"beforeRecommend\":\"상\",\"afterRecommend\":\"중\",\"beforeRatingEnabled\":true,\"afterRatingEnabled\":true")
+                .contains("\"beforeRecommend\":\"상\",\"afterRecommend\":\"상\",\"beforeRatingEnabled\":true,\"afterRatingEnabled\":false");
+
+        // 지금 시즌에서 먼저 같은 값으로 고치면 세지 않는다
+        recommended(horizon, "중");
+        rated(melody, false);
+        assertThat(get(READ + "/counts", testerId)).contains("\"all\":0");
+        recommended(horizon, "상");
+        rated(melody, true);
+
+        assertThat(saveAll(horizon, "5.8", "단일", "상", true)).contains("\"changed\":false");
+        saveAll(melody, "6.2", "이중", "상", true);
+        assertThat(count("NextSeasonChange")).isZero();
+    }
+
+    @Test
+    void 추천도와_반영이_빠진_옛_화면의_요청은_그_두_필드를_건드리지_않는다() throws Exception {
+        // 넣어 둔 변경이 없으면 바뀌지 않는다
+        assertThat(save(horizon, "5.7", "단일")).contains("\"recommend\":\"상\",\"nextRecommend\":\"상\",\"ratingEnabled\":true,\"nextRatingEnabled\":true");
+
+        saveAll(horizon, "5.7", "단일", "하", false);
+        assertThat(save(horizon, "5.6", "단일")).contains("\"nextTier\":5.6").contains("\"nextRecommend\":\"하\"").contains("\"nextRatingEnabled\":false");
+        // 난이도를 지금 값으로 되돌려도 추천도와 반영의 변경이 남아 있어 지우지 않는다
+        assertThat(save(horizon, "5.8", "단일")).contains("\"changed\":true").contains("\"nextRecommend\":\"하\"");
+
+        // 명시적 null은 다르다: 추천도는 "없음으로 바꿈"이고, 값이 없을 수 없는 반영은 빠진 것과 같다
+        String nulls = "{\"tierLabel\": 5.8, \"pattern\": \"단일\", \"recommend\": null, \"ratingEnabled\": null}";
+        HttpResponse<String> cleared = send("PUT", WRITE + "/" + horizon, adminId, nulls);
+        assertThat(cleared.body()).contains("\"recommend\":\"상\",\"nextRecommend\":null,\"ratingEnabled\":true,\"nextRatingEnabled\":false");
+        assertThat(send("PUT", WRITE + "/" + horizon, adminId, fullBody("5.8", "단일", "최상", true)).statusCode()).isEqualTo(400);
+    }
+
+    private void recommended(Long chartId, String value) {
+        tx(() -> em.createNativeQuery("UPDATE difficulty_table_entries SET recommend = :value WHERE song_difficulty_id = :id")
+                .setParameter("value", value).setParameter("id", chartId).executeUpdate());
     }
 
     /** 지금 시즌의 값을 직접 고친다. */
@@ -442,8 +525,8 @@ class NextSeasonChangeApiTest {
         assertThat(next).contains("\"totalElements\":2")
                 .contains("{\"group\":{\"tier\":6.2,\"total\":2,\"recorded\":1,\"exc\":0,\"fc\":0,\"ss\":0,\"sPlus\":1,\"s\":0,\"belowS\":0,\"averageRecorded\":90.21,\"averageWithZero\":45.11")
                 .contains("{\"group\":{\"tier\":5.8,\"total\":1,\"recorded\":1,\"exc\":0,\"fc\":0,\"ss\":0,\"sPlus\":0,\"s\":1,\"belowS\":0,\"averageRecorded\":80.00,\"averageWithZero\":80.00")
-                .contains("\"incoming\":1,\"outgoing\":0,\"changes\":[{\"songDifficultyId\":" + horizon + ",\"nowTier\":5.8,\"nowPattern\":\"단일\"}]")
-                .contains("\"incoming\":1,\"outgoing\":1,\"changes\":[{\"songDifficultyId\":" + undecided + ",\"nowTier\":null,\"nowPattern\":\"단일\"}]")
+                .contains("\"incoming\":1,\"outgoing\":0,\"changes\":[{\"songDifficultyId\":" + horizon + ",\"nowTier\":5.8,\"nowPattern\":\"단일\",\"nowRecommend\":\"상\",\"nowRatingEnabled\":true}]")
+                .contains("\"incoming\":1,\"outgoing\":1,\"changes\":[{\"songDifficultyId\":" + undecided + ",\"nowTier\":null,\"nowPattern\":\"단일\",\"nowRecommend\":\"상\",\"nowRatingEnabled\":true}]")
                 .contains("\"pattern\":\"복합(단일)\"");
         assertThat(get("/api/v1/difficulty-tables/" + tableId + "/entries?mine=true&undecided=true&size=20", testerId)).isEqualTo(now);
 
@@ -452,7 +535,7 @@ class NextSeasonChangeApiTest {
         send("DELETE", WRITE + "/" + undecided, adminId, null);
         save(melody, "6.2", "삼중");
         assertThat(get(table, testerId)).doesNotContain("\"incoming\":1").doesNotContain("\"outgoing\":1")
-                .contains("\"changes\":[{\"songDifficultyId\":" + melody + ",\"nowTier\":6.2,\"nowPattern\":\"이중\"}]");
+                .contains("\"changes\":[{\"songDifficultyId\":" + melody + ",\"nowTier\":6.2,\"nowPattern\":\"이중\",\"nowRecommend\":\"상\",\"nowRatingEnabled\":true}]");
     }
 
     @Test
@@ -464,6 +547,37 @@ class NextSeasonChangeApiTest {
         } finally {
             rated(undecided, true);
         }
+    }
+
+    @Test
+    void 다음_시즌의_반영_값으로_들어오고_빠지며_추천도만_바뀌면_점수가_같다() throws Exception {
+        String rating = "/api/v1/next-season-rating";
+        String start = get(rating, testerId);
+        saveAll(horizon, "5.8", "단일", "하", true);
+        assertThat(get(rating, testerId)).isEqualTo(start);   // 추천도만 바뀌었다
+
+        rated(undecided, false);
+        String before = get(rating, testerId);
+        String current = before.substring(before.indexOf("\"current\""), before.indexOf("\"next\""));
+        saveAll(horizon, "5.8", "단일", "상", false);
+        saveAll(undecided, "5.2", "단일", "상", true);
+
+        // 203.03이 빠지고 5.2 단일 80.00%(7 × 12.8 + 3 = 92.60)가 들어온다. 지금 총점은 그대로다
+        assertThat(get(rating, testerId)).contains("\"totalScore\":92.60").contains("예시 곡 하나").doesNotContain("Sample Horizon")
+                .contains("\"currentScore\":null").contains(current);
+        assertThat(get(rating + "/preview?songDifficultyId=" + horizon + "&achievement=95", testerId)).contains("\"notRatedReason\":\"EXCLUDED\"");
+        assertThat(get(rating + "/preview?songDifficultyId=" + undecided + "&achievement=80", testerId)).contains("\"score\":92.60");
+    }
+
+    @Test
+    void 다음_시즌_서열표의_추천도와_반영도_다음_값이고_지금_값을_따로_준다() throws Exception {
+        saveAll(horizon, "5.8", "단일", "하", false);
+
+        assertThat(get("/api/v1/next-season-table/entries?size=20", testerId))
+                .contains("\"recommend\":\"하\"").contains("\"ratingEnabled\":false")
+                .doesNotContain("\"incoming\":1").doesNotContain("\"outgoing\":1")
+                .contains("\"changes\":[{\"songDifficultyId\":" + horizon
+                        + ",\"nowTier\":5.8,\"nowPattern\":\"단일\",\"nowRecommend\":\"상\",\"nowRatingEnabled\":true}]");
     }
 
     private void rated(Long chartId, boolean value) {
@@ -632,6 +746,67 @@ class NextSeasonChangeApiTest {
 
         assertThat(revert(applyId).statusCode()).isEqualTo(409);   // 한 번만 된다
         assertThat(status()).contains("\"lastApply\":null");
+    }
+
+    @Test
+    void 추천도와_반영도_함께_적용되고_되돌리면_네_필드가_모두_돌아온다() throws Exception {
+        saveAll(horizon, "5.7", "단일", "중", false);
+        saveAll(melody, "6.2", "이중", "하", true);          // 추천도만
+        saveAll(undecided, "null", "단일", "상", false);     // 반영만
+        String before = status();
+        assertThat(before).contains("\"all\":3,\"tier\":1,\"pattern\":0,\"recommend\":2,\"ratingEnabled\":2");
+
+        assertThat(apply(text(before, "version")).body()).isEqualTo("{\"chartCount\":3}");
+
+        assertThat(nowOf(horizon)).isEqualTo("5.7|단일|중|false");
+        assertThat(nowOf(melody)).isEqualTo("6.2|이중|하|true");
+        assertThat(nowOf(undecided)).isEqualTo("null|단일|상|false");
+        // 평소 수정과 같다: 추천도만 바뀐 것은 이력에 나오고, 반영만 바뀐 것은 나오지 않는다
+        assertThat(get("/api/v1/songs/tier-changes", null)).contains("\"totalElements\":2")
+                .contains("\"beforeRecommend\":\"상\",\"afterRecommend\":\"하\"");
+        assertThat(actions()).filteredOn("TABLE_ENTRY_UPDATE"::equals).hasSize(3);
+        assertThat(count("NextSeasonChange")).isZero();
+
+        recommended(melody, "중");   // 적용한 뒤에 추천도만 또 고쳤다
+        String applyId = text(status().substring(status().indexOf("lastApply")), "id");
+        assertThat(revert(applyId).body()).isEqualTo("{\"restored\":2,\"skipped\":1}");
+
+        assertThat(nowOf(horizon)).isEqualTo("5.8|단일|상|true");
+        assertThat(nowOf(undecided)).isEqualTo("null|단일|상|true");
+        assertThat(nowOf(melody)).isEqualTo("6.2|이중|중|true");
+        assertThat(status()).contains("\"all\":2,\"tier\":1,\"pattern\":0,\"recommend\":1,\"ratingEnabled\":2");
+    }
+
+    @Test
+    void 추천도나_반영만_달라져도_화면이_본_내용과_다르면_409다() throws Exception {
+        saveAll(horizon, "5.7", "단일", "중", true);
+        String seen = text(status(), "version");
+
+        saveAll(horizon, "5.7", "단일", "하", true);
+        assertThat(apply(seen).statusCode()).isEqualTo(409);
+        saveAll(horizon, "5.7", "단일", "중", false);
+        assertThat(apply(seen).statusCode()).isEqualTo(409);
+        assertThat(nowOf(horizon)).isEqualTo("5.8|단일|상|true");
+
+        saveAll(horizon, "5.7", "단일", "중", true);
+        assertThat(apply(seen).statusCode()).isEqualTo(200);   // 본 내용으로 돌아오면 그대로 적용된다
+    }
+
+    @Test
+    void V26_전에_적용한_기록은_모르는_두_필드를_견주지도_바꾸지도_않는다() throws Exception {
+        save(horizon, "5.7", "단일");
+        apply(text(status(), "version"));
+        // V26 전의 앱이 남긴 줄처럼 새 열을 비운다
+        tx(() -> em.createNativeQuery("UPDATE next_season_apply_entries SET recommend_changed = DEFAULT, before_recommend = NULL, after_recommend = NULL,"
+                + " rating_enabled_changed = DEFAULT, before_rating_enabled = NULL, after_rating_enabled = NULL").executeUpdate());
+        recommended(horizon, "하");
+        rated(horizon, false);
+
+        String applyId = text(status().substring(status().indexOf("lastApply")), "id");
+        assertThat(revert(applyId).body()).isEqualTo("{\"restored\":1,\"skipped\":0}");
+
+        assertThat(nowOf(horizon)).isEqualTo("5.8|단일|하|false");
+        assertThat(status()).contains("\"all\":1,\"tier\":1,\"pattern\":0,\"recommend\":0,\"ratingEnabled\":0");
     }
 
     @Test

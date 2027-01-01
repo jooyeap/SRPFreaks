@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 다음 시즌에 바꿀 난이도·속성 입력(D135, ADMIN 이상). 지금 서열표는 바뀌지 않는다. */
+/** 다음 시즌에 바꿀 난이도·속성·추천도·레이팅 반영 입력(D135, ADMIN 이상). 지금 서열표는 바뀌지 않는다. */
 @RestController
 @RequestMapping("/api/v1/admin/next-season-changes")
 @RequiredArgsConstructor

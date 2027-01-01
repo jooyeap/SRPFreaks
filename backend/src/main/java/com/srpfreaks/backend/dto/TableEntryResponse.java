@@ -27,8 +27,8 @@ public record TableEntryResponse(Long entryId, Long songDifficultyId, Long songI
                 e.getPatternType() == null ? null : e.getPatternType().getLabel(), e.isPatternUncertain(), e.isRatingEnabled(), mine);
     }
 
-    /** 속성만 바꾼 같은 줄(다음 시즌 서열표, D135). */
-    public TableEntryResponse withPattern(String pattern) {
+    /** 속성·추천도·레이팅 반영만 바꾼 같은 줄(다음 시즌 서열표, D135). */
+    public TableEntryResponse withNextSeason(String pattern, String recommend, boolean ratingEnabled) {
         return new TableEntryResponse(entryId, songDifficultyId, songId, title, addedVersion, part, difficulty, level, tierUncertain,
                 recommend, recommendUncertain, pattern, patternUncertain, ratingEnabled, mine);
     }
