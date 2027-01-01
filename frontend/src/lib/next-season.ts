@@ -25,7 +25,7 @@ export interface NextSeasonItem extends Omit<SkillEntryResponse, "value"> {
   rewards: NextSeasonReward[];
   reward: number;
   floored: boolean; // 합이 음수라 0점으로 올렸다
-  // 지금은 레이팅 대상이 아닌 채보(다음 시즌에 난이도나 속성이 생김, D135)면 아래 셋이 null이다
+  // 지금은 레이팅 대상이 아닌 채보(다음 시즌에 난이도나 속성이 생기거나 레이팅 반영이 켜짐, D135)면 아래 셋이 null이다
   currentScore: number | null;
   currentScaled: number | null; // 지금 점수의 80%
   diff: number | null; // score − currentScaled

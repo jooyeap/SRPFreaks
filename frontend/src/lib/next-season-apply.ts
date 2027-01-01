@@ -6,6 +6,8 @@ export interface NextSeasonApplyStatus {
   all: number;
   tier: number;
   pattern: number;
+  recommend: number;
+  ratingEnabled: number;
   /** 화면이 본 변경 내용의 지문. 적용할 때 그대로 보내고, 그사이 내용이 달라졌으면 서버가 409로 거절한다 */
   version: string;
   /** 되돌릴 수 있는 마지막 적용. 없거나 이미 되돌렸으면 null */

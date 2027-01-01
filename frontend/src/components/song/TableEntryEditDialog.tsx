@@ -140,7 +140,7 @@ function SeasonForms({ target, viewerId, seasonOn, onDone }: { target: TableEntr
           </button>
         ))}
       </div>
-      {next ? <NextSeasonTableForm viewerId={viewerId} songId={target.songId} target={target} pattern={target.entry.pattern} onDone={onDone} /> : <TableEntryForm target={target} onDone={onDone} />}
+      {next ? <NextSeasonTableForm viewerId={viewerId} songId={target.songId} target={target} entry={target.entry} onDone={onDone} /> : <TableEntryForm target={target} onDone={onDone} />}
     </div>
   );
 }

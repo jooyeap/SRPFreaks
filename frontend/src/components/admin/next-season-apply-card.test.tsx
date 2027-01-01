@@ -6,7 +6,7 @@ import { NextSeasonApplyCard } from "@/components/admin/NextSeasonApplyCard";
 import { jaT } from "@/i18n/ja-translator";
 import type { NextSeasonApplyStatus } from "@/lib/next-season-apply";
 
-const base: NextSeasonApplyStatus = { all: 6, tier: 5, pattern: 3, version: "v1", lastApply: null };
+const base: NextSeasonApplyStatus = { all: 6, tier: 5, pattern: 3, recommend: 2, ratingEnabled: 0, version: "v1", lastApply: null };
 const LAST = { id: 4, chartCount: 6, appliedAt: "2027-01-15T12:00:00Z" };
 const json = (body: unknown, code = 200) => new Response(JSON.stringify(body), { status: code, headers: { "Content-Type": "application/json" } });
 const fetchMock = vi.fn<typeof fetch>();
@@ -33,17 +33,18 @@ const openApply = async () => {
   return within(screen.getByRole("heading", { name: "지금 시즌에 적용할까요?" }).closest("dialog")!);
 };
 
-describe("다음 시즌 난이도·속성 적용 카드 (D135)", () => {
+describe("다음 시즌 변경 적용 카드 (D135)", () => {
   it("확인 창에서 개수를 보고 `적용`을 입력해야 버튼이 켜지고, 본 내용의 버전을 보낸다", async () => {
     post = () => {
-      status = { all: 0, tier: 0, pattern: 0, version: "v0", lastApply: LAST };
+      status = { all: 0, tier: 0, pattern: 0, recommend: 0, ratingEnabled: 0, version: "v0", lastApply: LAST };
       return json({ chartCount: 6 });
     };
     show();
-    expect(await screen.findByRole("heading", { name: "다음 시즌 난이도·속성 적용" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "다음 시즌 변경 적용" })).toBeInTheDocument();
     expect(await screen.findByText(/50곡 규칙/)).toBeInTheDocument();
     const sheet = await openApply();
-    expect(sheet.getAllByRole("definition").map((d) => d.textContent)).toEqual(["6", "5", "3"]);
+    expect(sheet.getAllByRole("definition").map((d) => d.textContent)).toEqual(["6", "5", "3", "2", "0"]);
+    expect(sheet.getAllByRole("term").map((d) => d.textContent)).toEqual(["바뀌는 채보", "난이도 변경", "속성 변경", "추천도 변경", "레이팅 반영 변경"]);
     const button = sheet.getByRole("button", { name: "6개 적용" });
     expect(button).toBeDisabled();
     fireEvent.change(sheet.getByRole("textbox"), { target: { value: "적" } });
@@ -80,7 +81,7 @@ describe("다음 시즌 난이도·속성 적용 카드 (D135)", () => {
   });
 
   it("되돌리기도 확인을 거치고, 건너뛴 채보 수를 알린다", async () => {
-    status = { all: 0, tier: 0, pattern: 0, version: "v0", lastApply: LAST };
+    status = { all: 0, tier: 0, pattern: 0, recommend: 0, ratingEnabled: 0, version: "v0", lastApply: LAST };
     post = () => {
       status = base;
       return json({ restored: 5, skipped: 1 });

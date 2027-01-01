@@ -56,6 +56,9 @@ export function newsChangeTexts(item: MergedTierChange, t: Translator): string[]
   if (item.recommends.length > 1) {
     texts.push(t("Home.newsRecommendChange", { change: flow(item.recommends, recommend) }));
   }
+  if (item.ratings && item.ratings.length > 1) {
+    texts.push(t("NextSeasonChanges.ratingChange", { change: flow(item.ratings, (on) => t(on ? "Song.on" : "Song.off")) }));
+  }
   return texts;
 }
 

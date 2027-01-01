@@ -7,7 +7,6 @@ import { ErrorRetry } from "@/components/ErrorRetry";
 import { NextSeasonChangeDialog, type ChangeDialogStart } from "@/components/season/NextSeasonChangeDialog";
 import { Skeleton } from "@/components/Skeleton";
 import { TierChangeRow } from "@/components/TierChangeRow";
-import type { TierChangeResponse } from "@/lib/api-types";
 import { difficultyLabel, formatLevel, formatPlayedDate, partLabel } from "@/lib/format";
 import {
   asMergedChange,
@@ -17,12 +16,13 @@ import {
   nextSeasonChangeKeys,
   targetOfChange,
   type ChangeFilter,
+  type NextSeasonChange,
   type NextSeasonChangeCounts,
 } from "@/lib/next-season-changes";
 
 /** 최근에 고친 순서를 지키며 서울 날짜별로 묶는다. */
-function groupByDate(rows: readonly TierChangeResponse[]): { date: string; rows: TierChangeResponse[] }[] {
-  const groups: { date: string; rows: TierChangeResponse[] }[] = [];
+function groupByDate(rows: readonly NextSeasonChange[]): { date: string; rows: NextSeasonChange[] }[] {
+  const groups: { date: string; rows: NextSeasonChange[] }[] = [];
   for (const row of rows) {
     const date = formatPlayedDate(row.changedAt);
     const last = groups[groups.length - 1];

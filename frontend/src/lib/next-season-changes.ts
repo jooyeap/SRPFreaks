@@ -2,13 +2,18 @@ import type { Translator } from "@/i18n/translator";
 import { apiFetch } from "@/lib/api";
 import type { PageResponse, TierChangeResponse } from "@/lib/api-types";
 import { nextSeasonKeys } from "@/lib/next-season";
+import type { TableEntryUpdateBody } from "@/lib/table-entry-admin";
 import type { MergedTierChange } from "@/lib/tier-changes";
 import type { DifficultyType, InstrumentPart } from "@/lib/types";
 
 /**
- * 다음 시즌에 바뀔 난이도·속성(D135). 조회는 테스터와 ADMIN 이상, 입력은 ADMIN 이상이다(서버가 다시 검사한다).
- * 줄 모양은 서열표 변경(TierChangeResponse)과 같고, 전 = 지금 값, 후 = 다음 시즌 값이다. 바꾼 사람은 오지 않는다.
+ * 다음 시즌에 바뀔 난이도·속성·추천도·레이팅 반영(D135). 조회는 테스터와 ADMIN 이상, 입력은 ADMIN 이상이다(서버가 다시 검사한다).
+ * 줄 모양은 서열표 변경(TierChangeResponse)에 레이팅 반영을 더한 것이고, 전 = 지금 값, 후 = 다음 시즌 값이다. 바꾼 사람은 오지 않는다.
  */
+export interface NextSeasonChange extends TierChangeResponse {
+  beforeRatingEnabled: boolean;
+  afterRatingEnabled: boolean;
+}
 
 /** 목록 필터. 앞은 주소(`?filter=`)에 쓰는 값, api는 서버 값이다. */
 export const CHANGE_FILTERS = [
@@ -31,7 +36,7 @@ export interface NextSeasonChangeCounts {
   mine: number;
 }
 
-/** 채보 찾기의 채보 하나. inTable이 false면 서열표에 없어 바꿀 수 없다. changed가 false면 next* 는 지금 값과 같다. */
+/** 채보 찾기의 채보 하나. inTable이 false면 서열표에 없어 바꿀 수 없다(레이팅 반영도 null이다). changed가 false면 next* 는 지금 값과 같다. */
 export interface NextSeasonChart {
   songDifficultyId: number;
   part: InstrumentPart;
@@ -43,6 +48,10 @@ export interface NextSeasonChart {
   changed: boolean;
   nextTier: number | null;
   nextPattern: string | null;
+  recommend: string | null;
+  nextRecommend: string | null;
+  ratingEnabled: boolean | null;
+  nextRatingEnabled: boolean | null;
 }
 export interface NextSeasonSong {
   songId: number;
@@ -68,13 +77,13 @@ export const nextSeasonChangeKeys = {
 const LIST_SIZE = 30;
 const SEARCH_SIZE = 10;
 
-export function fetchNextSeasonChanges(filter: ChangeFilter, page: number, signal?: AbortSignal): Promise<PageResponse<TierChangeResponse>> {
+export function fetchNextSeasonChanges(filter: ChangeFilter, page: number, signal?: AbortSignal): Promise<PageResponse<NextSeasonChange>> {
   const api = CHANGE_FILTERS.find((x) => x.param === filter)?.api ?? "ALL";
   return apiFetch("/next-season-changes", { query: { filter: api, page, size: LIST_SIZE }, signal });
 }
 
 /** 한 곡의 변경(곡 상세). 한 곡의 채보는 많아야 여덟 개라 한 쪽으로 충분하다. */
-export function fetchNextSeasonChangesOfSong(songId: number, signal?: AbortSignal): Promise<PageResponse<TierChangeResponse>> {
+export function fetchNextSeasonChangesOfSong(songId: number, signal?: AbortSignal): Promise<PageResponse<NextSeasonChange>> {
   return apiFetch("/next-season-changes", { query: { songId, size: LIST_SIZE }, signal });
 }
 
@@ -86,7 +95,8 @@ export function searchNextSeasonCharts(q: string, page: number, signal?: AbortSi
   return apiFetch("/admin/next-season-changes/charts", { query: { q, page, size: SEARCH_SIZE }, signal });
 }
 
-export function saveNextSeasonChange(songDifficultyId: number, body: { tierLabel: number | null; pattern: string | null }): Promise<NextSeasonChart> {
+/** 네 값을 모두 보낸다. 지금 값과 같은 필드는 서버가 `바꾸지 않음`으로 둔다. */
+export function saveNextSeasonChange(songDifficultyId: number, body: TableEntryUpdateBody): Promise<NextSeasonChart> {
   return apiFetch(`/admin/next-season-changes/${songDifficultyId}`, { method: "PUT", body });
 }
 
@@ -95,7 +105,7 @@ export function cancelNextSeasonChange(songDifficultyId: number): Promise<void> 
 }
 
 /** 변경 한 줄 → 값 창의 대상 */
-export function targetOfChange(row: TierChangeResponse): NextSeasonTarget {
+export function targetOfChange(row: NextSeasonChange): NextSeasonTarget {
   return {
     songDifficultyId: row.songDifficultyId,
     title: row.title,
@@ -107,18 +117,23 @@ export function targetOfChange(row: TierChangeResponse): NextSeasonTarget {
     changed: true,
     nextTier: row.afterTier,
     nextPattern: row.afterPattern,
+    recommend: row.beforeRecommend,
+    nextRecommend: row.afterRecommend,
+    ratingEnabled: row.beforeRatingEnabled,
+    nextRatingEnabled: row.afterRatingEnabled,
   };
 }
 
 /** 공용 줄(TierChangeRow)이 읽는 모양. 같은 값이면 한 칸이라 `전 → 후`를 쓰지 않는다. */
-export function asMergedChange(row: TierChangeResponse): MergedTierChange {
+export function asMergedChange(row: NextSeasonChange): MergedTierChange {
   const flow = <T,>(before: T, after: T): T[] => (before === after ? [after] : [before, after]);
   return {
     latest: row,
     created: false,
     tiers: flow(row.beforeTier, row.afterTier),
     patterns: flow(row.beforePattern, row.afterPattern),
-    recommends: [row.afterRecommend],
+    recommends: flow(row.beforeRecommend, row.afterRecommend),
+    ratings: flow(row.beforeRatingEnabled, row.afterRatingEnabled),
   };
 }
 
@@ -129,11 +144,14 @@ export interface ChangeMark {
   label: string;
 }
 
-/** 줄 오른쪽 위의 표시: 난이도가 바뀌면 얼마나 움직였는지, 미정이 얽히면 `정해짐`/`미정`, 속성만 바뀌면 `속성`. */
-export function changeMark(row: Pick<TierChangeResponse, "beforeTier" | "afterTier">, t: Translator): ChangeMark {
+/** 줄 오른쪽 위의 표시: 난이도가 바뀌면 얼마나 움직였는지, 미정이 얽히면 `정해짐`/`미정`, 아니면 속성 > 추천도 > 레이팅 반영 가운데 바뀐 것 하나. */
+export function changeMark(row: Pick<NextSeasonChange, "beforeTier" | "afterTier" | "beforePattern" | "afterPattern" | "beforeRecommend" | "afterRecommend">, t: Translator): ChangeMark {
   const { beforeTier, afterTier } = row;
   const same = (text: string) => ({ text, label: text });
-  if (beforeTier === afterTier) return same(t("NextSeasonChanges.markPattern"));
+  if (beforeTier === afterTier) {
+    if (row.beforePattern !== row.afterPattern) return same(t("NextSeasonChanges.markPattern"));
+    return same(row.beforeRecommend !== row.afterRecommend ? t("NextSeasonChanges.markRecommend") : t("NextSeasonChanges.markRating"));
+  }
   if (beforeTier === null) return same(t("NextSeasonChanges.markDecided"));
   if (afterTier === null) return same(t("NextSeasonChanges.markUndecided"));
   // 0.1 단위 정수로 바꿔 뺀다(5.8 − 5.7이 0.0999…가 되지 않게)

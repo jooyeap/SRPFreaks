@@ -8,8 +8,8 @@ import { NextSeasonChangeForm } from "@/components/season/NextSeasonChangeForm";
 import { SeasonSheet } from "@/components/season/SeasonSheet";
 import { ChartBadge } from "@/components/table/Badges";
 import type { Translator } from "@/i18n/translator";
-import { patternLabel } from "@/lib/chart-labels";
-import { formatTier } from "@/lib/format";
+import { patternLabel, recommendLabel } from "@/lib/chart-labels";
+import { EMPTY_MARK, formatTier } from "@/lib/format";
 import { nextSeasonChangeKeys, searchNextSeasonCharts, type NextSeasonChart, type NextSeasonTarget } from "@/lib/next-season-changes";
 import { useHistoryClose } from "@/lib/use-history-close";
 
@@ -181,6 +181,15 @@ function valueText(tier: number | null, pattern: string | null, t: Translator): 
   return [formatTier(tier, t), pattern === null ? null : patternLabel(pattern, t)].filter((x) => x !== null).join(" · ");
 }
 
+/** 넣어 둔 변경: 난이도나 속성이 바뀌면 `5.7 · 복합(단일)`, 추천도와 레이팅 반영은 바뀔 때만 `추천 상`·`레이팅 반영 켜짐`을 잇는다. */
+function nextText(chart: NextSeasonChart, t: Translator): string {
+  return [
+    chart.tier !== chart.nextTier || chart.pattern !== chart.nextPattern ? valueText(chart.nextTier, chart.nextPattern, t) : null,
+    chart.recommend !== chart.nextRecommend ? t("Home.newsRecommendChange", { change: chart.nextRecommend === null ? EMPTY_MARK : recommendLabel(chart.nextRecommend, t) }) : null,
+    chart.ratingEnabled !== chart.nextRatingEnabled ? t("NextSeasonChanges.ratingChange", { change: chart.nextRatingEnabled ? t("Song.on") : t("Song.off") }) : null,
+  ].filter((x) => x !== null).join(" · ");
+}
+
 /** 채보 한 줄: 지금 값, 넣어 둔 변경이 있으면 아래에 `→ 다음 시즌 값`. 서열표에 없으면 누를 수 없고 이유를 쓴다. */
 function ChartButton({ chart, onClick }: { chart: NextSeasonChart; onClick: () => void }) {
   const t = useTranslations();
@@ -197,7 +206,7 @@ function ChartButton({ chart, onClick }: { chart: NextSeasonChart; onClick: () =
       </span>
       <span className="ml-auto min-w-0 break-keep text-right text-xs leading-5 text-fg-sub">
         {chart.inTable ? valueText(chart.tier, chart.pattern, t) : t("NextSeasonChanges.notInTable")}
-        {chart.changed ? <span className="block font-semibold text-check-fg">→ {valueText(chart.nextTier, chart.nextPattern, t)}</span> : null}
+        {chart.changed ? <span className="block font-semibold text-check-fg">→ {nextText(chart, t)}</span> : null}
       </span>
       {chart.inTable ? (
         <span aria-hidden="true" className="text-fg-dim">

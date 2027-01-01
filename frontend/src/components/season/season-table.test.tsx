@@ -24,7 +24,7 @@ const NOW = [group(5.8, [entry(1, "Sample Horizon", "단일")]), group(5.7, [ent
 const NEXT = [
   {
     group: group(5.7, [entry(1, "Sample Horizon", "복합(단일)"), entry(2, "Another Sample", "이중")]), incoming: 1, outgoing: 0,
-    changes: [{ songDifficultyId: 1, nowTier: 5.8, nowPattern: "단일" }, { songDifficultyId: 2, nowTier: 5.7, nowPattern: "단일" }],
+    changes: [{ songDifficultyId: 1, nowTier: 5.8, nowPattern: "단일", nowRecommend: "상", nowRatingEnabled: true }, { songDifficultyId: 2, nowTier: 5.7, nowPattern: "단일", nowRecommend: "상", nowRatingEnabled: true }],
   },
 ];
 const page = (content: unknown[]) => ({ content, page: 0, size: 20, totalElements: content.length, totalPages: 1 });
@@ -95,16 +95,33 @@ describe("다음 시즌 서열표 (D135)", () => {
   });
 
   it("칩: 미정에서 온 채보는 `미정 → 5.2`이고, 바뀌지 않은 채보에는 없다", () => {
-    const { container, rerender } = render(<SeasonChangeChip entry={{ ...entry(1, "a", "단일"), now: { tier: null, pattern: "단일" } }} tier={5.2} />);
+    const { container, rerender } = render(<SeasonChangeChip entry={{ ...entry(1, "a", "단일"), now: { tier: null, pattern: "단일", recommend: "상", ratingEnabled: true } }} tier={5.2} />);
     expect(within(container).getByText("미정 → 5.2")).toBeInTheDocument();
     rerender(<SeasonChangeChip entry={entry(1, "a", "단일")} tier={5.2} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("칩: 난이도 > 속성 > 추천 > 반영 가운데 하나만 보인다", () => {
+    const now = { tier: 5.2, pattern: "단일", recommend: "상", ratingEnabled: true };
+    const chip = (over: Partial<TableEntryResponse>, tier = 5.2) => {
+      const { container, unmount } = render(<SeasonChangeChip entry={{ ...entry(1, "a", "단일"), now, ...over }} tier={tier} />);
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+    expect(chip({ ratingEnabled: false })).toBe("반영 변경");
+    expect(chip({ ratingEnabled: false, recommend: null })).toBe("추천 변경");
+    expect(chip({ ratingEnabled: false, recommend: "하", pattern: "복합" })).toBe("속성 변경");
+    expect(chip({ ratingEnabled: false, recommend: "하", pattern: "복합" }, 5.3)).toBe("5.2 → 5.3");
   });
 
   it("모드에서 연 `지금 시즌` 폼에는 다음 시즌 값이 아니라 지금 값이 들어간다", () => {
     const [next] = NEXT.map(toTierGroup);
     const now = currentTableValues(next.tier, next.entries[0]);
     expect([now.tier, now.entry.pattern]).toEqual([5.8, "단일"]);
+    // 추천도와 반영도 지금 값으로 되돌린다. 아니면 다음 시즌 값이 지금 서열표에 저장된다
+    const changed = { ...entry(3, "b", "단일"), recommend: "하", ratingEnabled: false, now: { tier: 5.7, pattern: "단일", recommend: null, ratingEnabled: true } };
+    expect(currentTableValues(5.7, changed).entry).toMatchObject({ recommend: null, ratingEnabled: true });
     expect(currentTableValues(5.7, entry(2, "a", "단일"))).toEqual({ tier: 5.7, entry: entry(2, "a", "단일") });
   });
 });
