@@ -276,6 +276,27 @@ describe("50곡 카드 그리기", () => {
     expect(drawn.some((d) => d.text.endsWith("…") && LONG.startsWith(d.text.slice(0, -1)))).toBe(true);
   });
 
+  it.each(STYLES)("%s: 단계 글자와 달성률의 위치가 모든 단계에서 같다", (style) => {
+    const data = rating(8, 0, 0);
+    const stages = ["EXC", "FC", "SS", "S+", "S", "A", "B", "C"] as const;
+    data.groups[0].items.forEach((item, i) => Object.assign(item, { title: `Song ${i}`, stage: stages[i], achievementRate: i === 0 ? 100 : 97.5 - i * 5 }));
+    const m = build(style, data);
+    const { drawn } = draw(m);
+    const places = tiles(m).map((tile) => {
+      const inTile = (value: string) => drawn.find((d) => d.text === value && d.left >= tile.x && d.right <= tile.x + tile.w && d.y > tile.y && d.y <= tile.y + tile.h)!;
+      const [stage, rate] = [inTile(tile.stageText), inTile(tile.rateText)];
+      const center = (d: Drawn) => (d.left + d.right) / 2 - tile.x;
+      // 재킷은 단계 아래에 달성률을 가운데로 쌓고, 목록·기본은 단계 왼쪽에 달성률의 오른쪽 끝을 맞춘다
+      return { stage: center(stage), rate: style.startsWith("jacket") ? center(rate) : rate.right - tile.x };
+    });
+    expect(places).toHaveLength(8);
+    for (const place of places) {
+      expect(place.stage).toBeCloseTo(places[0].stage, 5);
+      expect(place.rate).toBeCloseTo(places[0].rate, 5);
+    }
+    if (style.startsWith("jacket")) expect(places[0].stage).toBeCloseTo(places[0].rate, 5);
+  });
+
   it.each(cases)("%s: 긴 닉네임은 줄여서 머리의 다른 글자와 겹치지 않는다", (_name, style, t) => {
     const data = rating(15, 10, 25, { totalScore: 11999.99 });
     const m = buildSeasonCardModel(style, data, t, { nickname: "ながいニックネームのひとながいニックネーム", now: NOW });
