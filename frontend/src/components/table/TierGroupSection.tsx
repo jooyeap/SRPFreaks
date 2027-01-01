@@ -203,8 +203,9 @@ export function TierGroupSection({
               aria-controls={bodyId}
               onClick={() => setOpen(!open)}
               // 버튼의 ::after를 머리(relative) 전체로 늘려 칩·기록 수·평균을 눌러도 접고 펼친다(곡 목록 폴더와 같은 클릭 범위).
+              // active:scale-none: 누를 때 줄어드는 공통 효과가 걸리면 ::after의 기준이 머리가 아니라 버튼이 되어 글자 밖의 클릭이 사라진다.
               // 칩 목록(ul)과 평균(p)은 그대로 둬서 화면 읽기 프로그램의 목록 구조를 지킨다.
-              className="flex items-center gap-1 text-left after:absolute after:inset-0 after:content-[''] focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
+              className="flex items-center gap-1 text-left active:scale-none after:absolute after:inset-0 after:content-[''] focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
             >
               <span aria-hidden="true" className="w-4 text-sm text-fg-dim">
                 {open ? "▾" : "▸"}
